@@ -1,0 +1,242 @@
+slot,side,family,level,name,effect,mod_id,model_weight,rolls,db_raw_untrusted,source
+Bows,P,ColdDamage,1,Frosted,Adds (1—2) to (3—4) Cold Damage,5116,800.0,"[[1,2],[3,4]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,8,Chilled,Adds (3—5) to (6—9) Cold Damage,5116,800.0,"[[3,5],[6,9]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,16,Icy,Adds (6—9) to (10—16) Cold Damage,5116,800.0,"[[6,9],[10,16]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,33,Frigid,Adds (11—15) to (17—24) Cold Damage,5116,800.0,"[[11,15],[17,24]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,46,Freezing,Adds (17—20) to (26—32) Cold Damage,5116,800.0,"[[17,20],[26,32]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,54,Frozen,Adds (22—29) to (34—44) Cold Damage,5116,800.0,"[[22,29],[34,44]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,60,Glaciated,Adds (31—38) to (47—59) Cold Damage,5116,480.0,"[[31,38],[47,59]]",480,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,65,Polar,Adds (40—53) to (62—80) Cold Damage,5116,320.0,"[[40,53],[62,80]]",320,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,75,Entombing,Adds (55—69) to (83—106) Cold Damage,5116,200.0,"[[55,69],[83,106]]",200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,ColdDamage,81,Crystalising,Adds (72—81) to (110—123) Cold Damage,5116,80.0,"[[72,81],[110,123]]",80,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,1,Heated,Adds (1—2) to (3—5) Fire Damage,5115,800.0,"[[1,2],[3,5]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,8,Smouldering,Adds (4—6) to (7—10) Fire Damage,5115,800.0,"[[4,6],[7,10]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,16,Smoking,Adds (7—11) to (13—19) Fire Damage,5115,800.0,"[[7,11],[13,19]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,33,Burning,Adds (13—19) to (21—29) Fire Damage,5115,800.0,"[[13,19],[21,29]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,46,Flaming,Adds (20—24) to (32—37) Fire Damage,5115,800.0,"[[20,24],[32,37]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,54,Scorching,Adds (25—33) to (38—54) Fire Damage,5115,800.0,"[[25,33],[38,54]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,60,Incinerating,Adds (35—44) to (56—71) Fire Damage,5115,480.0,"[[35,44],[56,71]]",480,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,65,Blasting,Adds (47—59) to (74—97) Fire Damage,5115,320.0,"[[47,59],[74,97]]",320,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,75,Cremating,Adds (62—85) to (101—129) Fire Damage,5115,200.0,"[[62,85],[101,129]]",200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,FireDamage,81,Carbonising,Adds (88—101) to (133—154) Fire Damage,5115,80.0,"[[88,101],[133,154]]",80,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,8,Precise,+(11—32) to Accuracy Rating,5056,800.0,"[[11,32]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,13,Reliable,+(33—60) to Accuracy Rating,5056,800.0,"[[33,60]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,18,Focused,+(61—84) to Accuracy Rating,5056,800.0,"[[61,84]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,26,Deliberate,+(85—123) to Accuracy Rating,5056,800.0,"[[85,123]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,36,Consistent,+(124—167) to Accuracy Rating,5056,800.0,"[[124,167]]",800,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,48,Steady,+(168—236) to Accuracy Rating,5056,600.0,"[[168,236]]",600,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,58,Hunter's,+(237—346) to Accuracy Rating,5056,600.0,"[[237,346]]",600,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,67,Ranger's,+(347—450) to Accuracy Rating,5056,300.0,"[[347,450]]",300,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,76,Amazon's,+(451—550) to Accuracy Rating,5056,200.0,"[[451,550]]",200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedAccuracy,82,Valkyrie's,+(551—650) to Accuracy Rating,5056,100.0,"[[551,650]]",100,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedWeaponElementalDamagePercent,4,Catalysing,(19—35)% increased Elemental Damage with Attacks,5119,500.0,"[[19,35]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedWeaponElementalDamagePercent,16,Infusing,(36—52)% increased Elemental Damage with Attacks,5119,500.0,"[[36,52]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedWeaponElementalDamagePercent,33,Empowering,(53—62)% increased Elemental Damage with Attacks,5119,500.0,"[[53,62]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedWeaponElementalDamagePercent,46,Unleashed,(63—72)% increased Elemental Damage with Attacks,5119,500.0,"[[63,72]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedWeaponElementalDamagePercent,60,Overpowering,(73—86)% increased Elemental Damage with Attacks,5119,500.0,"[[73,86]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,IncreasedWeaponElementalDamagePercent,81,Devastating,(87—100)% increased Elemental Damage with Attacks,5119,500.0,"[[87,100]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,1,Humming,Adds 1 to (4—6) Lightning Damage,5117,1200.0,"[1,[4,6]]",1200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,8,Buzzing,Adds 1 to (13—19) Lightning Damage,5117,1200.0,"[1,[13,19]]",1200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,16,Snapping,Adds (1—2) to (20—30) Lightning Damage,5117,1200.0,"[[1,2],[20,30]]",1200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,33,Crackling,Adds (1—2) to (36—52) Lightning Damage,5117,1200.0,"[[1,2],[36,52]]",1200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,46,Sparking,Adds (1—3) to (55—60) Lightning Damage,5117,1200.0,"[[1,3],[55,60]]",1200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,54,Arcing,Adds (1—4) to (63—82) Lightning Damage,5117,1200.0,"[[1,4],[63,82]]",1200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,60,Shocking,Adds (1—6) to (85—107) Lightning Damage,5117,720.0,"[[1,6],[85,107]]",720,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,65,Discharging,Adds (1—8) to (111—152) Lightning Damage,5117,480.0,"[[1,8],[111,152]]",480,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,75,Electrocuting,Adds (1—10) to (157—196) Lightning Damage,5117,300.0,"[[1,10],[157,196]]",300,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LightningDamage,81,Vapourising,Adds (1—12) to (202—234) Lightning Damage,5117,120.0,"[[1,12],[202,234]]",120,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,8,Squire's,(15—19)% increased Physical Damage +(16—20) to Accuracy Rating,5121,1000.0,"[[15,19],[16,20]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,14,Journeyman's,(20—24)% increased Physical Damage +(21—46) to Accuracy Rating,5121,1000.0,"[[20,24],[21,46]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,23,Reaver's,(25—34)% increased Physical Damage +(47—72) to Accuracy Rating,5121,1000.0,"[[25,34],[47,72]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,38,Mercenary's,(35—44)% increased Physical Damage +(73—97) to Accuracy Rating,5121,1000.0,"[[35,44],[73,97]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,54,Champion's,(45—54)% increased Physical Damage +(98—123) to Accuracy Rating,5121,600.0,"[[45,54],[98,123]]",600,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,65,Conqueror's,(55—64)% increased Physical Damage +(124—149) to Accuracy Rating,5121,400.0,"[[55,64],[124,149]]",400,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,70,Emperor's,(65—74)% increased Physical Damage +(150—174) to Accuracy Rating,5121,200.0,"[[65,74],[150,174]]",200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,81,Dictator's,(75—79)% increased Physical Damage +(175—200) to Accuracy Rating,5121,100.0,"[[75,79],[175,200]]",100,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,1,Heavy,(40—49)% increased Physical Damage,5120,1000.0,"[[40,49]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,8,Serrated,(50—64)% increased Physical Damage,5120,1000.0,"[[50,64]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,16,Wicked,(65—84)% increased Physical Damage,5120,1000.0,"[[65,84]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,33,Vicious,(85—109)% increased Physical Damage,5120,400.0,"[[85,109]]",400,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,46,Bloodthirsty,(110—134)% increased Physical Damage,5120,200.0,"[[110,134]]",200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,60,Cruel,(135—154)% increased Physical Damage,5120,100.0,"[[135,154]]",100,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,75,Tyrannical,(155—169)% increased Physical Damage,5120,50.0,"[[155,169]]",50,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,LocalPhysicalDamagePercent,82,Merciless,(170—179)% increased Physical Damage,5120,25.0,"[[170,179]]",25,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,1,Glinting,Adds (1—2) to (4—5) Physical Damage,5118,1000.0,"[[1,2],[4,5]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,8,Burnished,Adds (4—6) to (7—11) Physical Damage,5118,1000.0,"[[4,6],[7,11]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,16,Polished,Adds (6—9) to (11—16) Physical Damage,5118,1000.0,"[[6,9],[11,16]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,33,Honed,Adds (8—12) to (14—21) Physical Damage,5118,1000.0,"[[8,12],[14,21]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,46,Gleaming,Adds (10—15) to (18—26) Physical Damage,5118,1000.0,"[[10,15],[18,26]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,54,Annealed,Adds (13—20) to (23—35) Physical Damage,5118,600.0,"[[13,20],[23,35]]",600,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,60,Razor-sharp,Adds (16—24) to (28—42) Physical Damage,5118,400.0,"[[16,24],[28,42]]",400,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,65,Tempered,Adds (21—31) to (36—53) Physical Damage,5118,200.0,"[[21,31],[36,53]]",200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,P,PhysicalDamage,75,Flaring,Adds (26—39) to (44—66) Physical Damage,5118,100.0,"[[26,39],[44,66]]",100,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,AdditionalArrows,46,of Surplus,Bow Attacks have +(25—50)% Surpassing chance to fire an additional Projectile,6280,400.0,"[[25,50]]",400,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,AdditionalArrows,55,of Splintering,Bow Attacks have +(75—100)% Surpassing chance to fire an additional Projectile,6280,300.0,"[[75,100]]",300,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,AdditionalArrows,66,of Shards,Bow Attacks have +(125—150)% Surpassing chance to fire an additional Projectile,6280,200.0,"[[125,150]]",200,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,AdditionalArrows,82,of Many,Bow Attacks have +(175—200)% Surpassing chance to fire an additional Projectile,6280,125.0,"[[175,200]]",125,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,AdditionalChargeChance,50,of Frenzy,(30—50)% chance when you gain a Frenzy Charge to gain an additional Frenzy Charge,7142,500.0,"[[30,50]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,AilmentEffect,55,of Slow Demise,(20—30)% increased Magnitude of Damaging Ailments you inflict,7103,500.0,"[[20,30]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,AilmentEffect,70,of Degeneration,(31—45)% increased Magnitude of Damaging Ailments you inflict,7103,500.0,"[[31,45]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeChanceIncrease,1,of Menace,(10—16)% increased Critical Hit Chance,5125,1000.0,"[[10,16]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeChanceIncrease,20,of Havoc,(17—26)% increased Critical Hit Chance,5125,1000.0,"[[17,26]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeChanceIncrease,30,of Disaster,(27—36)% increased Critical Hit Chance,5125,1000.0,"[[27,36]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeChanceIncrease,44,of Calamity,(37—46)% increased Critical Hit Chance,5125,500.0,"[[37,46]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeChanceIncrease,59,of Ruin,(47—56)% increased Critical Hit Chance,5125,250.0,"[[47,56]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeChanceIncrease,73,of Unmaking,(57—66)% increased Critical Hit Chance,5125,125.0,"[[57,66]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeMultiplier,8,of Ire,+(10—11)% to Critical Damage Bonus,5126,1000.0,"[[10,11]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeMultiplier,21,of Anger,+(12—13)% to Critical Damage Bonus,5126,1000.0,"[[12,13]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeMultiplier,30,of Rage,+(14—16)% to Critical Damage Bonus,5126,1000.0,"[[14,16]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeMultiplier,44,of Fury,+(17—19)% to Critical Damage Bonus,5126,500.0,"[[17,19]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeMultiplier,59,of Ferocity,+(20—22)% to Critical Damage Bonus,5126,250.0,"[[20,22]]",250,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,CriticalStrikeMultiplier,73,of Destruction,+(23—25)% to Critical Damage Bonus,5126,125.0,"[[23,25]]",125,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,1,of the Mongoose,+(5—8) to Dexterity,5034,1000.0,"[[5,8]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,11,of the Lynx,+(9—12) to Dexterity,5034,1000.0,"[[9,12]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,22,of the Fox,+(13—16) to Dexterity,5034,1000.0,"[[13,16]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,33,of the Falcon,+(17—20) to Dexterity,5034,1000.0,"[[17,20]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,44,of the Panther,+(21—24) to Dexterity,5034,1000.0,"[[21,24]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,55,of the Leopard,+(25—27) to Dexterity,5034,1000.0,"[[25,27]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,66,of the Jaguar,+(28—30) to Dexterity,5034,1000.0,"[[28,30]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,Dexterity,74,of the Phantom,+(31—33) to Dexterity,5034,1000.0,"[[31,33]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreaseSocketedGemLevel,18,of the Fletcher,+1 to Level of all Projectile Skills,5073,1000.0,[1],750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreaseSocketedGemLevel,36,of the Sharpshooter,+2 to Level of all Projectile Skills,5073,750.0,[2],500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreaseSocketedGemLevel,55,of the Marksman,+3 to Level of all Projectile Skills,5073,500.0,[3],250,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreaseSocketedGemLevel,81,of the Sniper,+4 to Level of all Projectile Skills,5073,250.0,[4],100,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreasedAttackSpeed,1,of Skill,(5—7)% increased Attack Speed,5092,1000.0,"[[5,7]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreasedAttackSpeed,11,of Ease,(8—10)% increased Attack Speed,5092,1000.0,"[[8,10]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreasedAttackSpeed,22,of Mastery,(11—13)% increased Attack Speed,5092,1000.0,"[[11,13]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreasedAttackSpeed,30,of Renown,(14—16)% increased Attack Speed,5092,500.0,"[[14,16]]",500,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,IncreasedAttackSpeed,37,of Acclaim,(17—19)% increased Attack Speed,5092,400.0,"[[17,19]]",400,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainPerTarget,8,of Rejuvenation,Grants 2 Life per Enemy Hit,5124,1000.0,[2],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainPerTarget,20,of Restoration,Grants 3 Life per Enemy Hit,5124,1000.0,[3],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainPerTarget,30,of Regrowth,Grants 4 Life per Enemy Hit,5124,1000.0,[4],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainPerTarget,40,of Nourishment,Grants 5 Life per Enemy Hit,5124,1000.0,[5],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,1,of Success,Gain (4—6) Life per enemy killed,5053,750.0,"[[4,6]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,11,of Victory,Gain (7—9) Life per enemy killed,5053,750.0,"[[7,9]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,22,of Triumph,Gain (10—18) Life per enemy killed,5053,750.0,"[[10,18]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,33,of Conquest,Gain (19—28) Life per enemy killed,5053,750.0,"[[19,28]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,44,of Vanquishing,Gain (29—40) Life per enemy killed,5053,750.0,"[[29,40]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,55,of Valour,Gain (41—53) Life per enemy killed,5053,750.0,"[[41,53]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,66,of Glory,Gain (54—68) Life per enemy killed,5053,750.0,"[[54,68]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeGainedFromEnemyDeath,77,of Legend,Gain (69—84) Life per enemy killed,5053,750.0,"[[69,84]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeLeech,21,of the Locust,Leeches (6—6.9)% of Physical Damage as Life,5122,1000.0,"[[6,6.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeLeech,38,of the Remora,Leeches (7—7.9)% of Physical Damage as Life,5122,1000.0,"[[7,7.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeLeech,54,of the Lamprey,Leeches (8—8.9)% of Physical Damage as Life,5122,1000.0,"[[8,8.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LifeLeech,65,of the Vampire,Leeches (9—9.9)% of Physical Damage as Life,5122,1000.0,"[[9,9.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LightRadiusAndAccuracy,8,of Shining,+(10—20) to Accuracy Rating 5% increased Light Radius,5127,1000.0,"[5,[10,20]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LightRadiusAndAccuracy,15,of Light,+(21—40) to Accuracy Rating 10% increased Light Radius,5127,1000.0,"[10,[21,40]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LightRadiusAndAccuracy,30,of Radiance,+(41—60) to Accuracy Rating 15% increased Light Radius,5127,1000.0,"[15,[41,60]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LocalAttributeRequirements,24,of the Worthy,15% reduced Attribute Requirements,5100,1000.0,[15],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LocalAttributeRequirements,32,of the Apt,20% reduced Attribute Requirements,5100,1000.0,[20],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LocalAttributeRequirements,40,of the Talented,25% reduced Attribute Requirements,5100,1000.0,[25],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LocalAttributeRequirements,52,of the Skilled,30% reduced Attribute Requirements,5100,1000.0,[30],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,LocalAttributeRequirements,60,of the Proficient,35% reduced Attribute Requirements,5100,1000.0,[35],1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,1,of Absorption,Gain (2—3) Mana per enemy killed,5054,750.0,"[[2,3]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,12,of Osmosis,Gain (4—5) Mana per enemy killed,5054,750.0,"[[4,5]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,23,of Infusion,Gain (6—9) Mana per enemy killed,5054,750.0,"[[6,9]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,34,of Enveloping,Gain (10—14) Mana per enemy killed,5054,750.0,"[[10,14]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,45,of Consumption,Gain (15—20) Mana per enemy killed,5054,750.0,"[[15,20]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,56,of Siphoning,Gain (21—27) Mana per enemy killed,5054,750.0,"[[21,27]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,67,of Devouring,Gain (28—35) Mana per enemy killed,5054,750.0,"[[28,35]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaGainedFromEnemyDeath,78,of Assimilation,Gain (36—45) Mana per enemy killed,5054,750.0,"[[36,45]]",750,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaLeech,21,of the Parched,Leeches (5—5.9)% of Physical Damage as Mana,5123,1000.0,"[[5,5.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaLeech,38,of the Arid,Leeches (6—6.9)% of Physical Damage as Mana,5123,1000.0,"[[6,6.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaLeech,54,of the Drought,Leeches (7—7.9)% of Physical Damage as Mana,5123,1000.0,"[[7,7.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,ManaLeech,65,of the Desperate,Leeches (8—8.9)% of Physical Damage as Mana,5123,1000.0,"[[8,8.9]]",1000,https://poe2db.tw/us/Bows#ModifiersCalc
+Bows,S,MovementVelocityPenalty,55,of Unencumbrance,(10—20)% reduced Movement Speed Penalty from using Skills while moving,7146,500.0,"[[10,20]]",1,https://poe2db.tw/us/Bows#ModifiersCalc
+Quivers,P,ColdDamage,1,Frosted,Adds 1 to (2—3) Cold damage to Attacks,5047,500.0,"[1,[2,3]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ColdDamage,8,Chilled,Adds (3—4) to (5—8) Cold damage to Attacks,5047,500.0,"[[3,4],[5,8]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ColdDamage,16,Icy,Adds (5—6) to (9—11) Cold damage to Attacks,5047,500.0,"[[5,6],[9,11]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ColdDamage,33,Frigid,Adds (7—8) to (12—14) Cold damage to Attacks,5047,500.0,"[[7,8],[12,14]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ColdDamage,46,Freezing,Adds (9—10) to (15—17) Cold damage to Attacks,5047,500.0,"[[9,10],[15,17]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ColdDamage,54,Frozen,Adds (11—13) to (18—21) Cold damage to Attacks,5047,500.0,"[[11,13],[18,21]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ColdDamage,60,Glaciated,Adds (14—15) to (22—24) Cold damage to Attacks,5047,400.0,"[[14,15],[22,24]]",400,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ColdDamage,65,Polar,Adds (16—20) to (25—31) Cold damage to Attacks,5047,300.0,"[[16,20],[25,31]]",300,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,DamageWithWeaponTypeSkill,1,Acute,(11—20)% increased Damage with Bow Skills,5097,500.0,"[[11,20]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,DamageWithWeaponTypeSkill,16,Trenchant,(21—25)% increased Damage with Bow Skills,5097,500.0,"[[21,25]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,DamageWithWeaponTypeSkill,33,Perforating,(26—30)% increased Damage with Bow Skills,5097,500.0,"[[26,30]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,DamageWithWeaponTypeSkill,46,Incisive,(31—35)% increased Damage with Bow Skills,5097,500.0,"[[31,35]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,DamageWithWeaponTypeSkill,60,Lacerating,(36—40)% increased Damage with Bow Skills,5097,500.0,"[[36,40]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,DamageWithWeaponTypeSkill,81,Impaling,(41—45)% increased Damage with Bow Skills,5097,500.0,"[[41,45]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,1,Heated,Adds (1—2) to 3 Fire damage to Attacks,5046,500.0,"[[1,2],3]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,8,Smouldering,Adds (3—5) to (6—9) Fire damage to Attacks,5046,500.0,"[[3,5],[6,9]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,16,Smoking,Adds (6—8) to (10—13) Fire damage to Attacks,5046,500.0,"[[6,8],[10,13]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,33,Burning,Adds (9—11) to (14—17) Fire damage to Attacks,5046,500.0,"[[9,11],[14,17]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,46,Flaming,Adds (12—13) to (18—20) Fire damage to Attacks,5046,500.0,"[[12,13],[18,20]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,54,Scorching,Adds (11—16) to (21—26) Fire damage to Attacks,5046,500.0,"[[11,16],[21,26]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,60,Incinerating,Adds (13—19) to (27—32) Fire damage to Attacks,5046,400.0,"[[13,19],[27,32]]",400,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,FireDamage,65,Blasting,Adds (20—24) to (33—36) Fire damage to Attacks,5046,300.0,"[[20,24],[33,36]]",300,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,1,Precise,+(11—32) to Accuracy Rating,5056,800.0,"[[11,32]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,11,Reliable,+(33—60) to Accuracy Rating,5056,800.0,"[[33,60]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,18,Focused,+(61—84) to Accuracy Rating,5056,800.0,"[[61,84]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,26,Deliberate,+(85—123) to Accuracy Rating,5056,800.0,"[[85,123]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,36,Consistent,+(124—167) to Accuracy Rating,5056,800.0,"[[124,167]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,48,Steady,+(168—236) to Accuracy Rating,5056,800.0,"[[168,236]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,58,Hunter's,+(237—346) to Accuracy Rating,5056,800.0,"[[237,346]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,67,Ranger's,+(347—450) to Accuracy Rating,5056,400.0,"[[347,450]]",400,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,IncreasedAccuracy,76,Amazon's,+(451—550) to Accuracy Rating,5056,200.0,"[[451,550]]",200,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,1,Humming,Adds 1 to (4—6) Lightning damage to Attacks,5048,500.0,"[1,[4,6]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,8,Buzzing,Adds 1 to (10—15) Lightning damage to Attacks,5048,500.0,"[1,[10,15]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,16,Snapping,Adds 1 to (16—22) Lightning damage to Attacks,5048,500.0,"[1,[16,22]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,33,Crackling,Adds 1 to (23—27) Lightning damage to Attacks,5048,500.0,"[1,[23,27]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,46,Sparking,Adds 1 to (28—32) Lightning damage to Attacks,5048,500.0,"[1,[28,32]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,54,Arcing,Adds (1—2) to (33—40) Lightning damage to Attacks,5048,500.0,"[[1,2],[33,40]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,60,Shocking,Adds (1—2) to (41—47) Lightning damage to Attacks,5048,400.0,"[[1,2],[41,47]]",400,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,LightningDamage,65,Discharging,Adds (1—3) to (48—59) Lightning damage to Attacks,5048,300.0,"[[1,3],[48,59]]",300,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,1,Glinting,Adds (1—2) to 3 Physical Damage to Attacks,5045,1000.0,"[[1,2],3]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,8,Burnished,Adds (2—3) to (4—6) Physical Damage to Attacks,5045,1000.0,"[[2,3],[4,6]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,16,Polished,Adds (2—4) to (5—8) Physical Damage to Attacks,5045,1000.0,"[[2,4],[5,8]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,33,Honed,Adds (4—6) to (8—11) Physical Damage to Attacks,5045,1000.0,"[[4,6],[8,11]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,46,Gleaming,Adds (5—7) to (9—13) Physical Damage to Attacks,5045,1000.0,"[[5,7],[9,13]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,54,Annealed,Adds (6—10) to (12—17) Physical Damage to Attacks,5045,1000.0,"[[6,10],[12,17]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,60,Razor-sharp,Adds (7—11) to (14—20) Physical Damage to Attacks,5045,800.0,"[[7,11],[14,20]]",800,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,65,Tempered,Adds (10—15) to (18—26) Physical Damage to Attacks,5045,600.0,"[[10,15],[18,26]]",600,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,PhysicalDamage,75,Flaring,Adds (12—19) to (22—32) Physical Damage to Attacks,5045,400.0,"[[12,19],[22,32]]",400,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ProjectileSpeed,14,Darting,(10—17)% increased Projectile Speed,5096,1000.0,"[[10,17]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ProjectileSpeed,27,Brisk,(18—25)% increased Projectile Speed,5096,1000.0,"[[18,25]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ProjectileSpeed,41,Quick,(26—30)% increased Projectile Speed,5096,1000.0,"[[26,30]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ProjectileSpeed,55,Rapid,(31—35)% increased Projectile Speed,5096,1000.0,"[[31,35]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,P,ProjectileSpeed,82,Nimble,(36—40)% increased Projectile Speed,5096,1000.0,"[[36,40]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,AdditionalArrows,46,of Surplus,Bow Attacks have +(25—40)% Surpassing chance to fire an additional Projectile,6280,500.0,"[[25,40]]",1,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,AdditionalArrows,80,of Splintering,Bow Attacks have +(41—60)% Surpassing chance to fire an additional Projectile,6280,250.0,"[[41,60]]",1,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ChanceToPierce,11,of Piercing,+(12—14)% Surpassing chance to Pierce a target,5095,500.0,"[[12,14]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ChanceToPierce,26,of Drilling,+(15—17)% Surpassing chance to Pierce a target,5095,500.0,"[[15,17]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ChanceToPierce,44,of Puncturing,+(18—20)% Surpassing chance to Pierce a target,5095,500.0,"[[18,20]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ChanceToPierce,61,of Skewering,+(21—23)% Surpassing chance to Pierce a target,5095,500.0,"[[21,23]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ChanceToPierce,77,of Penetrating,+(24—26)% Surpassing chance to Pierce a target,5095,500.0,"[[24,26]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeChanceIncrease,5,of Menace,(10—14)% increased Critical Hit Chance for Attacks,5093,1000.0,"[[10,14]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeChanceIncrease,20,of Havoc,(15—19)% increased Critical Hit Chance for Attacks,5093,1000.0,"[[15,19]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeChanceIncrease,30,of Disaster,(20—24)% increased Critical Hit Chance for Attacks,5093,1000.0,"[[20,24]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeChanceIncrease,44,of Calamity,(25—29)% increased Critical Hit Chance for Attacks,5093,500.0,"[[25,29]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeChanceIncrease,58,of Ruin,(30—34)% increased Critical Hit Chance for Attacks,5093,250.0,"[[30,34]]",250,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeChanceIncrease,72,of Unmaking,(35—38)% increased Critical Hit Chance for Attacks,5093,125.0,"[[35,38]]",125,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeMultiplier,8,of Ire,(10—14)% increased Critical Damage Bonus for Attack Damage,5094,1000.0,"[[10,14]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeMultiplier,21,of Anger,(15—19)% increased Critical Damage Bonus for Attack Damage,5094,1000.0,"[[15,19]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeMultiplier,31,of Rage,(20—24)% increased Critical Damage Bonus for Attack Damage,5094,1000.0,"[[20,24]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeMultiplier,45,of Fury,(25—29)% increased Critical Damage Bonus for Attack Damage,5094,500.0,"[[25,29]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeMultiplier,59,of Ferocity,(30—34)% increased Critical Damage Bonus for Attack Damage,5094,250.0,"[[30,34]]",250,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,CriticalStrikeMultiplier,74,of Destruction,(35—39)% increased Critical Damage Bonus for Attack Damage,5094,125.0,"[[35,39]]",125,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,1,of the Mongoose,+(5—8) to Dexterity,5034,1000.0,"[[5,8]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,11,of the Lynx,+(9—12) to Dexterity,5034,1000.0,"[[9,12]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,22,of the Fox,+(13—16) to Dexterity,5034,1000.0,"[[13,16]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,33,of the Falcon,+(17—20) to Dexterity,5034,1000.0,"[[17,20]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,44,of the Panther,+(21—24) to Dexterity,5034,1000.0,"[[21,24]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,55,of the Leopard,+(25—27) to Dexterity,5034,1000.0,"[[25,27]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,66,of the Jaguar,+(28—30) to Dexterity,5034,1000.0,"[[28,30]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,Dexterity,74,of the Phantom,+(31—33) to Dexterity,5034,1000.0,"[[31,33]]",1000,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,IncreaseSocketedGemLevel,5,of the Archer,+1 to Level of all Projectile Skills,5073,500.0,[1],500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,IncreasedAttackSpeed,1,of Skill,(5—7)% increased Attack Speed,5092,500.0,"[[5,7]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,IncreasedAttackSpeed,22,of Ease,(8—10)% increased Attack Speed,5092,500.0,"[[8,10]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,IncreasedAttackSpeed,37,of Mastery,(11—13)% increased Attack Speed,5092,500.0,"[[11,13]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,IncreasedAttackSpeed,60,of Renown,(14—16)% increased Attack Speed,5092,500.0,"[[14,16]]",500,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,LifeGainedFromEnemyDeath,1,of Success,Gain (4—6) Life per enemy killed,5053,750.0,"[[4,6]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,LifeGainedFromEnemyDeath,11,of Victory,Gain (7—9) Life per enemy killed,5053,750.0,"[[7,9]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,LifeGainedFromEnemyDeath,22,of Triumph,Gain (10—18) Life per enemy killed,5053,750.0,"[[10,18]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,LifeGainedFromEnemyDeath,33,of Conquest,Gain (19—28) Life per enemy killed,5053,750.0,"[[19,28]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,LifeGainedFromEnemyDeath,44,of Vanquishing,Gain (29—40) Life per enemy killed,5053,750.0,"[[29,40]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,LifeGainedFromEnemyDeath,55,of Valour,Gain (41—53) Life per enemy killed,5053,750.0,"[[41,53]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ManaGainedFromEnemyDeath,1,of Absorption,Gain (2—3) Mana per enemy killed,5054,750.0,"[[2,3]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ManaGainedFromEnemyDeath,12,of Osmosis,Gain (4—5) Mana per enemy killed,5054,750.0,"[[4,5]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ManaGainedFromEnemyDeath,23,of Infusion,Gain (6—9) Mana per enemy killed,5054,750.0,"[[6,9]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ManaGainedFromEnemyDeath,34,of Enveloping,Gain (10—14) Mana per enemy killed,5054,750.0,"[[10,14]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ManaGainedFromEnemyDeath,45,of Consumption,Gain (15—20) Mana per enemy killed,5054,750.0,"[[15,20]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc
+Quivers,S,ManaGainedFromEnemyDeath,56,of Siphoning,Gain (21—27) Mana per enemy killed,5054,750.0,"[[21,27]]",750,https://poe2db.tw/us/Quivers#ModifiersCalc

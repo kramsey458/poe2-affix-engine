@@ -1,0 +1,82 @@
+{
+  "checked": "2026-12-14T21:09:30.847938+00:00",
+  "posts": [
+    {
+      "id": 8442,
+      "title": "1.0.0b Patch Notes (restartless)",
+      "url": "https://pathofexile2.com/community/post/8442",
+      "sha256": "f65b759b45303c6cd01a5ad6e72a5d13efe34459429c4f6a3d7fc33d018240c5",
+      "matches": 3
+    },
+    {
+      "id": 7232,
+      "title": "1.0.0 Hotfix 9",
+      "url": "https://pathofexile2.com/community/post/7232",
+      "sha256": "ed167b25f4abac010d0c94dfd52af47ee5ed393e9a59c364cb7f0fd783e8ab14",
+      "matches": 1
+    },
+    {
+      "id": 6360,
+      "title": "1.0.0 Hotfix 8",
+      "url": "https://pathofexile2.com/community/post/6360",
+      "sha256": "aed5b85db0cb1074a0ea96e9f5f3161af17d1351f6bf48adf56cdbadbad7c5b1",
+      "matches": 0
+    },
+    {
+      "id": 4505,
+      "title": "1.0.0 Hotfix 7",
+      "url": "https://pathofexile2.com/community/post/4505",
+      "sha256": "ba31e7b0580d697c926ca5f738c1e504fa6ad58798cede029f36b5e2c4839cb1",
+      "matches": 0
+    },
+    {
+      "id": 4349,
+      "title": "1.0.0 Hotfix 6",
+      "url": "https://pathofexile2.com/community/post/4349",
+      "sha256": "ddd002fed8756302a8f7428a6e7765a5feed10aa7e13659a9d12e23b58f7a3c2",
+      "matches": 0
+    },
+    {
+      "id": 2941,
+      "title": "1.0.0 Hotfix 5",
+      "url": "https://pathofexile2.com/community/post/2941",
+      "sha256": "cc2c01085c7156108d81569af5e16846f18050750ff1b3dc1ee94c41efdc028c",
+      "matches": 0
+    },
+    {
+      "id": 2895,
+      "title": "1.0.0 Hotfix 4",
+      "url": "https://pathofexile2.com/community/post/2895",
+      "sha256": "7adf1ee196cc7fb5420104db99cb41029ff113731ede597c38693ad4f0538e88",
+      "matches": 0
+    },
+    {
+      "id": 2591,
+      "title": "1.0.0 Hotfix 3",
+      "url": "https://pathofexile2.com/community/post/2591",
+      "sha256": "ac79bc368eef0089719281d6e71a3bc118844ecb37e3e8501de31c28587b56d8",
+      "matches": 0
+    },
+    {
+      "id": 2301,
+      "title": "1.0.0 Hotfix 2",
+      "url": "https://pathofexile2.com/community/post/2301",
+      "sha256": "5e01429d899eaff4160db15fc22442c403f7178ded48201d4f15400e9f3dc240",
+      "matches": 0
+    },
+    {
+      "id": 1956,
+      "title": "1.0.0 Hotfix",
+      "url": "https://pathofexile2.com/community/post/1956",
+      "sha256": "3699d69c713f19ed980be6f8ab97dc50b24a3746c3f68b86627333cf8e01583c",
+      "matches": 0
+    },
+    {
+      "id": 683,
+      "title": "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "url": "https://pathofexile2.com/community/post/683",
+      "sha256": "0bea25751a9c8cc384ed6a608332872628da6823aee7dfd0bb41dd26071a4601",
+      "matches": 39
+    }
+  ]
+}

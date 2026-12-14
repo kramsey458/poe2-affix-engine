@@ -1,0 +1,67 @@
+# PoE2 Affix Engine
+
+A research engine for crafting in Path of Exile 2, starting with **Solo Self-Found Ice Shot Deadeye**. The central question is whether changing a base, item level or crafting order can make a desired modifier easier to reach while keeping the lines that matter.
+
+**Research snapshot · Conquerors · 1.0.0b · 14 December 2026.** The catalogue and lookup tools are usable offline. All 14 recipe candidates are on hold. Read the [review ledger](review.md) before spending currency. No full-item success rate or DPS upgrade is certified.
+
+## Planned desktop experience
+
+Launch a standalone local app and work in the browser. Paste a target item to trace plausible starting states or enter a current item to compare upgrades. Both views should use the same rules, show why each action is eligible, explain failure branches and list missing materials. Stash counts are optional. The local index and command-line tools below are the current interface.
+
+## Try it offline
+
+Use Python 3.11 or newer with SQLite FTS5. Run from the repository root. The build needs no API key, game installation or network connection.
+
+```sh
+python tools/build.py
+python tools/find.py --base "Primed Quiver"
+python tools/find.py --slot Bows --ilvl 70 --side P "physical damage" --limit 3
+```
+
+Open the generated **Affix-index.html** locally to filter the catalogue. **ice-shot.sqlite** holds the searchable tables and local trial records. Both files stay out of Git.
+
+### Work backward from a target
+
+```sh
+python tools/reverse.py Rings "+74 to maximum Life" --ilvl 71
+```
+
+This matches an individual English modifier line to candidate families, levels and sources. A displayed total can combine multiple effects. Match each contribution before inferring a crafting history.
+
+### Work forward from a magic base
+
+```sh
+python tools/starts.py --base "Ironwood Shortbow" --ilvl 70 --line LocalPhysicalDamagePercent 60
+python tools/find.py --state Quiver rare 1 2
+```
+
+In the first command, 70 is the actual item level and 60 is the modifier level. In the second, 1 and 2 count explicit prefixes and suffixes. Check the item’s existing families, locks and crafted status before using any candidate. A state match alone cannot establish legality.
+
+## What is covered
+
+| Question | Start here |
+| --- | --- |
+| How do reverse engineering and progression share rules? | [Blueprint](Blueprint.md) and [plan](Plan.md) |
+| Which bases and modifiers fit? | [Base audit](data/base-audit.csv), [modifier catalogue](data/mods.csv) and [lookup examples](model.md) |
+| What changes between map tiers? | [T1–T16 research coverage](Progression.md) |
+| How do marks and magic starts affect order? | [Conquerors](Conquerors.md) and [rule register](data/rules.json) |
+| Which ideas still need tests? | [Review ledger](review.md), [candidate routes](routes.md), [discovery](discovery.md), [mechanics](mechanics.md) and [SSF tradeoffs](scarcity.md) |
+| How are probabilities handled? | [Weight policy](Weights.md), [finite budgets](Probability.md) and [bounded solver](tools/logic.py) |
+| Where did an observation come from? | [Evidence notes](evidence.md), [video events](data/events.json), [community leads](data/community.json) and [patch index](data/patch-index.json) |
+
+The snapshot indexes 8,120 modifier rows across 24 equipment tables. The detailed tier comparison covers 241 ordinary bow and quiver rows. Coverage varies by slot. The longer-term goal is a planner that compares routes for an actual item, including recovery after misses and materials still needed in SSF.
+
+## Check the snapshot
+
+```sh
+python -m unittest discover -s tools
+node tools/test-index.cjs
+```
+
+Run the build first. Node.js 18+ is optional for the index test. Tests check the software against recorded data and synthetic cases. They cannot verify the live game server. Separate network refresh scripts may require Python's `requests` package and may change the snapshot. Run them in a separate checkout when comparing patches.
+
+## Sources and scope
+
+The patch boundary comes from [GGG’s launch notes](https://pathofexile2.com/community/post/683) and [1.0.0b notes](https://pathofexile2.com/community/post/8442). [PoE2DB bows](https://poe2db.tw/us/Bows) and [quivers](https://poe2db.tw/us/Quivers) take precedence over [Craft of Exile](https://www.craftofexile.com/?game=poe2) in data disputes. A database weight alone does not establish a currency’s odds. [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/v0.26.0), [RePoE](https://repoe-fork.github.io/poe2/) and [poe.ninja](https://poe.ninja/poe2/builds) provide cross-checks and build context.
+
+This independent fan project is unaffiliated with Grinding Gear Games or the listed services. Game content and third-party works belong to their respective owners. The public snapshot contains normalized research data, source links and original analysis. Source media, full transcripts, private notes and account-specific records are excluded.

@@ -1,0 +1,155 @@
+[
+  {
+    "entry": 1,
+    "language": "EN",
+    "url": "https://pathofexile2.com/news/683",
+    "date_label": "12-08",
+    "patch_note": "official 1.0.0 notes",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 2,
+    "language": "EN",
+    "url": "https://conquestcapped.com/guides/path-of-exile-2/fractured-reforging/",
+    "date_label": "12-13",
+    "patch_note": "post-launch, item texts",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 3,
+    "language": "EN",
+    "url": "https://www.playera.com/blog/poe-2-reforging-guide",
+    "date_label": "12-12",
+    "patch_note": "post-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 4,
+    "language": "EN",
+    "url": "https://outputlag.com/guides/path-of-exile-2-forgemarks-crimson-copper-iron-reforging/",
+    "date_label": "12-13",
+    "patch_note": "\"verified on 1.0\"",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 5,
+    "language": "EN",
+    "url": "https://raiddex.com/en/path-of-exile-2/guides/forgemarks",
+    "date_label": "12-13",
+    "patch_note": "post-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 6,
+    "language": "EN",
+    "url": "https://opiest.com/guides/poe-2-reforging-forgemarks-bloodvials-guide/",
+    "date_label": "12-13",
+    "patch_note": "post-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 7,
+    "language": "KO",
+    "url": "https://www.inven.co.kr/board/poe/6317/40480",
+    "date_label": "12-12",
+    "patch_note": "post-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 8,
+    "language": "EN",
+    "url": "https://afleurdenet.com/how-to-use-omen-of-whittling-in-path-of-exile-2-version-1-0-2026-crafting-guide/",
+    "date_label": "12-12",
+    "patch_note": "says 1.0, no footage",
+    "access": "fetched",
+    "status": "lead only"
+  },
+  {
+    "entry": 9,
+    "language": "EN",
+    "url": "https://www.poe2wiki.net/wiki/Omen_of_Whittling",
+    "date_label": "to 0.3.1",
+    "patch_note": "not 1.0",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 10,
+    "language": "EN",
+    "url": "https://www.pathofexile.com/forum/view-thread/3687553",
+    "date_label": "2025-01-09",
+    "patch_note": "0.1",
+    "access": "excerpt, old",
+    "status": "lead only"
+  },
+  {
+    "entry": 11,
+    "language": "EN",
+    "url": "https://www.pathofexile.com/forum/view-thread/4010811",
+    "date_label": "2026-10-14",
+    "patch_note": "0.5",
+    "access": "excerpt, old",
+    "status": "lead only"
+  },
+  {
+    "entry": 12,
+    "language": "EN",
+    "url": "https://bugfree.gg/guides/poe2-crafting-tricks-1-0",
+    "date_label": "12-10",
+    "patch_note": "pre-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 13,
+    "language": "EN video",
+    "url": "https://poexile.com/news/2026-12-08-hexxat-crafting-changes/",
+    "date_label": "12-08",
+    "patch_note": "pre-launch; 0:58 1:23 1:55 4:06 from summary",
+    "access": "summary only",
+    "status": "lead only"
+  },
+  {
+    "entry": 14,
+    "language": "JA",
+    "url": "https://note.com/ichiha3k/n/n382e39e98519",
+    "date_label": "12-08",
+    "patch_note": "pre-launch plan",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 15,
+    "language": "RU",
+    "url": "https://dving.net/ru/guides/poe-2-reforging-crafting-1-0-guide",
+    "date_label": "12-09",
+    "patch_note": "pre-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 16,
+    "language": "FR/CN/JA",
+    "url": "https://eloboost24.eu/fr/blog/poe-2-1-0-guide-craft-fer-cramoisi-fioles-de-sang",
+    "date_label": "11-21",
+    "patch_note": "pre-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  },
+  {
+    "entry": 17,
+    "language": "DE",
+    "url": "http://cfnboost.com/de/blog/path-of-exile-2/guides/poe-2-crafting-guide",
+    "date_label": "11-29",
+    "patch_note": "pre-launch",
+    "access": "excerpt",
+    "status": "lead only"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "poec_data.json": {
+    "url": "https://www.craftofexile.com/json/poe2/main/poec_data.json?v=1797218034",
+    "sha256": "346c103a6440cc71531faf8e1f62db25e9237969b8bee85776bf334a0788e6d9"
+  },
+  "poec_lang.us.json": {
+    "url": "https://www.craftofexile.com/json/poe2/lang/poec_lang.us.json?v=1797218055",
+    "sha256": "cad7b65ad281c4bb4a5fd4cbe871474c1e5f2afa09bb027b81ed39ae984880f1"
+  },
+  "poec_common.json": {
+    "url": "https://www.craftofexile.com/json/poe2/poec_common.json?v=1797218049",
+    "sha256": "df451912dd535420cd13562516e8c9df355335a960debdc3f83313baeec1bbf4"
+  }
+}

@@ -1,0 +1,187 @@
+[
+  {
+    "id": "remove-side",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Directional removal",
+    "evidence": "text",
+    "claim": "The restriction applies to removal. Compute eligible targets independently of the incoming modifier.",
+    "test": "Mark the sole eligible line as required. The move now guarantees a loss if accepted.",
+    "sources": [
+      "https://poe2db.tw/us/Omen_of_Dextral_Crystallisation",
+      "https://poe2db.tw/us/Omen_of_Sinistral_Crystallisation"
+    ],
+    "examples": [
+      "Q01",
+      "Q02",
+      "B06"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "occupancy",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Directional addition",
+    "evidence": "observed + text",
+    "claim": "Full opposite side and a legal free slot can constrain a single addition that respects capacity.",
+    "test": "Test a full item and actions that remove before adding. Exclude them from this shortcut.",
+    "sources": [
+      "https://poe2db.tw/us/Desecrated_Modifiers",
+      "https://poe2db.tw/us/Ancient_Jawbone",
+      "https://www.youtube.com/watch?v=IXOwWa-0brw&t=182s"
+    ],
+    "examples": [
+      "B04",
+      "B05"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "crafted",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Crafted classification",
+    "evidence": "ordinary essence supported, second-add enforcement untested",
+    "claim": "Conservatively count guaranteed essence lines as Crafted. Do not chain a second crafted action. See review.md.",
+    "test": "Inspect advanced labels and compare client eligibility on matched states with and without an earlier essence.",
+    "sources": [
+      "https://poe2db.tw/us/Crafted_Modifiers",
+      "https://poe2db.tw/us/Perfect_Essence_of_Ice",
+      "https://poe2db.tw/us/Greater_Essence_of_Abrasion"
+    ],
+    "examples": [
+      "B01",
+      "B02",
+      "B03",
+      "B06",
+      "Q01",
+      "Q02"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "floor",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Level filter",
+    "evidence": "text",
+    "claim": "Lower floor exception retains a family when all its tiers are below the floor. Eligible tiers within the family require separate evidence.",
+    "test": "Compare all tiers below floor vs one high tier available. Check currency use and resulting tier separately.",
+    "sources": [
+      "https://poe2db.tw/us/Minimum_Modifier_Level"
+    ],
+    "examples": [
+      "B05",
+      "F02"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "mark",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Irreversible changes",
+    "evidence": "text + observed",
+    "claim": "Existing fracture blocks marking. Plan all intended marks before a reforge that creates a fracture.",
+    "test": "Check the resulting flag and availability after each type of mark, including upgrades.",
+    "sources": [
+      "https://poe2db.tw/us/Forgemarks",
+      "https://poe2db.tw/us/Bloodmarks"
+    ],
+    "examples": [
+      "F01",
+      "F02",
+      "X02"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "reroll",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Replacement",
+    "evidence": "observed",
+    "claim": "Selecting the outgoing line does not exclude its family from returning in the recorded Iron use.",
+    "test": "Test with both sides open. Same-side preservation is unresolved.",
+    "sources": [
+      "https://poe2db.tw/us/Sanguine_Iron",
+      "https://poe2db.tw/us/Forgemarks",
+      "https://www.youtube.com/watch?v=IXOwWa-0brw&t=312s"
+    ],
+    "examples": [
+      "F02"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "minimum",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Removal priority",
+    "evidence": "text",
+    "claim": "Whittling uses modifier level. Value to character and modifier level are distinct.",
+    "test": "Test a tie and a locked lowest line. No tie-break assumed.",
+    "sources": [
+      "https://poe2db.tw/us/Omen_of_Whittling"
+    ],
+    "examples": [
+      "Q03"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "salvage",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Recovery",
+    "evidence": "text",
+    "claim": "Restricted annulment targets a removable desecrated modifier. Restoring space need not restore the prior item.",
+    "test": "Check that the designated target exists, is removable and is unique.",
+    "sources": [
+      "https://poe2db.tw/us/Omen_of_Light",
+      "https://poe2db.tw/us/Orb_of_Annulment"
+    ],
+    "examples": [
+      "A01"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "class",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Class transfer",
+    "evidence": "unresolved",
+    "claim": "Support for one component of an interaction does not prove its partner accepts the same item class.",
+    "test": "Observe both activation and actual outcome on that class.",
+    "sources": [
+      "https://poe2db.tw/us/Omen_of_the_Sovereign",
+      "https://poe2db.tw/us/Preserved_Jawbone"
+    ],
+    "examples": [
+      "X01"
+    ],
+    "release": "held"
+  },
+  {
+    "id": "fracture",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Eligibility count",
+    "evidence": "official",
+    "claim": "The 1.0 Fracturing Orb rule counts four fracturable modifiers.",
+    "test": "Count eligible lines, then compare with the visible affix count.",
+    "sources": [
+      "https://poe2db.tw/us/Fractured_Modifiers",
+      "https://poe2db.tw/us/Fracturing_Orb",
+      "https://pathofexile2.com/community/post/683"
+    ],
+    "examples": [],
+    "release": "held"
+  },
+  {
+    "id": "weights",
+    "scope": "PoE2 1.0.0b snapshot",
+    "area": "Probability model",
+    "evidence": "disputed",
+    "claim": "PoE2DB primary. Record raw one as unresolved for calibrated odds. CoE is a secondary check.",
+    "test": "Look for stale entries, missing outcomes, duplicate rows, floor exceptions and non-independent provenance.",
+    "sources": [
+      "https://poe2db.tw/us/weightings",
+      "https://www.craftofexile.com/weightings?game=poe2"
+    ],
+    "examples": [],
+    "release": "held"
+  }
+]

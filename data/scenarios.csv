@@ -1,0 +1,7 @@
+slot,ilvl,side,wanted,min_level,excluded,eligible_rows,hit_weight,total_weight,scenario_p,mean_same_inputs,median,p90,mc_check,mc_n,disagree_rows
+Bows,70,P,LocalPhysicalDamagePercent,46,,58,300,42700,0.00702576112412178,142.33333333333334,99,327,0.00701,100000,0
+Bows,82,P,LocalPhysicalDamagePercent,75,,71,75,44755,0.0016757904144788292,596.7333333333333,414,1373,0.00179,100000,0
+Bows,82,P,LocalIncreasedPhysicalDamagePercentAndAccuracyRating,70,"LocalPhysicalDamagePercent,PhysicalDamage",54,300,34680,0.00865051903114187,115.6,80,266,0.00844,100000,0
+Quivers,65,P,ColdDamage,65,,48,300,30600,0.00980392156862745,102.0,71,234,0.01019,100000,0
+Quivers,82,P,ColdDamage,65,,53,300,33100,0.00906344410876133,110.33333333333333,77,253,0.0093,100000,0
+Quivers,82,P,ColdDamage,65,"DamageWithWeaponTypeSkill,ProjectileSpeed",42,300,25100,0.01195219123505976,83.66666666666667,58,192,0.01145,100000,0

@@ -1,0 +1,340 @@
+{
+  "checked": "2026-12-14T21:52:18.954655+00:00",
+  "patch": "1.0.0b",
+  "feed": "https://pathofexile2.com/internal-api/community/posts?limit=20&offset=0&sort=new&tags%5B%5D=patch-notes",
+  "ids": [
+    8442,
+    7232,
+    6360,
+    4505,
+    4349,
+    2941,
+    2895,
+    2591,
+    2301,
+    1956,
+    683
+  ],
+  "items": [
+    {
+      "name": "Crimson Iron",
+      "operation": "replace",
+      "classes": [
+        "weapon",
+        "quiver"
+      ],
+      "floor": null,
+      "description": "Applies a Forgemark in place of a modifier of your choice on a Weapon or Quiver",
+      "hint": "Right click this item then left click a weapon or quiver to apply it.",
+      "url": "https://poe2db.tw/us/Crimson_Iron",
+      "sha256": "b1e9a3ac3afe1ab99e2572e38d171fb42273c01c0cdb7e24e6f6bb28b3951e4b"
+    },
+    {
+      "name": "Sanguine Iron",
+      "operation": "replace",
+      "classes": [
+        "weapon",
+        "quiver"
+      ],
+      "floor": 35,
+      "description": "Applies a Greater Forgemark in place of a modifier of your choice on a Weapon or Quiver",
+      "hint": "Right click this item then left click a weapon or quiver to apply it.",
+      "url": "https://poe2db.tw/us/Sanguine_Iron",
+      "sha256": "31c042c11174677ab47eb29cc0638c2daa3623dbae92d2ea198feb683cfffa2e"
+    },
+    {
+      "name": "Sovereign Iron",
+      "operation": "replace",
+      "classes": [
+        "weapon",
+        "quiver"
+      ],
+      "floor": 50,
+      "description": "Applies a Perfect Forgemark in place of a modifier of your choice on a Weapon or Quiver",
+      "hint": "Right click this item then left click a weapon or quiver to apply it.",
+      "url": "https://poe2db.tw/us/Sovereign_Iron",
+      "sha256": "0eac835f02b21e5148c86b917a45af667a3a0ce1ade86e9c117eac0d9c35c436"
+    },
+    {
+      "name": "Scarlet Hide",
+      "operation": "replace",
+      "classes": [
+        "armour",
+        "belt"
+      ],
+      "floor": null,
+      "description": "Applies a Forgemark in place of a modifier of your choice on an Armour or Belt",
+      "hint": "Right click this item then left click an armour or belt to apply it.",
+      "url": "https://poe2db.tw/us/Scarlet_Hide",
+      "sha256": "5fa5cbb421bbfc20018953a2a184daf1cfe7042e045ab9275a3edf290e047f90"
+    },
+    {
+      "name": "Incurable Hide",
+      "operation": "replace",
+      "classes": [
+        "armour",
+        "belt"
+      ],
+      "floor": 35,
+      "description": "Applies a Greater Forgemark in place of a modifier of your choice on an Armour or Belt",
+      "hint": "Right click this item then left click an armour or belt to apply it.",
+      "url": "https://poe2db.tw/us/Incurable_Hide",
+      "sha256": "f7045c6ba7ba267c89aa4e8f852a8184b92f6fb09eb433912ed971a952a21e84"
+    },
+    {
+      "name": "Undying Hide",
+      "operation": "replace",
+      "classes": [
+        "armour",
+        "belt"
+      ],
+      "floor": 50,
+      "description": "Applies a Perfect Forgemark in place of a modifier of your choice on an Armour or Belt",
+      "hint": "Right click this item then left click an armour or belt to apply it.",
+      "url": "https://poe2db.tw/us/Undying_Hide",
+      "sha256": "6724af418cb3ac388e1917f8fb47cba5b132dbcba949d3087b56e0f322bc7f05"
+    },
+    {
+      "name": "Vermilion Gold",
+      "operation": "replace",
+      "classes": [
+        "amulet",
+        "ring"
+      ],
+      "floor": null,
+      "description": "Applies a Forgemark in place of a modifier of your choice on an Amulet or Ring",
+      "hint": "Right click this item then left click an amulet or ring to apply it.",
+      "url": "https://poe2db.tw/us/Vermilion_Gold",
+      "sha256": "38c2e260146c29dae1f83545cec768c4ea25c996c3c9cd7ce8896781497141e0"
+    },
+    {
+      "name": "Auric Gold",
+      "operation": "replace",
+      "classes": [
+        "amulet",
+        "ring"
+      ],
+      "floor": 35,
+      "description": "Applies a Greater Forgemark in place of a modifier of your choice on an Amulet or Ring",
+      "hint": "Right click this item then left click an amulet or ring to apply it.",
+      "url": "https://poe2db.tw/us/Auric_Gold",
+      "sha256": "717665c3fdbf71e70eecd9a525560c8500d231e8d3ef8f406f94c9d20ae9f132"
+    },
+    {
+      "name": "Eternal Gold",
+      "operation": "replace",
+      "classes": [
+        "amulet",
+        "ring"
+      ],
+      "floor": 50,
+      "description": "Applies a Perfect Forgemark in place of a modifier of your choice on an Amulet or Ring",
+      "hint": "Right click this item then left click an amulet or ring to apply it.",
+      "url": "https://poe2db.tw/us/Eternal_Gold",
+      "sha256": "618a3ee6ebde8be0ed1c2e2d21e655b854740e6ddd0dd97a0c5e57441f6d32d5"
+    },
+    {
+      "name": "Crimson Copper",
+      "operation": "upgrade",
+      "classes": [
+        "weapon",
+        "quiver"
+      ],
+      "floor": null,
+      "description": "Apply an Upgrading Forgemark to a modifier of your choice on a Weapon or Quiver, allowing you to upgrade the tier of the modifier at the Reforging Bench",
+      "hint": "Right click this item then left click a weapon or quiver to apply it.",
+      "url": "https://poe2db.tw/us/Crimson_Copper",
+      "sha256": "b339bc408cc57a843cefa0f49afe0c2318cabdc37b0074dc9c5746126b9de4f7"
+    },
+    {
+      "name": "Crimson Leather",
+      "operation": "upgrade",
+      "classes": [
+        "armour",
+        "belt"
+      ],
+      "floor": null,
+      "description": "Apply an Upgrading Forgemark to a modifier of your choice on an Armour or Belt, allowing you to upgrade the tier of the modifier at the Reforging Bench",
+      "hint": "Right click this item then left click an armour or belt to apply it.",
+      "url": "https://poe2db.tw/us/Crimson_Leather",
+      "sha256": "7e1dd351f698dd83232c5827b2bba7904a512147135412197a413dd2e8d13f2a"
+    },
+    {
+      "name": "Crimson Silver",
+      "operation": "upgrade",
+      "classes": [
+        "amulet",
+        "ring"
+      ],
+      "floor": null,
+      "description": "Apply an Upgrading Forgemark to a modifier of your choice on an Amulet or Ring, allowing you to upgrade the tier of the modifier at the Reforging Bench",
+      "hint": "Right click this item then left click an amulet or ring to apply it.",
+      "url": "https://poe2db.tw/us/Crimson_Silver",
+      "sha256": "06daf4c0febae3fcf42beb6d98971cc52ee544df2e9c735bb479770bbffa55a8"
+    },
+    {
+      "name": "Raw Bloodstone",
+      "operation": "replace",
+      "classes": [
+        "jewel"
+      ],
+      "floor": null,
+      "description": "Applies a Forgemark in place of a modifier of your choice on a Jewel",
+      "hint": "Right click this item then left click a rare jewel to apply it.",
+      "url": "https://poe2db.tw/us/Raw_Bloodstone",
+      "sha256": "133ea3c8c9f111de5e71c5881218b77f0c8b1ce94854e5ab77fca3a37ca0c02c"
+    },
+    {
+      "name": "Bloodvial of Komaki",
+      "operation": "blood",
+      "classes": [
+        "weapon"
+      ],
+      "floor": null,
+      "description": "Applies a Bloodmark in place of a suffix modifier of your choice on a Weapon",
+      "hint": "Right click this item then left click a weapon or quiver to apply it.",
+      "url": "https://poe2db.tw/us/Bloodvial_of_Komaki",
+      "sha256": "aaa68b2ab7400f157e483a03affc51b6f5ac835c27beeed33c6bb11e2e9c574f"
+    },
+    {
+      "name": "Bloodvial of Eldra",
+      "operation": "blood",
+      "classes": [
+        "armour"
+      ],
+      "floor": null,
+      "description": "Applies a Bloodmark in place of a suffix modifier of your choice on an Armour Item",
+      "hint": "Right click this item then left click an armour or belt to apply it.",
+      "url": "https://poe2db.tw/us/Bloodvial_of_Eldra",
+      "sha256": "7de4302dc2730200ab08b903e095338a0d25a23036c284e273afa98c724857ff"
+    },
+    {
+      "name": "Bloodvial of Rithva",
+      "operation": "blood",
+      "classes": [
+        "amulet",
+        "ring"
+      ],
+      "floor": null,
+      "description": "Applies a Bloodmark in place of a suffix modifier of your choice on an Amulet or Ring",
+      "hint": "Right click this item then left click an amulet or ring to apply it.",
+      "url": "https://poe2db.tw/us/Bloodvial_of_Rithva",
+      "sha256": "64cbd12faf61f602bd25026aba93220d7d70863c4a024eade2928737d10f2d7d"
+    },
+    {
+      "name": "Bloodvial of Sevira",
+      "operation": "blood",
+      "classes": [
+        "amulet",
+        "belt"
+      ],
+      "floor": null,
+      "description": "Applies a Bloodmark in place of a suffix modifier of your choice on an Amulet or Belt",
+      "hint": "Right click this item then left click an amulet or ring to apply it.",
+      "url": "https://poe2db.tw/us/Bloodvial_of_Sevira",
+      "sha256": "5ff8d3fff6a9319be77a01309c6d6d9cd9c5e8309a3274d5fde562fc0143e242"
+    },
+    {
+      "name": "Orb of Transmutation",
+      "operation": "start",
+      "classes": [
+        "check",
+        "class"
+      ],
+      "floor": null,
+      "description": "Upgrades a Normal item to a Magic item with 1 modifier",
+      "hint": "Right click this item then left click a normal item to apply it.",
+      "url": "https://poe2db.tw/us/Orb_of_Transmutation",
+      "sha256": "4715056f2b473e3d9787da3da34a1b1e16205a45084e91230576f25e1d05ce7a"
+    },
+    {
+      "name": "Orb of Augmentation",
+      "operation": "start",
+      "classes": [
+        "check",
+        "class"
+      ],
+      "floor": null,
+      "description": "Augments a Magic item with a new random modifier",
+      "hint": "Right click this item then left click a magic item to apply it. Magic items can have up to two random modifiers.",
+      "url": "https://poe2db.tw/us/Orb_of_Augmentation",
+      "sha256": "4168fd51f7ae965d2a2a100e493bce60bec048b7a2fd75e9b62cf8b7ae534c68"
+    },
+    {
+      "name": "Regal Orb",
+      "operation": "start",
+      "classes": [
+        "check",
+        "class"
+      ],
+      "floor": null,
+      "description": "Upgrades a Magic item to a Rare item, adding 1 modifier",
+      "hint": "Right click this item then left click a magic item to apply it. Current modifiers are retained and a new one is added.",
+      "url": "https://poe2db.tw/us/Regal_Orb",
+      "sha256": "156ebe75c69ccc07d4dab35e9213021b264b6647640907cc590ffcfce5287484"
+    },
+    {
+      "name": "Greater Essence of Abrasion",
+      "operation": "start",
+      "classes": [
+        "check",
+        "class"
+      ],
+      "floor": null,
+      "description": "Upgrades a Magic item to a Rare item, adding a guaranteed modifier",
+      "hint": "Right click this item then left click a Magic item to apply it.",
+      "url": "https://poe2db.tw/us/Greater_Essence_of_Abrasion",
+      "sha256": "b0fa01129c857c107efa8da10ed439ce25d2088ce9e3c09827255ba4e3ad7090"
+    },
+    {
+      "name": "Greater Essence of Haste",
+      "operation": "start",
+      "classes": [
+        "check",
+        "class"
+      ],
+      "floor": null,
+      "description": "Upgrades a Magic item to a Rare item, adding a guaranteed modifier",
+      "hint": "Right click this item then left click a Magic item to apply it.",
+      "url": "https://poe2db.tw/us/Greater_Essence_of_Haste",
+      "sha256": "eafc61fead89ffee30b2c15f9e7529cd38ced88ad2567b2934c5d937f5558dbd"
+    },
+    {
+      "name": "Greater Essence of Ice",
+      "operation": "start",
+      "classes": [
+        "check",
+        "class"
+      ],
+      "floor": null,
+      "description": "Upgrades a Magic item to a Rare item, adding a guaranteed modifier",
+      "hint": "Right click this item then left click a Magic item to apply it.",
+      "url": "https://poe2db.tw/us/Greater_Essence_of_Ice",
+      "sha256": "ea94a532a0c65731145c16fa392187852cb39e807da44d1bb9407faeef667e6e"
+    }
+  ],
+  "Forgemarks": {
+    "source": "https://poe2db.tw/us/Forgemarks",
+    "sha256": "3df1d1425b49898b1c3a7cfcf830a9808345bcd170836ca2b0acfd278dd4ba76"
+  },
+  "Bloodmarks": {
+    "source": "https://poe2db.tw/us/Bloodmarks",
+    "sha256": "a2fa0b75377075d548086243725e2bb9b62e2c955ad635a488017f5b0e631b6d"
+  },
+  "Minimum_Modifier_Level": {
+    "source": "https://poe2db.tw/us/Minimum_Modifier_Level",
+    "sha256": "2ae50640ebe32dbe10804f6f455cb185101fc3395fcc50d7a3e6474efe1e537d"
+  },
+  "Conquerors_of_Wraeclast": {
+    "source": "https://poe2db.tw/us/Conquerors_of_Wraeclast",
+    "sha256": "7f29f0354509ad301c926479cd520bf8f4c2b610596806ddba30ba6942fa656d"
+  },
+  "Modifiers": {
+    "source": "https://poe2db.tw/us/Modifiers",
+    "sha256": "45c882453a95091e12cecd7692cf244302571e89c9d1be7b49eb951fc9a36f19"
+  },
+  "Fractured_Modifiers": {
+    "source": "https://poe2db.tw/us/Fractured_Modifiers",
+    "sha256": "cf1bace19f910ba0ab7035bc3789ae8361a4a9397a70eccbe2de2c324c0a3ed7"
+  }
+}

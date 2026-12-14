@@ -1,0 +1,65 @@
+[
+  {
+    "level": 78,
+    "gear": [
+      "Morbid Spike\nBroadhead Quiver\nQuiver \nItem Level: 73\nRequires: Level 52\nAdds 1 to 3 Physical Damage to Attacks\nT1\nAdds 20 to 36 Fire damage to Attacks\nT2\nAdds 2 to 42 Lightning damage to Attacks\nT7\n+74 to Accuracy Rating\nT3\n28% increased Critical Hit Chance for Attacks\nT2\n+30 to Dexterity\nT4\nGain 9 Mana per enemy killed\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool",
+      "Agony Breeze\nHeavy Bow\nBow \nQuality: +11%\nPhysical Damage: 134-214\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.15\nItem Level: 71\nRequires: Level 61, 91 Dex\nR\n18% increased Physical Damage\nR\nLeeches 7% of Physical Damage as Mana\nMark Skills have +1 to Limit\nT7\nT6\n83% increased Physical Damage\n+53 to Accuracy Rating\nC2\nAdds 15 to 21 Physical Damage\nT5\n15% reduced Attribute Requirements\nT8\n+8 to Dexterity\nT3\nGain 48 Life per enemy killed\nDPS: 200"
+    ]
+  },
+  {
+    "level": 78,
+    "gear": [
+      "Empyrean Thirst\nHeavy Bow\nBow \nQuality: +20%\nPhysical Damage: 54-90\nElemental Damage: 29-50, 33-54, 10-198\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.15\nItem Level: 71\nRequires: Level 61, 108 Dex\nAdds 2 to 60 Lightning Damage\nMark Skills have +1 to Limit\nAdds 29 to 50 Fire Damage\nAdds 33 to 54 Cold Damage\nAdds 8 to 138 Lightning Damage\n+21 to Accuracy Rating\n+23 to Dexterity\nGain 15 Life per enemy killed\n10% increased Light Radius\nDPS: 298 (83p / 215e)",
+      "Corpse Quill\nTwo-Point Quiver\nQuiver \nItem Level: 70\nRequires: Level 52\n29% increased Accuracy Rating\nT1\nAdds 17 to 31 Cold damage to Attacks\nT1\nAdds 2 to 59 Lightning damage to Attacks\nT4\n28% increased Damage with Bow Skills\nT2\n32% increased Critical Hit Chance for Attacks\nT4\n22% increased Critical Damage Bonus for Attack Damage\nT1\n14% increased Attack Speed\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool"
+    ]
+  },
+  {
+    "level": 77,
+    "gear": [
+      "Entropy Arch\nZealot Bow\nBow \nQuality: +20%\nPhysical Damage: 67-116\nCold Damage: 14-24\nCritical Hit Chance: 6.85%\nAttacks per Second: 1.32\nItem Level: 48\nRequires: Level 39, 70 Dex\nR\n36% increased Physical Damage\n2\nT5\nAdds 10 to 24 Physical Damage\nT7\nAdds 14 to 24 Cold Damage\nT4\n59% increased Elemental Damage with Attacks\nT2\n+22 to Accuracy Rating\n10% increased Light Radius\nT4\n10% increased Attack Speed\nT3\n37% increased Critical Hit Chance\nDPS: 146 (121p / 25e)\nSource: Core Drop Pool",
+      "Rune Impaler\nSacral Quiver\nQuiver \nItem Level: 55\nRequires: Level 43\nGain 2 Life per Enemy Hit with Attacks\nT2\n35% increased Projectile Speed\nT8\nAdds 3 to 4 Physical Damage to Attacks\nT3\nAdds 12 to 21 Cold damage to Attacks\nS\n+1 to Level of all Projectile Skills\nT6\n+13 to Dexterity\nT3\nGain 13 Mana per enemy killed\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool"
+    ]
+  },
+  {
+    "level": 76,
+    "gear": [
+      "Beast Nails\nPrimed Quiver\nQuiver \nItem Level: 53\nRequires: Level 51\n8% increased Attack Speed\nT7\nAdds 4 to 8 Physical Damage to Attacks\nT6\nAdds 1 to 16 Lightning damage to Attacks\nT4\n29% increased Damage with Bow Skills\nT3\n10% increased Attack Speed\nT2\nBow Attacks have +36% Surpassing chance to fire an additional Projectile\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool",
+      "Vortex Bane\nDouble Limb Bow\nBow \nQuality: +20%\nPhysical Damage: 105-162\nElemental Damage: 13-16, 38-56\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.23\nItem Level: 56\nRequires: Level 54, 96 Dex\nR\nAdds 13 to 16 Fire Damage\nR\nAdds 9 to 15 Cold Damage\nRepeatable Attacks have 23% chance to Repeat an additional time\nT6\n82% increased Physical Damage\nT6\nAdds 11 to 19 Physical Damage\nT5\nAdds 29 to 41 Cold Damage\nT5\n7% increased Attack Speed\nT3\n+2 to Level of all Projectile Skills\nT3\nGain 45 Life per enemy killed\nCorrupted\nDPS: 240 (164p / 76e)"
+    ]
+  },
+  {
+    "level": 75,
+    "gear": [
+      "Sol Rain\nIronwood Shortbow\nBow \nQuality: +6%\nPhysical Damage: 111-195\nFire Damage: 52-89\nCritical Hit Chance: 5.65%\nAttacks per Second: 1.39\nItem Level: 71\nRequires: Level 67, 134 Dex\nT6\n69% increased Physical Damage\nT3\nAdds 52 to 89 Fire Damage\nC1\nAdds 21 to 33 Physical Damage\nT6\n+10% to Critical Damage Bonus\nT3\n11% increased Attack Speed\nT6\n13% increased Critical Hit Chance\nDPS: 311 (213p / 98e)\nSource: Core Drop Pool",
+      "Rapture Hail\nPrimed Quiver\nQuiver \nItem Level: 53\nRequires: Level 51\n7% increased Attack Speed\nT8\nAdds 3 to 6 Physical Damage to Attacks\nT5\nAdds 7 to 12 Cold damage to Attacks\nT4\n19% increased Projectile Speed\nS\n+1 to Level of all Projectile Skills\nT4\n22% increased Critical Damage Bonus for Attack Damage\nT5\n+20 to Dexterity\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool"
+    ]
+  },
+  {
+    "level": 74,
+    "gear": [
+      "Viper Siege\nGreatbow\nBow \nQuality: +19%\nPhysical Damage: 108-223\nFire Damage: 8-19\nCritical Hit Chance: 6.50%\nAttacks per Second: 1.10\nItem Level: 60\nRequires: Level 58, 66 Str, 66 Dex\nR\n36% increased Physical Damage\n2\n+20% to Maximum Quality\n50% reduced Projectile Range\nT4\nT8\nT3\n139% increased Physical Damage\n+38 to Accuracy Rating\n5% increased Light Radius\nT8\nAdds 8 to 19 Fire Damage\nT3\nGain 46 Life per enemy killed\nT3\nLeeches 6.64% of Physical Damage as Mana\nDPS: 197 (182p / 15e)",
+      "Blood Spire\nVolant Quiver\nQuiver \nItem Level: 69\nRequires: Level 60\n30% increased Arrow Speed\nT8\nAdds 3 to 4 Physical Damage to Attacks\nT2\n36% increased Damage with Bow Skills\nT5\n15% increased Projectile Speed\nT3\n25% increased Critical Damage Bonus for Attack Damage\nT1\n15% increased Attack Speed\nT2\nBow Attacks have +40% Surpassing chance to fire an additional Projectile\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool"
+    ]
+  },
+  {
+    "level": 72,
+    "gear": [
+      "Beast Rain\nHeavy Bow\nBow \nQuality: +20%\nPhysical Damage: 159-272\nCritical Hit Chance: 6.55%\nAttacks per Second: 1.15\nItem Level: 64\nRequires: Level 61, 108 Dex\nR\n32% increased Physical Damage\n2\nMark Skills have +1 to Limit\nT5\n104% increased Physical Damage\nC2\nAdds 11 to 21 Physical Damage\nT4\n31% increased Critical Hit Chance\nDPS: 248",
+      "Golem Arrow\nPrimed Quiver\nQuiver \nItem Level: 58\nRequires: Level 51\n10% increased Attack Speed\nT5\nAdds 7 to 12 Physical Damage to Attacks\nT5\nAdds 9 to 14 Fire damage to Attacks\nT3\n31% increased Damage with Bow Skills\nT4\n23% increased Critical Hit Chance for Attacks\nT4\n22% increased Critical Damage Bonus for Attack Damage\nT4\nGain 7 Mana per enemy killed\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool"
+    ]
+  },
+  {
+    "level": 72,
+    "gear": [
+      "Viper Thirst\nIronwood Shortbow\nBow \nQuality: +20%\nPhysical Damage: 110-204\nCold Damage: 5-6\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.25\nItem Level: 68\nRequires: Level 67, 134 Dex\nT5\n91% increased Physical Damage\nT7\nAdds 7 to 13 Physical Damage\nT9\nAdds 5 to 6 Cold Damage\nT6\nGain 15 Life per enemy killed\nT3\nLeeches 6.37% of Physical Damage as Mana\nT3\nGain 21 Mana per enemy killed\nDPS: 203 (196p / 7e)\nSource: Core Drop Pool",
+      "Maelström Impaler\nBroadhead Quiver\nQuiver \nItem Level: 66\nRequires: Level 48\nAdds 1 to 3 Physical Damage to Attacks\nT9\nAdds 2 to 3 Physical Damage to Attacks\nT2\nAdds 16 to 31 Fire damage to Attacks\nT4\nAdds 10 to 16 Cold damage to Attacks\nT3\n29% increased Critical Hit Chance for Attacks\nT2\n34% increased Critical Damage Bonus for Attack Damage\nT7\n+9 to Dexterity\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool"
+    ]
+  },
+  {
+    "level": 75,
+    "gear": [
+      "Foe Fletch\nHeavy Bow\nBow \nQuality: +6%\nPhysical Damage: 118-197\nCold Damage: 20-29\nCritical Hit Chance: 6.45%\nAttacks per Second: 1.15\nItem Level: 69\nRequires: Level 61, 108 Dex\nR\n18% increased Physical Damage\nMark Skills have +1 to Limit\nT5\nT5\n130% increased Physical Damage\n+76 to Accuracy Rating\nT6\nAdds 20 to 29 Cold Damage\nT3\n+2 to Level of all Projectile Skills\nT2\nGain 58 Life per enemy killed\nT4\n29% increased Critical Hit Chance\nDPS: 209 (181p / 28e)",
+      "Woe Stinger\nBroadhead Quiver\nQuiver \nItem Level: 44\nRequires: Level 29\nAdds 1 to 3 Physical Damage to Attacks\nT7\nAdds 4 to 7 Physical Damage to Attacks\nT4\n30% increased Damage with Bow Skills\nT5\n16% increased Projectile Speed\nT4\n21% increased Critical Hit Chance for Attacks\nT2\n11% increased Attack Speed\nT5\n+18 to Dexterity\nCan only be equipped if you are wielding a Bow.\nSource: Core Drop Pool"
+    ]
+  }
+]

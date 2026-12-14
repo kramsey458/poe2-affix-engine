@@ -1,0 +1,360 @@
+[
+  {
+    "class": "Bows",
+    "url": "https://poe2db.tw/us/Bows",
+    "time": "2026-12-14T21:12:27.838534+00:00",
+    "counts": {
+      "normal": 144,
+      "corrupted": 11,
+      "bloodmark": 4,
+      "desecrated": 17,
+      "corruption_upgrade": 11,
+      "essence": 31,
+      "perfect_essence": 14,
+      "destruction": 9,
+      "socketable": 99,
+      "bonded": 71
+    }
+  },
+  {
+    "class": "Quivers",
+    "url": "https://poe2db.tw/us/Quivers",
+    "time": "2026-12-14T21:12:28.857452+00:00",
+    "counts": {
+      "normal": 97,
+      "corrupted": 9,
+      "desecrated": 8,
+      "corruption_upgrade": 9,
+      "essence": 11,
+      "perfect_essence": 4
+    }
+  },
+  {
+    "class": "Rings",
+    "url": "https://poe2db.tw/us/Rings",
+    "time": "2026-12-14T21:12:30.056996+00:00",
+    "counts": {
+      "normal": 203,
+      "corrupted": 12,
+      "bloodmark": 5,
+      "desecrated": 22,
+      "breach_otherworldly": 16,
+      "breach_minion": 36,
+      "breach_caster": 49,
+      "corruption_upgrade": 12,
+      "essence": 29,
+      "perfect_essence": 8
+    }
+  },
+  {
+    "class": "Amulets",
+    "url": "https://poe2db.tw/us/Amulets",
+    "time": "2026-12-14T21:12:31.453437+00:00",
+    "counts": {
+      "normal": 212,
+      "corrupted": 12,
+      "bloodmark": 9,
+      "desecrated": 31,
+      "breach_otherworldly": 4,
+      "corruption_upgrade": 12,
+      "essence": 30,
+      "perfect_essence": 10
+    }
+  },
+  {
+    "class": "Belts",
+    "url": "https://poe2db.tw/us/Belts",
+    "time": "2026-12-14T21:12:32.473613+00:00",
+    "counts": {
+      "normal": 140,
+      "corrupted": 12,
+      "bloodmark": 8,
+      "desecrated": 21,
+      "breach_otherworldly": 16,
+      "breach_minion": 38,
+      "breach_caster": 40,
+      "corruption_upgrade": 12,
+      "essence": 27,
+      "perfect_essence": 8
+    }
+  },
+  {
+    "class": "Emerald",
+    "url": "https://poe2db.tw/us/Emerald",
+    "time": "2026-12-14T21:12:33.771901+00:00",
+    "counts": {
+      "normal": 76,
+      "corrupted": 11,
+      "desecrated": 30,
+      "corruption_upgrade": 7,
+      "liquid": 15
+    }
+  },
+  {
+    "class": "Sapphire",
+    "url": "https://poe2db.tw/us/Sapphire",
+    "time": "2026-12-14T21:12:34.801185+00:00",
+    "counts": {
+      "normal": 60,
+      "corrupted": 11,
+      "desecrated": 30,
+      "corruption_upgrade": 7,
+      "liquid": 15
+    }
+  },
+  {
+    "class": "Ruby",
+    "url": "https://poe2db.tw/us/Ruby",
+    "time": "2026-12-14T21:12:35.857934+00:00",
+    "counts": {
+      "normal": 53,
+      "corrupted": 11,
+      "desecrated": 30,
+      "corruption_upgrade": 7,
+      "liquid": 15
+    }
+  },
+  {
+    "class": "Diamond",
+    "url": "https://poe2db.tw/us/Diamond",
+    "time": "2026-12-14T21:12:36.889289+00:00",
+    "counts": {
+      "normal": 158,
+      "corrupted": 11,
+      "desecrated": 30,
+      "corruption_upgrade": 7,
+      "liquid": 5
+    }
+  },
+  {
+    "class": "Life_Flasks",
+    "url": "https://poe2db.tw/us/Life_Flasks",
+    "time": "2026-12-14T21:12:38.346911+00:00",
+    "counts": {
+      "normal": 57
+    }
+  },
+  {
+    "class": "Mana_Flasks",
+    "url": "https://poe2db.tw/us/Mana_Flasks",
+    "time": "2026-12-14T21:12:39.377703+00:00",
+    "counts": {
+      "normal": 57
+    }
+  },
+  {
+    "class": "Charms",
+    "url": "https://poe2db.tw/us/Charms",
+    "time": "2026-12-14T21:12:40.432074+00:00",
+    "counts": {
+      "normal": 51
+    }
+  },
+  {
+    "class": "Gloves_dex",
+    "url": "https://poe2db.tw/us/Gloves_dex",
+    "time": "2026-12-14T21:12:41.619048+00:00",
+    "counts": {
+      "normal": 174,
+      "corrupted": 9,
+      "bloodmark": 4,
+      "desecrated": 10,
+      "corruption_upgrade": 9,
+      "essence": 50,
+      "perfect_essence": 13,
+      "marksman": 28,
+      "decay": 23,
+      "socketable": 116,
+      "bonded": 93
+    }
+  },
+  {
+    "class": "Gloves_int",
+    "url": "https://poe2db.tw/us/Gloves_int",
+    "time": "2026-12-14T21:12:42.820985+00:00",
+    "counts": {
+      "normal": 178,
+      "corrupted": 9,
+      "bloodmark": 4,
+      "desecrated": 11,
+      "corruption_upgrade": 9,
+      "essence": 50,
+      "perfect_essence": 13,
+      "marksman": 28,
+      "decay": 23,
+      "socketable": 116,
+      "bonded": 93
+    }
+  },
+  {
+    "class": "Gloves_dex_int",
+    "url": "https://poe2db.tw/us/Gloves_dex_int",
+    "time": "2026-12-14T21:12:44.003175+00:00",
+    "counts": {
+      "normal": 180,
+      "corrupted": 9,
+      "bloodmark": 4,
+      "desecrated": 13,
+      "corruption_upgrade": 9,
+      "essence": 50,
+      "perfect_essence": 13,
+      "marksman": 28,
+      "decay": 23,
+      "socketable": 116,
+      "bonded": 93
+    }
+  },
+  {
+    "class": "Body_Armours_dex",
+    "url": "https://poe2db.tw/us/Body_Armours_dex",
+    "time": "2026-12-14T21:12:45.143092+00:00",
+    "counts": {
+      "normal": 144,
+      "corrupted": 9,
+      "bloodmark": 5,
+      "desecrated": 12,
+      "corruption_upgrade": 9,
+      "essence": 42,
+      "perfect_essence": 10,
+      "soul": 21,
+      "socketable": 121,
+      "bonded": 99
+    }
+  },
+  {
+    "class": "Body_Armours_int",
+    "url": "https://poe2db.tw/us/Body_Armours_int",
+    "time": "2026-12-14T21:12:46.304618+00:00",
+    "counts": {
+      "normal": 141,
+      "corrupted": 9,
+      "bloodmark": 5,
+      "desecrated": 11,
+      "corruption_upgrade": 9,
+      "essence": 42,
+      "perfect_essence": 10,
+      "soul": 21,
+      "socketable": 121,
+      "bonded": 99
+    }
+  },
+  {
+    "class": "Body_Armours_dex_int",
+    "url": "https://poe2db.tw/us/Body_Armours_dex_int",
+    "time": "2026-12-14T21:12:47.493826+00:00",
+    "counts": {
+      "normal": 152,
+      "corrupted": 9,
+      "bloodmark": 6,
+      "desecrated": 13,
+      "corruption_upgrade": 9,
+      "essence": 42,
+      "perfect_essence": 10,
+      "soul": 21,
+      "socketable": 121,
+      "bonded": 99
+    }
+  },
+  {
+    "class": "Helmets_dex",
+    "url": "https://poe2db.tw/us/Helmets_dex",
+    "time": "2026-12-14T21:12:48.697188+00:00",
+    "counts": {
+      "normal": 137,
+      "corrupted": 9,
+      "bloodmark": 3,
+      "desecrated": 13,
+      "corruption_upgrade": 9,
+      "essence": 48,
+      "perfect_essence": 8,
+      "berserking": 30,
+      "socketable": 126,
+      "bonded": 98
+    }
+  },
+  {
+    "class": "Helmets_int",
+    "url": "https://poe2db.tw/us/Helmets_int",
+    "time": "2026-12-14T21:12:49.880097+00:00",
+    "counts": {
+      "normal": 125,
+      "corrupted": 9,
+      "bloodmark": 3,
+      "desecrated": 12,
+      "corruption_upgrade": 9,
+      "essence": 48,
+      "perfect_essence": 8,
+      "berserking": 30,
+      "socketable": 126,
+      "bonded": 98
+    }
+  },
+  {
+    "class": "Helmets_dex_int",
+    "url": "https://poe2db.tw/us/Helmets_dex_int",
+    "time": "2026-12-14T21:12:51.032459+00:00",
+    "counts": {
+      "normal": 135,
+      "corrupted": 9,
+      "bloodmark": 3,
+      "desecrated": 14,
+      "corruption_upgrade": 9,
+      "essence": 48,
+      "perfect_essence": 8,
+      "berserking": 30,
+      "socketable": 126,
+      "bonded": 98
+    }
+  },
+  {
+    "class": "Boots_dex",
+    "url": "https://poe2db.tw/us/Boots_dex",
+    "time": "2026-12-14T21:12:52.047205+00:00",
+    "counts": {
+      "normal": 129,
+      "corrupted": 10,
+      "bloodmark": 3,
+      "desecrated": 15,
+      "corruption_upgrade": 10,
+      "essence": 48,
+      "perfect_essence": 8,
+      "chronomancy": 17,
+      "socketable": 114,
+      "bonded": 89
+    }
+  },
+  {
+    "class": "Boots_int",
+    "url": "https://poe2db.tw/us/Boots_int",
+    "time": "2026-12-14T21:12:53.068097+00:00",
+    "counts": {
+      "normal": 125,
+      "corrupted": 10,
+      "bloodmark": 3,
+      "desecrated": 15,
+      "corruption_upgrade": 10,
+      "essence": 48,
+      "perfect_essence": 8,
+      "chronomancy": 17,
+      "socketable": 114,
+      "bonded": 89
+    }
+  },
+  {
+    "class": "Boots_dex_int",
+    "url": "https://poe2db.tw/us/Boots_dex_int",
+    "time": "2026-12-14T21:12:54.079775+00:00",
+    "counts": {
+      "normal": 135,
+      "corrupted": 10,
+      "bloodmark": 3,
+      "desecrated": 15,
+      "corruption_upgrade": 10,
+      "essence": 48,
+      "perfect_essence": 8,
+      "chronomancy": 17,
+      "socketable": 114,
+      "bonded": 89
+    }
+  }
+]
