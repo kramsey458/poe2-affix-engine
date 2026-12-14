@@ -1,4 +1,6 @@
-"""SSF bow upgrade planner: magic start -> three-affix rare, compared with the current bow.
+"""SSF bow upgrade planner: magic start -> rare, compared with the current bow.
+
+Each route leads with the weakest start found by searching every pinned tier pair; the top pair is a separate ceiling.
 
 Research candidates only, never released recipes. Every number is a bounded weapon-level
 interval from upgrade.py (tooltip rounding plus the full roll range of each named tier).
@@ -118,7 +120,7 @@ def _have(stock, name):
     return None if stock is None else stock.get(name.casefold(), 0)
 
 
-def recommend(c, payload):
+def recommend(c, payload, *, display=False):
     if not isinstance(payload, dict) or set(payload) - {'current', 'map_tier', 'max_ilvl', 'quality', 'stock'}:
         raise ValueError('Expected current, map_tier, max_ilvl, quality and optional stock.')
     if not isinstance(payload.get('current'), str):
@@ -177,61 +179,123 @@ def recommend(c, payload):
         warnings.append('The current tooltip has a combined Elemental Damage line, so cold input cannot be separated. Verdicts fall back to weapon total DPS.')
     cur_numbers = _numbers(cur_run, 'current')
 
-    def minimum(flat, with_speed):
-        """Lowest pure physical tier whose whole roll range is a certain upgrade on this finish."""
-        return next((t for t in phys_tiers
-                     if _try(patch, cur, _build(base, quality, t, speed if with_speed else None, flat)) == 'UPGRADE'), None)
+    drop = base['drop']
 
-    def start_steps(name, need, lines, floor, floor_note):
-        s = [f"Base: {_base_text(base)}. Take one at item level {need} or higher (your ceiling: {ilvl})."
-             + (' Other bases at this item level: ' + '; '.join(_base_text(b) for b in others) + '. Numbers below are for the first base only.' if others else ''),
-             f"Start wanted: magic '{name}' = " + ' + '.join(lines) + '. Either find it as a drop, or use Orb of Transmutation on a '
-             'normal base and Orb of Augmentation for the second line. Both lines are random and no odds are modelled: '
-             'compare the affixes to the useful minimum below before setting a start aside.']
-        if floor is None:
-            s.append(f"Useful minimum: none. Even the top prefix '{phys['name']}' is not a certain upgrade on this route{floor_note}.")
-        elif floor['level'] < phys['level']:
-            s.append(f"Useful minimum: prefix '{_line(floor)}' already clears the modeled comparison on this route{floor_note}. "
-                     f"Stronger target: '{_line(phys)}'.")
-        else:
-            s.append(f"Useful minimum: only the top prefix '{_line(phys)}' clears the modeled comparison on this route{floor_note}.")
-        if quality:
-            s.append(f'Quality: bring the bow to {quality}% (the numbers assume it). The whetstone count is not modelled.')
-        return s
+    def frontier(flat):
+        """Search every pinned physical x speed tier pair on this finish.
+
+        Returns (minimal certain-upgrade pairs, whether every pair at or above one of them also clears)."""
+        ok = {(i, j) for i, p in enumerate(phys_tiers) for j, s in enumerate(speed_tiers)
+              if _try(patch, cur, _build(base, quality, p, s, flat)) == 'UPGRADE'}
+        front = sorted(t for t in ok if not any(o != t and o[0] <= t[0] and o[1] <= t[1] for o in ok))
+        closed = all((a, b) in ok for i, j in front for a in range(i, len(phys_tiers)) for b in range(j, len(speed_tiers)))
+        return front, closed
+
+    def choose(front, floor_level):
+        """Fixed rule, not a likelihood: lowest item level needed, then lowest tiers overall, then lowest speed tier."""
+        return min(front, key=lambda t: (max(drop, phys_tiers[t[0]]['level'], speed_tiers[t[1]]['level'], floor_level), t[0] + t[1], t[1]))
+
+    def base_step(need):
+        return (f"Base: {_base_text(base)}. Take one at item level {need} or higher (your ceiling: {ilvl})."
+                + (' Other bases at this item level: ' + '; '.join(_base_text(b) for b in others) + '. Numbers below are for the first base only.' if others else ''))
+
+    def rolling(orbs):
+        held = '' if stock is None else ' You hold ' + ', '.join(f'{_have(stock, o)} x {o}' for o in orbs) + ' for rolling.'
+        return ('Cost of the start: a found start costs nothing extra, so the materials list holds the finisher only. '
+                f"Rolling one instead spends {' and then '.join('1 ' + o for o in orbs)} on a normal base per try. "
+                'Every rolled line is random and the tries needed are not modelled, so that spend is open-ended and left out of the materials list.' + held)
+
+    def quality_step():
+        return [f'Quality: bring the bow to {quality}% (the numbers assume it). The whetstone count is not modelled.'] if quality else []
 
     def shortfall(materials):
         if stock is None:
-            return 'Stock not given: check you hold every material.', None
+            return 'Stock not given: check you hold the finisher. Rolling orbs are a separate, open-ended spend.', None
         missing = {k: n - _have(stock, k) for k, n in materials.items() if _have(stock, k) < n}
         if missing:
             return 'Missing from stock: ' + ', '.join(f'{n} x {k}' for k, n in missing.items()) + '.', False
-        return 'All materials for one attempt are in stock.', True
+        return 'The finisher for a found start is in stock. Rolling orbs are a separate, open-ended spend.', True
 
-    warnings.append('Listed costs include one attempt to roll a starting pair. If you find that pair, skip Transmutation and Augmentation. Finding it can take many attempts. Quality materials are excluded.')
+    warnings.append('Materials lists cover a found start only: the finisher. Rolling a start with Orb of Transmutation and '
+                    'Orb of Augmentation is a separate spend per try with no modelled end. Quality materials are excluded.')
+    warnings.append("'Certain' and 'certainly higher' refer to the modeled weapon inputs only, over the whole roll range of the named tiers. "
+                    'Lines the comparison does not value, on either bow, are outside every verdict.')
     routes = []
 
-    def add(label, start, steps, materials, parts, cand, risk, finisher):
+    def add(label, start, steps, materials, parts, cand, risk, finisher, ceiling=None):
+        """cand is the minimum qualifying start (or the top pair when nothing qualifies). ceiling: (name, parts, build)."""
         try:
             r, verdict, _ = _compare(patch, cur, cand)
+            top = _compare(patch, cur, ceiling[2]) if ceiling else None
         except ValueError as e:
             warnings.append(f'{label}: skipped ({e}).')
             return
         note, ready = shortfall(materials)
         on_hand = None if stock is None else _have(stock, finisher) >= 1
         tag = '' if on_hand is None else ' [finisher on hand]' if on_hand else ' [finisher to gather]'
+        result = (f"{'Minimum qualifying start' if ceiling else 'Top start at this item level'}: {parts}. "
+                  f"Bounded range: {_numbers(r, 'candidate')}. Current: {cur_numbers}. {metric} is {WORDS[verdict]}.")
+        if ceiling:
+            result += (f" Ceiling for comparison, not required: '{ceiling[0]}' = {ceiling[1]}. Bounded range: "
+                       f"{_numbers(top[0], 'candidate')}. {metric} is {WORDS[top[1]]}.")
+        rank = top[0] if top else r
         routes.append({'start': f'{label}{tag}: {start}', 'steps': steps + [note], 'materials': materials,
-                       'result': f"{parts}. Bounded range: {_numbers(r, 'candidate')}. Current: {cur_numbers}. "
-                                 f"{metric} is {WORDS[verdict]}.",
-                       'risk': risk, '_v': verdict, '_ready': on_hand, '_all': ready,
-                       '_lo': r['candidate']['metrics'][keys[-1]]['lo'], '_label': label, '_start': start,
-                       '_numbers': _numbers(r, 'candidate')})
+                       'result': result, 'risk': risk, '_v': verdict, '_ready': on_hand, '_all': ready,
+                       '_lo': rank['candidate']['metrics'][keys[-1]]['lo'], '_label': label, '_start': start,
+                       '_numbers': _numbers(r, 'candidate'), '_ceiling': ceiling and (ceiling[0], _numbers(top[0], 'candidate')),
+                       '_haste': finisher if 'Haste' in label else None,
+                       'preview': {'start': start, 'finisher': finisher, 'verdict': verdict,
+                                   'outside': len(outside), 'total_only': total_only,
+                                   'rows': [[label, _span(r['current']['metrics'][key]), _span(r['candidate']['metrics'][key])]
+                                            for key, label in SHOWN if key in r['comparison']]}})
 
     full = f"{phys['name']} {base['name']} {speed['name']}"
-    need_start = max(base['drop'], phys['level'], speed['level'])
-    start_lines = [_line(phys), _line(speed)]
     crafted = c.execute("SELECT claim FROM rules WHERE id='crafted'").fetchone()
     crafted = crafted['claim'] if crafted else 'Treat the essence line as Crafted.'
     documented = {r['name'] for r in c.execute("SELECT name FROM league_materials WHERE operation='start'")}
+    pair_risk = ('The verdict is certain on the modeled weapon inputs only. The random part is the two-line start: no odds and no '
+                 'number of tries are modelled. Rolls inside each tier are random and the verdict already covers the whole range.')
+
+    def pair_route(label, flat, floor_level, tail, finish, materials, finisher, third, shape, note):
+        """Two-line start. Leads with the searched minimum pair; the top pair is kept as a separate ceiling."""
+        front, closed = frontier(flat)
+        top_parts = f"{shape} {base['name']}: {_line(phys)} + {_line(speed)} + {third}"
+        top_build = _build(base, quality, phys, speed, flat)
+        if not front:
+            need = max(drop, phys['level'], speed['level'], floor_level)
+            steps = [base_step(need),
+                     f"Sufficient start: none. No pinned physical and attack speed tier pair is a certain upgrade on this route{note}. "
+                     f"The numbers below use the top pair, magic '{full}' = {_line(phys)} + {_line(speed)}.",
+                     rolling(['Orb of Transmutation', 'Orb of Augmentation'])] + quality_step()
+            add(label, f"magic '{full}' (top tiers; no certain upgrade)", steps + finish, materials, top_parts, top_build,
+                pair_risk + tail, finisher)
+            return
+        pi, si = choose(front, floor_level)
+        p, s = phys_tiers[pi], speed_tiers[si]
+        need = max(drop, p['level'], s['level'], floor_level)
+        more = ' or a higher tier of the same line' if closed else ' (exactly this tier: a higher pair did not always clear)'
+        start = f"magic {base['name']} with prefix '{p['name']}' and suffix '{s['name']}', or higher tiers of both" if closed \
+            else f"magic '{p['name']} {base['name']} {s['name']}'"
+        steps = [base_step(need),
+                 f"Sufficient start{note}: prefix '{_line(p)}'{more}, with suffix '{_line(s)}'{more}. "
+                 'Every roll inside those tiers clears the modeled comparison. Picked from the minimum pairs by a fixed rule '
+                 '(lowest item level needed, then lowest tiers), not by likelihood.']
+        alt = [t for t in front if t != (pi, si)]
+        if alt:
+            steps.append('Other minimum pairs that also clear (prefix with suffix, item level needed): ' + '; '.join(
+                f"'{_line(phys_tiers[a])}' with '{_line(speed_tiers[b])}' (item level "
+                f"{max(drop, phys_tiers[a]['level'], speed_tiers[b]['level'], floor_level)})" for a, b in alt)
+                + '. Anything below every listed pair is not a certain upgrade.')
+        else:
+            steps.append('No other minimum pair: a start below this one on either line is not a certain upgrade.')
+        ceiling = None
+        if (p, s) != (phys, speed):
+            steps.append(f"Ceiling, kept as a separate comparison: magic '{full}' = {_line(phys)} + {_line(speed)} "
+                         f"(item level {max(drop, phys['level'], speed['level'], floor_level)}). It is not needed for the upgrade.")
+            ceiling = (full, top_parts, top_build)
+        steps += [rolling(['Orb of Transmutation', 'Orb of Augmentation'])] + quality_step()
+        add(label, start, steps + finish, materials, f"{shape} {base['name']}: {_line(p)} + {_line(s)} + {third}",
+            _build(base, quality, p, s, flat), pair_risk + tail, finisher, ceiling)
 
     for family, (word, dmg, side) in FINISH.items():
         allowed, blocked = _essences(c, family, ilvl)
@@ -245,12 +309,10 @@ def recommend(c, payload):
             held = [e for e in allowed if _have(stock, e['name']) >= 1]
             if held and held[-1] is not allowed[-1]:
                 picks.insert(0, held[-1])
-        if family == SPEED:
-            picks = picks[:1]  # fallback route: one variant is enough
         for e in picks:
             haste = family == SPEED
             try:
-                probe = starts.inspect_base(c, base['base_id'], max(need_start, e['level']) if not haste else max(base['drop'], phys['level'], e['level']),
+                probe = starts.inspect_base(c, base['base_id'], max(drop, phys['level'], e['level'], 0 if haste else speed['level']),
                                             [(PHYS, phys['level'])] + ([] if haste else [(SPEED, speed['level'])]))
             except ValueError as err:
                 warnings.append(f"{e['name']} route: skipped ({err}).")
@@ -262,44 +324,60 @@ def recommend(c, payload):
             if e['name'] not in documented:
                 warnings.append(f"{e['name']}: the magic-to-rare behaviour is recorded locally for Greater essences only. "
                                 "Confirm its tooltip reads 'Upgrades a Magic item to a Rare item' before use.")
-            materials = {e['name']: 1, 'Orb of Transmutation': 1, 'Orb of Augmentation': 1}
+            materials = {e['name']: 1}
             finish = [f"Finish: apply 1 {e['name']} to the magic bow. It becomes Rare and gains the guaranteed line "
                       f"'{e['effect']}'. Existing lines stay.",
                       f'Stop there and compare the finished tooltip with the current bow before equipping. {crafted}']
-            if haste:
-                name = f"{phys['name']} {base['name']} with any suffix that is not attack speed"
-                # the essence supplies the speed line; test the minimum with it in place
-                floor = next((t for t in phys_tiers if _try(patch, cur, _build(base, quality, t, e)) == 'UPGRADE'), None)
-                steps = start_steps(name, max(base['drop'], phys['level'], e['level']),
-                                    [_line(phys), 'one other suffix (not valued here)'], floor, ' with the essence speed line')
-                if lead['augmentation_can_block']:
-                    steps.append(f"If the Augmentation rolls attack speed itself ('{speed['name']}' is {speed['effect']}), "
-                                 f"this essence no longer fits: switch to an Ice or Abrasion finish.")
-                add(f"Haste finish with {e['name']}", name, steps + finish, materials,
-                    f"Rare 1P2S {base['name']}: {_line(phys)} + essence {e['effect']} + one unvalued suffix",
-                    _build(base, quality, phys, e), 'Fallback for a start with the right prefix and the wrong suffix. '
-                    f"The essence speed line ({e['effect']}) is fixed" + (f", below a natural '{speed['name']}' ({speed['effect']})" if _ranges(speed['effect'])[0][1] > _ranges(e['effect'])[0][1] else '')
-                    + '. The prefix is the random part; no odds modelled.', e['name'])
+            if not haste:
+                pair_route(f"{word} finish with {e['name']}", (dmg, e['effect']), e['level'],
+                           ' The finishing line is fixed by the essence.', finish, materials, e['name'],
+                           f"essence {e['effect']}", 'Rare 2P1S', ' with this essence')
+                continue
+            # the essence supplies the speed line, so one prefix is the whole start
+            label = f"Haste finish with {e['name']}"
+            floor = next((t for t in phys_tiers if _try(patch, cur, _build(base, quality, t, e)) == 'UPGRADE'), None)
+            closed = floor is not None and all(_try(patch, cur, _build(base, quality, t, e)) == 'UPGRADE'
+                                               for t in phys_tiers if t['level'] >= floor['level'])
+            p = floor or phys
+            need = max(drop, p['level'], e['level'])
+            slower = _ranges(speed['effect'])[0][1] > _ranges(e['effect'])[0][1]
+            risk = ('The verdict is certain on the modeled weapon inputs only. The prefix is the random part: no odds and no number '
+                    f"of tries are modelled. The essence speed line ({e['effect']}) is fixed"
+                    + (f", below a natural '{speed['name']}' ({speed['effect']})" if slower else '') + '.')
+            if floor is None:
+                steps = [base_step(need), f"Sufficient start: none. Even the top prefix '{_line(phys)}' with the essence speed line "
+                                          'is not a certain upgrade on this route.']
+                start = f"one-prefix magic '{phys['name']} {base['name']}' (top tier; no certain upgrade)"
             else:
-                flat = (dmg, e['effect'])
-                steps = start_steps(full, max(need_start, e['level']), start_lines, minimum(flat, True), f" with '{speed['name']}' and this essence")
-                add(f"{word} finish with {e['name']}", full, steps + finish, materials,
-                    f"Rare 2P1S {base['name']}: {_line(phys)} + {_line(speed)} + essence {e['effect']}",
-                    _build(base, quality, phys, speed, flat),
-                    'The finishing line is fixed by the essence. The random part is getting the two-line start; '
-                    'no odds modelled. Rolls inside each tier are random and the verdict already covers the whole range.', e['name'])
+                more = ' or a higher tier of the same line' if closed else ' (exactly this tier)'
+                steps = [base_step(need),
+                         f"Sufficient start, one prefix only: magic '{p['name']} {base['name']}' = '{_line(p)}'{more}, with no suffix. "
+                         'The essence supplies the attack speed line, so no natural speed suffix is needed. '
+                         'A start that also holds one suffix that is not attack speed works the same way; that suffix is not valued here.']
+            ceiling = None
+            if floor is not None and floor is not phys:
+                steps.append(f"Ceiling, kept as a separate comparison: prefix '{_line(phys)}' (item level "
+                             f"{max(drop, phys['level'], e['level'])}). It is not needed for the upgrade.")
+                ceiling = (f"{phys['name']} {base['name']}", f"Rare 1P1S {base['name']}: {_line(phys)} + essence {e['effect']}",
+                           _build(base, quality, phys, e))
+            if floor is not None:
+                start = f"one-prefix magic {base['name']} with '{p['name']}'" + (' or a higher tier' if closed else '')
+            steps.append(rolling(['Orb of Transmutation']))
+            if lead['augmentation_can_block']:
+                steps.append('Do not use Orb of Augmentation on a one-prefix start for this route: the added suffix can be attack speed '
+                             f"itself (up to '{speed['name']}': {speed['effect']}), and then this essence no longer fits. "
+                             'With a natural speed suffix, compare against the Ice or Abrasion finish instead.')
+            add(label, start, steps + quality_step() + finish, materials,
+                f"Rare 1P1S {base['name']}: {_line(p)} + essence {e['effect']}", _build(base, quality, p, e), risk, e['name'], ceiling)
 
-    add('Regal finish, no essence', full,
-        start_steps(full, need_start, start_lines, minimum(None, True), f" with '{speed['name']}' and no third line counted")
-        + ['Finish: apply 1 Regal Orb. The bow becomes Rare with one more random line (prefix or suffix).',
-           'Compare the finished tooltip with the current bow before equipping.'],
-        {'Regal Orb': 1, 'Orb of Transmutation': 1, 'Orb of Augmentation': 1},
-        f"Rare three-affix {base['name']}: {_line(phys)} + {_line(speed)} + one random line counted as nothing",
-        _build(base, quality, phys, speed),
-        'The third line is fully random and may add nothing; the range shown is the floor from the two known lines. '
-        'It also uses the slot an essence would have filled.', 'Regal Orb')
+    pair_route('Regal finish, no essence', None, 0,
+               ' The third line is fully random and may add nothing; the range shown is the floor from the two known lines. '
+               'It also uses the slot an essence would have filled.',
+               ['Finish: apply 1 Regal Orb. The bow becomes Rare with one more random line (prefix or suffix).',
+                'Compare the finished tooltip with the current bow before equipping.'],
+               {'Regal Orb': 1}, 'Regal Orb', 'one random line counted as nothing', 'Rare three-affix', ' with no third line counted')
 
-    routes.sort(key=lambda r: (r['_ready'] is False, RANK[r['_v']], -r['_lo']))
+    routes.sort(key=lambda r: (RANK[r['_v']], r['_ready'] is False, -r['_lo']))
     wins = [r for r in routes if r['_v'] == 'UPGRADE']
     ready = [r for r in wins if r['_ready'] is not False]
     keep = {'start': f"Keep the current {item['base']['name']} (zero spend)", 'materials': {},
@@ -316,8 +394,16 @@ def recommend(c, payload):
         out = [keep] + routes
     else:
         best = (ready or wins)[0]
-        summary = head + (f"Worth making: {best['_label']}, from a magic '{best['_start']}'. Its bounded range: {best['_numbers']}, "
-                          'higher modeled Ice Shot weapon inputs across the specified rolls.')
+        summary = head + (f"Worth making, certain on modeled weapon input only: {best['_label']}. Minimum qualifying start: {best['_start']}. "
+                          f"Bounded range at that minimum: {best['_numbers']}, higher modeled Ice Shot weapon inputs than the current bow at every roll in those tiers. ")
+        if best['_ceiling']:
+            summary += f"Ceiling, not required: '{best['_ceiling'][0]}' at {best['_ceiling'][1]}. "
+        fallback = next((r for r in wins if r['_haste'] and r is not best and r['_ready'] is not False), None)
+        if fallback:
+            summary += f"With no usable speed suffix, use the Haste fallback: {fallback['_start']}, finished with {fallback['_haste']}. "
+        summary += 'Starts are found or rolled; the tries needed to roll one are not modelled, so materials list the finisher only.'
+        if outside:
+            summary += f' {len(outside)} current line(s) outside the comparison would be lost and are not part of this verdict.'
         if stock is not None and not ready:
             summary += ' You do not hold its finisher yet: gather it first, and keep the current bow meanwhile.'
         elif ready and (better := [r for r in wins if r['_ready'] is False and r['_lo'] > best['_lo']]):
@@ -328,8 +414,9 @@ def recommend(c, payload):
         keep['steps'] = ['Retain your bow until you can separate its cold damage from the other elements.']
         out = [keep] + routes
     summary += ' Weapon-level comparison, not character DPS.'
+    fields = ('start', 'steps', 'materials', 'result', 'risk') + (('preview',) if display else ())
     return {'summary': ' '.join(summary.split()), 'warnings': list(dict.fromkeys(warnings)),
-            'routes': [{k: r[k] for k in ('start', 'steps', 'materials', 'result', 'risk')} for r in out]}
+            'routes': [{k: r[k] for k in fields if k in r} for r in out]}
 
 
 def _try(patch, cur, cand):

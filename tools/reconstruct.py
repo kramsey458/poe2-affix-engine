@@ -18,7 +18,7 @@ def reconstruct(c,item):
     """
     if (item['slot'] not in ('Bows','Quivers') or item['base']['status']!='ordinary'
             or item['flags'] or item['rarity'] not in ('magic','rare')
-            or item['ilvl']<int(item['base']['db_drop_level'])):
+            or item['ilvl']<int(item['base']['db_drop_level'] or 0)):
         return hold('Requires an ordinary magic or rare bow or quiver at or above drop level without special state flags.')
     if not item['explicit_boundary']:
         return hold('Use PoB text with an explicit Implicits count. Untagged implicit lines cannot safely be counted as explicit.')
@@ -43,46 +43,78 @@ def reconstruct(c,item):
     if not ordinary or (capacity==1 and special):
         return hold('This source mix is outside the tested ordinary-start model.')
     if len(ordinary)>12: return hold('Too many lines for the tested bow and quiver model.')
-    fit_result=fit(c,item['slot'],item['ilvl'],[row['text'] for _,row in ordinary],max_explanations=32)
+    fractured=['fractured' in row['tags'] for _,row in ordinary]
+    # Tagged and untagged copies of one wording are different lines: keep them apart in the search.
+    fit_result=fit(c,item['slot'],item['ilvl'],[row['text'] for _,row in ordinary],max_explanations=200,line_groups=fractured)
     result=hold('Only structural hypotheses. Untagged lines and lone fractures are modeled as ordinary. Special sources need a separate legality check.')
     result['warnings'].extend(fit_result['warnings'])
     result['ordinary_fit_status']=fit_result['status']
     result['ordinary_row_indices']=[i for i,row in ordinary]
     if any(m['level']>item['ilvl'] for choices in special for m in choices):
         result['warnings'].append('Special modifier above item level. Verify its source-specific eligibility before attempting this craft.')
-    if sum('fractured' in row['tags'] for _,row in ordinary)>1:
+    if sum(fractured)>1:
         result['warnings'].append('Multiple fracture tags. Check whether they came from one reforge or a hybrid modifier.')
+    ambiguous=partial=conflict=cut=False
     for ordinary_fit in fit_result['explanations']:
         mods=ordinary_fit['mods']
-        # A tagged fracture cannot be assigned to several contributors of a merged total.
         marked=[]
-        for index,(_,row) in enumerate(ordinary):
-            if 'fractured' in row['tags']:
-                contributors=[m['family'] for m in mods if any(x['line_index']==index for x in m['contributions'])]
-                if len(contributors)!=1: return hold('Ambiguous fracture on a merged stat.')
-                marked.extend(contributors)
-        for m in mods:
-            if m['family'] in marked and any('fractured' not in ordinary[x['line_index']][1]['tags'] for x in m['contributions']):
-                result['warnings'].append('Hybrid with mixed fracture annotations. Inspect its original tooltip.')
+        merged=False
+        for index,tagged in enumerate(fractured):
+            if not tagged: continue
+            contributors=[m['family'] for m in mods if any(x['line_index']==index for x in m['contributions'])]
+            # A tagged fracture cannot be assigned to several contributors of a merged total.
+            if len(contributors)!=1: merged=True
+            marked.extend(contributors)
+        # A fractured hybrid shows the tag on each of its lines. A reading that needs an untagged line is not this item.
+        mixed=any(m['family'] in marked and any(not fractured[x['line_index']] for x in m['contributions']) for m in mods)
         for extras in product(*special):
             sides=Counter([SIDE[m['side']] for m in mods]+[m['side'] for m in extras])
             families=[m['family'] for m in mods+list(extras)]
             if max(sides.values())>capacity or len(set(families))!=len(families):continue
+            # A compound special family such as A/B occupies each family it names.
+            parts=[t for f in families for t in f.split('/')]
+            if len(set(parts))!=len(parts):
+                conflict=True
+                continue
+            # Only readings that are legal with the special lines can make a fracture ambiguous.
+            if merged:
+                ambiguous=True
+                continue
+            if mixed:
+                partial=True
+                continue
             if len(result['explanations'])>=32:
-                result['status']='truncated'
-                result['warnings'].append('Only the first 32 structural matches are shown.')
-                return result
+                cut=True
+                break
             result['explanations'].append(dict(prefixes=sides['P'],suffixes=sides['S'],
                     ordinary=mods,special=list(extras),fracture_families=sorted(set(marked))))
-    if fit_result['status']=='truncated':
+    if conflict:
+        result['compound_family_conflict']=True
+        result['warnings'].append('A reading was excluded: a compound special family shares a family with another modifier.')
+    if partial:
+        result['warnings'].append('A hybrid reading with partial fracture tags was excluded. Inspect the original tooltip.')
+    if cut:
+        result['warnings'].append('Only the first 32 structural matches are shown.')
+    if ambiguous:
+        # One legal reading splits the tagged total over several modifiers. Which one is fractured is unknown,
+        # so no reading is offered at all, including the readings that looked clean.
+        result['explanations']=[]
+        result['fracture_ambiguous']=True
+        result['warnings'].append('Ambiguous fracture on a merged stat.')
+    elif cut or fit_result['status']=='truncated':
         result['status']='truncated'
+        if fit_result['status']=='truncated':
+            result['warnings'].append('The ordinary search stopped early. The structural list is incomplete and its count is not final.')
     elif result['explanations']:
         result['status']='candidate'
     else:
         result['warnings'].append('No complete assignment in this model. Other origins remain open.')
+    result['warnings']=list(dict.fromkeys(result['warnings']))
     if capacity==1 and result['status']=='candidate' and not any(row['tags'] for _,row in ordinary):
         # A shared natural line must be established before proposing even a candidate next step.
-        if len(result['explanations'])==1:
+        if any(set(row['tags'])&{'rune','enchant'} for row in item['rows']):
+            result['warnings'].append('Socketed or enchanted item. No magic start is proposed.')
+        elif len(result['explanations'])==1:
             lines=[(m['family'],m['mod_level']) for m in result['explanations'][0]['ordinary']]
             try:
                 result['magic_start']=inspect_base(c,item['base']['base_id'],item['ilvl'],lines)

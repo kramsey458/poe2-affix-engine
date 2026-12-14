@@ -156,6 +156,9 @@ def _pool_changes(goals,other,ceiling):
         if any(t['level']==g['level'] and t['effect']==g['effect'] for t in f['tiers']) and f['side']==g['side']:
             kept.append(g['effect']);continue
         near=next((t for t in f['tiers'] if g['level']<=t['level']<=ceiling),None)
+        if near and (f['side'] != g['side'] or re.sub(r'[\d.]+', '#', near['effect']) != re.sub(r'[\d.]+', '#', g['effect'])):
+            lost.append(f"{g['effect']} is not reproduced by {near['effect']}")
+            continue
         if near:changed.append(f"{g['effect']} becomes {near['effect']} ({SIDE[f['side']]}, level {near['level']})")
         else:
             below=[t for t in f['tiers'] if t['level']<g['level']]

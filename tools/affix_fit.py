@@ -3,7 +3,7 @@
 Read only. Standard library only. No network. Research aid, not a recipe.
 
 API
-    fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200)
+    fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200, line_groups=None)
         conn   sqlite3 connection to ice-shot.sqlite (only SELECTs on game_data)
         slot   plural slot name as stored in game_data.slot, e.g. 'Bows'
         ilvl   the actual item level (int 1..100). Not the "Requires Level"
@@ -11,6 +11,9 @@ API
         lines  every explicit English stat line of the item, as displayed, with
                rolled numbers. Implicit, rune, socket, enchant, quality and
                corruption lines must be left out by the caller.
+        line_groups  optional, one hashable per line. Lines with the same wording
+               and value are interchangeable only inside one group (for example
+               tagged and untagged copies of a line stay distinct).
     Returns a JSON-serializable dict with exactly three keys:
         status        'matched' | 'impossible' | 'no_match' | 'unsupported'
                       | 'truncated' | 'invalid_input'
@@ -28,8 +31,9 @@ Model (ordinary pool only, game_data.pool = 'normal')
       text shows them). They are never merged or dropped.
 
 'impossible' is returned only for slots in COVERED_SLOTS and only after a
-complete search in which every line's wording exists in the slot's ordinary
-pool. Elsewhere the same outcome is 'no_match'. Essence, desecrated, bloodmark,
+complete search in which every line is a whole ordinary stat line of the slot
+(a full ordinary effect, or one whole stat of a multi-stat ordinary effect).
+Fragments, other slots' wordings and special-pool wordings are 'unsupported'. Elsewhere the same outcome is 'no_match'. Essence, desecrated, bloodmark,
 corruption, rune and other special pools are never used to explain a line.
 """
 import re
@@ -46,10 +50,10 @@ ONE_PER_SIDE_SLOTS = frozenset({'Life_Flasks', 'Mana_Flasks', 'Charms'})
 SIDE_NAMES = {'P': 'prefix', 'S': 'suffix'}
 STATUSES = ('matched', 'impossible', 'no_match', 'unsupported', 'truncated', 'invalid_input')
 
-NUM = r'\d+(?:\.\d+)?'
-_effect_token = re.compile(r'\((' + NUM + r')\s*[–—-]\s*(' + NUM + r')\)|(' + NUM + r')')
+NUM = r'[0-9]+(?:\.[0-9]+)?'
+_effect_token = re.compile(r'\((-?' + NUM + r')\s*[–—-]\s*(-?' + NUM + r')\)|(' + NUM + r')')
 _line_number = re.compile(NUM)
-_line_range = re.compile(r'\(\s*' + NUM + r'\s*[–—-]\s*' + NUM + r'\s*\)')
+_line_range = re.compile(r'\(\s*-?' + NUM + r'\s*[–—−-]\s*-?' + NUM + r'\s*\)')
 _source_tag = re.compile(
     r'\(\s*(implicit|rune|enchant|enchanted|crafted|fractured|desecrated|corrupted|'
     r'augmented|scourge|mutated|unrevealed)\s*\)\s*$', re.I)
@@ -76,6 +80,10 @@ def parse_effect(effect):
     def take(m):
         a, b, n = m.groups()
         lo, hi = Decimal(a or n), Decimal(b or n)
+        if lo < 0 and hi <= 0:
+            # A wholly negative range is displayed as "-N": keep the sign in the wording.
+            ranges.append((min(-lo, -hi), max(-lo, -hi)))
+            return '-#'
         ranges.append((min(lo, hi), max(lo, hi)))
         return '#'
     return _norm(_effect_token.sub(take, effect)), ranges
@@ -112,6 +120,48 @@ def _segment(words, ranges, line_words, used=()):
             yield ((i, tuple(ranges[:k])),) + rest
 
 
+def _splits(words, universe, memo):
+    """Can this word sequence be cut into whole known effect wordings?"""
+    if not words:
+        return True
+    if words not in memo:
+        memo[words] = False  # guards recursion; set True below when a cut works
+        memo[words] = any(words[:n] in universe and _splits(words[n:], universe, memo)
+                          for n in range(len(words), 0, -1))
+    return memo[words]
+
+
+_stat_start = re.compile(r'[+-]?#')
+
+
+def _stat_lines(conn, rows):
+    """Wordings a displayed line may have in this slot: a full ordinary effect, or
+    one whole stat of a multi-stat ordinary effect. The catalogue does not mark
+    where one stat ends, so a cut counts only if every piece of the effect is
+    itself the full wording of some catalogued effect, or if one of two pieces is
+    and both pieces start with a rolled number. A fragment such as
+    "to accuracy rating" or another pool's shorter wording never qualifies."""
+    full = {tuple(r['template'].split(' ')) for r in rows}
+    universe = set(full)
+    for (effect,) in conn.execute("SELECT DISTINCT effect FROM game_data WHERE effect IS NOT NULL"):
+        universe.add(tuple(parse_effect(effect)[0].split(' ')))
+    universe.discard(('',))
+    allowed, memo = set(full), {}
+    for words in full:
+        for i in range(len(words)):
+            for j in range(i + 1, len(words) + 1):
+                piece = words[i:j]
+                if piece in universe and piece not in allowed and _splits(words[:i], universe, memo) \
+                        and _splits(words[j:], universe, memo):
+                    allowed.add(piece)
+        for i in range(1, len(words)):
+            left, right = words[:i], words[i:]
+            if (left in universe or right in universe) and _stat_start.match(left[0]) \
+                    and _stat_start.match(right[0]):
+                allowed.update((left, right))
+    return {' '.join(w) for w in allowed}
+
+
 def _load(conn, slot):
     """Ordinary rows of a slot. Identical records are collapsed with a count."""
     rows, index = [], {}
@@ -145,9 +195,10 @@ def _build(rows, parsed, ilvl):
     return sorted(families.items())
 
 
-def _search(families, parsed, limits, node_budget, max_results):
+def _search(families, parsed, limits, node_budget, max_results, key=None):
     """Depth-first exact search. Returns (solutions, truncated).
-    A solution is a tuple of (row, assignment)."""
+    A solution is a tuple of (row, assignment). With key, solutions that share
+    a key count once, so interchangeable copies do not use up max_results."""
     n = len(parsed)
     values = [v for _, v in parsed]
     zero = [[Decimal(0)] * len(v) for v in values]
@@ -170,7 +221,7 @@ def _search(families, parsed, limits, node_budget, max_results):
     count = [0] * n
     whole = [[True] * len(v) for v in values]  # every contributing bound is an integer
     state = dict(nodes=0, truncated=False)
-    chosen, solutions = [], []
+    chosen, solutions, keys = [], [], set()
 
     def feasible(i):
         for li in range(n):
@@ -203,9 +254,15 @@ def _search(families, parsed, limits, node_budget, max_results):
             return
         if i == len(families):
             if complete():
+                if key is not None:
+                    k = key(tuple(chosen))
+                    if k in keys:
+                        return
                 if len(solutions) >= max_results:
                     state['truncated'] = True
                     return
+                if key is not None:
+                    keys.add(k)
                 solutions.append(tuple(chosen))
             return
         visit(i + 1, used)
@@ -292,11 +349,14 @@ def _explain(solution, lines, parsed, slot, ilvl, limits, ranks):
             occupied=[m['family'] for m in mods]))
 
 
-def _key(solution, parsed):
-    """Identity of a decomposition. Lines with the same wording and value are interchangeable."""
+def _key(solution, parsed, groups=None):
+    """Identity of a decomposition. Lines with the same wording and value (and the
+    same caller group) are interchangeable."""
+    def ident(li):
+        return (parsed[li][0], tuple(parsed[li][1]), repr(groups[li]) if groups else '')
     return tuple(sorted(
         (row['side'], row['family'], row['level'], row['name'], row['effect'],
-         tuple(sorted((parsed[li][0], tuple(parsed[li][1])) for li, _ in assignment)))
+         tuple(sorted(ident(li) for li, _ in assignment)))
         for row, assignment in solution))
 
 
@@ -323,7 +383,7 @@ def _special_notes(conn, slot, parsed, lines):
     return notes
 
 
-def fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200):
+def fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200, line_groups=None):
     def out(status, explanations=(), warnings=()):
         return dict(status=status, explanations=list(explanations), warnings=list(warnings))
 
@@ -334,12 +394,24 @@ def fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200):
     if isinstance(lines, (str, bytes)) or not isinstance(lines, (list, tuple)) \
             or not all(isinstance(x, str) for x in lines):
         return out('invalid_input', warnings=['lines must be a list of strings.'])
+    for label, n in (('node_budget', node_budget), ('max_explanations', max_explanations)):
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            return out('invalid_input', warnings=['%s must be a positive integer.' % label])
+    if line_groups is not None:
+        if not isinstance(line_groups, (list, tuple)) or len(line_groups) != len(lines):
+            return out('invalid_input', warnings=['line_groups must give one value per line.'])
+        line_groups = [g for g, x in zip(line_groups, lines) if x.strip()]
     lines = [' '.join(x.split()) for x in lines if x.strip()]
     if not lines:
         return out('invalid_input', warnings=['No explicit line was given.'])
     if any(_line_range.search(x) for x in lines):
         return out('invalid_input', warnings=[
             'A line contains a range such as (10-20). Give the rolled values shown on the item.'])
+    if any('#' in x for x in lines):
+        return out('invalid_input', warnings=[
+            'A line contains the placeholder "#". Give the rolled values shown on the item.'])
+    if any(c.isdigit() and not c.isascii() for x in lines for c in x):
+        return out('invalid_input', warnings=['A line contains digits that are not plain 0-9.'])
 
     slots = [s for (s,) in conn.execute("SELECT DISTINCT slot FROM game_data WHERE pool='normal' ORDER BY slot")]
     if slot not in slots:
@@ -358,13 +430,16 @@ def fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200):
     rows = _load(conn, slot)
     special = _special_notes(conn, slot, parsed, lines)
 
-    known = [' ' + r['template'] + ' ' for r in rows]
-    unknown = [i for i, (t, _) in enumerate(parsed) if not any(' ' + t + ' ' in k for k in known)]
+    known = {r['template'] for r in rows}
+    unknown = [i for i, (t, _) in enumerate(parsed) if t not in known]
+    if unknown:
+        known = _stat_lines(conn, rows)
+        unknown = [i for i in unknown if parsed[i][0] not in known]
     if unknown:
         for i in unknown:
             warnings.append('Line %d "%s" has no wording match in the ordinary %s pool. It may be an implicit, '
-                            'a special source, a different wording, or outside this catalogue. Nothing is '
-                            'inferred about the item.' % (i, lines[i], slot))
+                            'a special source, a different wording, a cut-off or wrapped line, or outside '
+                            'this catalogue. Nothing is inferred about the item.' % (i, lines[i], slot))
         return out('unsupported', warnings=warnings + special)
 
     p_limit, s_limit, verified = capacity(slot)
@@ -386,13 +461,8 @@ def fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200):
                             % ', '.join(map(str, idx)))
 
     ranks = _ranks(rows)
-    found, truncated = _search(_build(rows, parsed, ilvl), parsed, limits, node_budget, max_explanations)
-    unique, keys = [], set()
-    for s in found:
-        k = _key(s, parsed)
-        if k not in keys:
-            keys.add(k)
-            unique.append(s)
+    key = lambda s: _key(s, parsed, line_groups)
+    unique, truncated = _search(_build(rows, parsed, ilvl), parsed, limits, node_budget, max_explanations, key)
     explanations = [_explain(s, lines, parsed, slot, ilvl, limits, ranks) for s in unique]
     explanations.sort(key=lambda e: (len(e['mods']), [(m['side'], m['family'], -m['mod_level'], m['name'])
                                                      for m in e['mods']]))
@@ -410,16 +480,21 @@ def fit(conn, slot, ilvl, lines, *, node_budget=200000, max_explanations=200):
     relaxed_cap, cut2 = _search(_build(rows, parsed, ilvl), parsed, None, node_budget, max_explanations)
     if relaxed_level and not cut1:
         need = min(max(r['level'] for r, _ in s) for s in relaxed_level)
-        warnings.append('The lines fit ordinary modifiers only at item level %d or higher. Item level, '
-                        'modifier level and the "Requires Level" number are three different values. Check '
-                        'that %d is the actual item level.' % (need, ilvl))
+        warnings.append('Within the capacity limits, the lines fit ordinary modifiers only at item level %d or '
+                        'higher. Item level, modifier level and the "Requires Level" number are three different '
+                        'values. Check that %d is the actual item level.' % (need, ilvl))
     elif relaxed_level:
         warnings.append('The lines can fit at a higher item level. The lowest such level was not determined '
                         '(search stopped early).')
+    elif cut1:
+        warnings.append('Whether a higher item level would fit was not determined (search stopped early).')
     if relaxed_cap:
         need = min((sum(r['side'] == 'P' for r, _ in s), sum(r['side'] == 'S' for r, _ in s)) for s in relaxed_cap)
-        warnings.append('The lines fit only beyond capacity, e.g. %d prefixes and %d suffixes against limits '
-                        'of %d and %d.' % (need[0], need[1], p_limit, s_limit))
+        warnings.append('At item level %d, the lines fit only beyond capacity, e.g. %d prefixes and %d suffixes '
+                        'against limits of %d and %d.%s' % (ilvl, need[0], need[1], p_limit, s_limit,
+                        ' The search stopped early, so a smaller count may exist.' if cut2 else ''))
+    elif cut2:
+        warnings.append('Whether the lines fit beyond capacity was not determined (search stopped early).')
     if covered:
         warnings.append('Impossible only under these conditions: all explicit lines given and no others, '
                         'ordinary pool only, catalogue snapshot as stored, item level %d. A special source, '

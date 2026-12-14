@@ -375,6 +375,47 @@ class TestAffixFit(unittest.TestCase):
                 n += 1
         self.assertGreater(n, 200)
 
+    def test_fragments_and_foreign_wordings_are_unsupported(self):
+        # Another pool's or slot's shorter wording, and cut-off text, never reach 'impossible'.
+        for slot, lines in [('Quivers', ['20% increased Damage']), ('Quivers', ['30% increased Critical Hit Chance']),
+                            ('Bows', ['20% increased Elemental Damage']), ('Bows', ['Physical Damage']),
+                            ('Rings', ['Adds 10 to 20 Cold Damage']), ('Bows', ['+104', 'to Accuracy Rating'])]:
+            self.assertEqual(fit(self.c, slot, 58, lines)['status'], 'unsupported', lines)
+        # A whole stat of a hybrid is still a line.
+        self.assertEqual(self.bow(58, ['+115 to Accuracy Rating', '15% increased Light Radius'])['status'], 'matched')
+
+    def test_input_validation(self):
+        for lines in (['+# to Accuracy Rating'], ['+\u0661\u0660\u0664 to Accuracy Rating'],
+                      ['(10\u221220)% increased Physical Damage']):
+            self.assertEqual(self.bow(58, lines)['status'], 'invalid_input', lines)
+        for bad in (0, None, True, 2.5):
+            self.assertEqual(self.bow(58, KEY, max_explanations=bad)['status'], 'invalid_input')
+            self.assertEqual(self.bow(58, KEY, node_budget=bad)['status'], 'invalid_input')
+        self.assertEqual(self.bow(58, KEY, line_groups=[1])['status'], 'invalid_input')
+
+    def test_copies_do_not_use_up_the_cap(self):
+        acc = '+50 to Accuracy Rating'
+        r = self.bow(82, [acc] * 3 + ['75% increased Physical Damage', '15% increased Light Radius'], max_explanations=6)
+        self.assertEqual((r['status'], len(r['explanations'])), ('matched', 2))
+        r = self.bow(82, [acc] * 2 + ['115% increased Physical Damage', '15% increased Light Radius'], max_explanations=4)
+        self.assertEqual((r['status'], len(r['explanations'])), ('truncated', 4))
+        # Copies in different caller groups are different lines.
+        lines = [acc] * 2 + ['75% increased Physical Damage', '15% increased Light Radius']
+        plain, split = self.bow(58, lines), self.bow(58, lines, line_groups=[True, False, False, False])
+        self.assertGreater(len(split['explanations']), len(plain['explanations']))
+
+    def test_relaxation_notes_stay_honest(self):
+        r = self.bow(58, ['120% increased Physical Damage', '+200 to Accuracy Rating', '10% increased Light Radius',
+                          'Adds 8 to 15 Physical Damage', 'Adds 4 to 7 Fire Damage', 'Adds 3 to 6 Cold Damage'],
+                     max_explanations=1)
+        self.assertTrue(any('beyond capacity' in w and 'smaller count may exist' in w for w in r['warnings']))
+        r = self.bow(1, KEY, node_budget=15)
+        self.assertTrue(any('higher item level' in w and 'not determined' in w for w in r['warnings']))
+
+    def test_negative_special_range_is_noted(self):
+        r = fit(self.c, 'Rings', 70, ['Enemies in your Storms have -20% to all Elemental Resistances'])
+        self.assertTrue(any('bloodmark' in w for w in r['warnings']))
+
     def test_database_is_not_written(self):
         before = self.c.total_changes
         self.bow(58, KEY)

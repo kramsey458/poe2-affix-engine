@@ -70,3 +70,21 @@ class Reconstruct(unittest.TestCase):
         r=self.read('Rarity: Magic\nIronwood Shortbow\nItem Level: 70\nImplicits: 0\nAdds 8 to 15 Physical Damage')
         self.assertEqual(len(r['explanations']),2)
         self.assertNotIn('magic_start',r)
+
+    def test_special_capacity_is_checked_before_fracture_ambiguity(self):
+        head='Rarity: Rare\nT\nTribal Bow\nItem Level: 75\nImplicits: 1\nTargets can be affected by +1 of your Poisons at the same time\n'
+        lines='{fractured}168% increased Physical Damage\nAdds 8 to 15 Physical Damage\n+104 to Accuracy Rating'
+        r=self.read(head+lines)
+        self.assertEqual((r['status'],r['explanations'],r.get('fracture_ambiguous')),('held',[],True))
+        self.assertEqual(r['ordinary_fit_status'],'matched')
+        self.assertEqual(r['ordinary_row_indices'],[1,2,3])
+        # With a crafted prefix no reading fits three prefixes at all: not a fracture question.
+        r=self.read(head+lines+'\n{crafted}Adds 20 to 32 Fire Damage')
+        self.assertEqual(r['status'],'held')
+        self.assertNotIn('fracture_ambiguous',r)
+        self.assertEqual(len(r['warnings']),len(set(r['warnings'])))
+
+    def test_split_stat_is_held(self):
+        r=self.read('Rarity: Magic\nIronwood Shortbow\nItem Level: 70\nImplicits: 0\n+104\nto Accuracy Rating')
+        self.assertEqual((r['status'],r['ordinary_fit_status']),('held','unsupported'))
+        self.assertNotIn('magic_start',r)

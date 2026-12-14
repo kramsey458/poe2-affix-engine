@@ -45,14 +45,57 @@ class Planner(unittest.TestCase):
         out = ask(self.c)
         self.assertIn('Worth making', out['summary'])
         first = out['routes'][0]
-        self.assertIn('Cruel Cavalry Bow of Acclaim', first['start'])  # top tiers and top base at item level 72
-        self.assertIn('certainly higher', first['result'])
+        self.assertIn('certain on modeled weapon input only', out['summary'])
+        self.assertNotIn('Cruel', first['start'])  # the headline is the minimum start, not the top pair
+        self.assertIn("Ceiling for comparison, not required: 'Cruel Cavalry Bow of Acclaim'", first['result'])
+        self.assertIn("'Cruel Cavalry Bow of Acclaim'", out['summary'])
+        self.assertIn('Minimum qualifying start', first['result'])
         self.assertTrue(out['routes'][-1]['start'].startswith('Keep the current'))
         ice = next(r for r in out['routes'] if 'Greater Essence of Ice' in r['start'])
         self.assertEqual(ice['materials']['Greater Essence of Ice'], 1)
         self.assertIn('Adds (31—38) to (47—59) Cold Damage', ice['result'])
-        self.assertTrue(any('Useful minimum' in s for s in ice['steps']))
+        self.assertTrue(any(s.startswith('Sufficient start') for s in ice['steps']))
         self.assertTrue(any('20%' in s for s in ice['steps']))
+
+    def test_minimum_pairs_are_a_real_frontier(self):
+        out = ask(self.c)
+        regal = next(r for r in out['routes'] if r['start'].startswith('Regal finish'))
+        text = ' '.join(regal['steps'])
+        base = progression._bases(self.c, 72)[0]
+        cur, patch = progression.read_display(self.c, bow())
+        P, S = progression._tiers(self.c, progression.PHYS, 72), progression._tiers(self.c, progression.SPEED, 72)
+        ok = {(i, j) for i, p in enumerate(P) for j, s in enumerate(S)
+              if progression._try(patch, cur, progression._build(base, 20, p, s)) == 'UPGRADE'}
+        edge = {t for t in ok if (t[0] == 0 or (t[0] - 1, t[1]) not in ok) and (t[1] == 0 or (t[0], t[1] - 1) not in ok)}
+        self.assertTrue(edge and (len(P) - 1, len(S) - 1) in ok)
+        named = [t for t in edge if f"'{progression._line(P[t[0]])}'" in text and f"'{progression._line(S[t[1]])}'" in text]
+        self.assertEqual(sorted(named), sorted(edge))  # every minimum pair is named, chosen or alternative
+        self.assertTrue(any(f"prefix '{P[i]['name']}' and suffix '{S[j]['name']}'" in regal['start'] for i, j in edge))
+        self.assertLess(min(i + j for i, j in edge), len(P) + len(S) - 2)  # weaker than the top pair
+
+    def test_costs_separate_found_from_rolled(self):
+        out = ask(self.c, stock={'Greater Essence of Ice': 1, 'Orb of Transmutation': 2})
+        text = json.dumps(out, ensure_ascii=False)
+        for r in out['routes']:
+            self.assertFalse({'Orb of Transmutation', 'Orb of Augmentation'} & set(r['materials']))
+            self.assertLessEqual(len(r['materials']), 1)
+        ice = next(r for r in out['routes'] if 'Greater Essence of Ice' in r['start'])
+        self.assertTrue(any('found start costs nothing extra' in s and 'tries needed are not modelled' in s
+                            and '2 x Orb of Transmutation, 0 x Orb of Augmentation' in s for s in ice['steps']))
+        self.assertTrue(any('finisher for a found start is in stock' in s for s in ice['steps']))
+        for banned in ('one attempt', 'All materials', 'likely', 'chance of', 'expected', 'on average'):
+            self.assertNotIn(banned, text)
+
+    def test_one_prefix_haste_start(self):
+        out = ask(self.c)
+        haste = next(r for r in out['routes'] if r['start'].startswith('Haste finish with Greater Essence of Haste'))
+        self.assertIn('one-prefix magic', haste['start'])
+        self.assertEqual(haste['materials'], {'Greater Essence of Haste': 1})
+        self.assertIn('Rare 1P1S', haste['result'])
+        self.assertTrue(any('one prefix only' in s and 'with no suffix' in s for s in haste['steps']))
+        self.assertTrue(any('1 Orb of Transmutation on a normal base' in s for s in haste['steps']))
+        self.assertTrue(any('Do not use Orb of Augmentation' in s for s in haste['steps']))
+        self.assertIn('Haste fallback', out['summary'])
 
     def test_strong_bow_is_kept(self):
         out = ask(self.c, current=bow('600-900', '1.40'))
@@ -60,6 +103,8 @@ class Planner(unittest.TestCase):
         self.assertTrue(out['routes'][0]['start'].startswith('Keep the current'))
         self.assertEqual(out['routes'][0]['materials'], {})
         self.assertFalse(any('certainly higher' in r['result'] for r in out['routes']))
+        self.assertTrue(all('Sufficient start: none' in ' '.join(r['steps']) for r in out['routes'][1:]))
+        self.assertFalse(any('Ceiling' in r['result'] for r in out['routes']))
 
     def test_stock_orders_and_flags(self):
         out = ask(self.c, stock={'essence of ice': 2})
