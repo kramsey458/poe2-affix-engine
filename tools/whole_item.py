@@ -205,7 +205,8 @@ def plan(c,payload):
         return dict(summary='Base comparison only',routes=[],warnings=['This base has an unconfirmed ordinary drop gate or nonstandard affix limits. Use an audited alternative before planning a craft.'])
     crafted=False
     if text.strip():
-        current,crafted=read_start(c,text,base,level,slot,all_goals)
+        current,crafted=read_start(c,text,base,level,slot,all_goals,payload.get('reading'))
+        if isinstance(current,dict):return current
     def solve(goals):
         if not goals:return [],'No mandatory target selected.'
         essences=essence_map(c,slot,level,goals)
@@ -370,11 +371,37 @@ def exchange_routes(c,base,ilvl,slot,goals,stock,current=None):
                 materials=costs,shortfall={m:n-stock.get(m.casefold(),0) for m,n in costs.items() if stock and stock.get(m.casefold(),0)<n},
                 links=[url(m) for m in costs])
 
-def read_start(c,text,base,ilvl,slot,goals):
-    item=inspect(c,text,base['id'])
+def clipboard_text(text):
+    """Count only explicitly labelled built-in stats on separated English game tooltips.
+    The item reader still has to match this boundary to the exact ordinary base.
+    """
+    from item_reader import source_flags
+    if re.search(r'(?im)^\s*implicits:',text) or not re.search(r'(?im)^\s*item class:',text):
+        return text
+    lines=[s.strip() for s in re.split(r'\r\n?|\n',text) if s.strip()]
+    divider=lambda s:bool(re.fullmatch('-{4,}',s))
+    cut=next((i for i,s in enumerate(lines) if divider(s)),None)
+    levels=[i for i,s in enumerate(lines) if s.lower().startswith('item level:')]
+    if cut is None or len(levels)!=1 or levels[0]<=cut:return text
+    idx=levels[0]
+    if idx+1>=len(lines) or not divider(lines[idx+1]):return text
+    for i in range(cut,idx):
+        if lines[i].lower() in ('bow','bows','quiver','quivers'):
+            lines[i]='--------'
+    count=0
+    for line in lines[idx+1:]:
+        if divider(line):continue
+        tags=source_flags(line)[1]
+        if 'implicit' in tags or 'rune' in tags:count+=1
+        else:break
+    return '\n'.join(lines[:idx+1]+[f'Implicits: {count}']+lines[idx+1:])
+
+
+def read_start(c,text,base,ilvl,slot,goals,reading=None):
+    item=inspect(c,clipboard_text(text),base['id'])
     if item['base']['base_id']!=base['id'] or item['ilvl']!=ilvl:raise ValueError('Match the selected base and item level to the pasted item.')
     if item['flags'] or item['rarity'] not in ('magic','rare') or not item['explicit_boundary']:
-        raise ValueError('Recovery needs a modifiable magic or rare item with the correct PoB Implicits count.')
+        raise ValueError('Use a modifiable magic or rare item. Paste the full English Ctrl+C text, including separators and implicit tags, or a PoB item with its Implicits count.')
     if slot['slot'] not in ('Bows','Quivers'):
         from item_reader import base_boundary
         audit=json.loads((ROOT/'data/equipment-bases.json').read_text(encoding='utf-8-sig'))
@@ -398,28 +425,35 @@ def read_start(c,text,base,ilvl,slot,goals):
     possibilities=fit(c,slot['slot'],ilvl,natural,max_explanations=32)
     if possibilities['status']!='matched' or not possibilities['explanations']:
         raise ValueError('Could not resolve the existing ordinary lines. Check the complete PoB item text.')
-    assignments=set()
+    assignments=set(); labels={}
     for ex in possibilities['explanations']:
         lines=[(m['family'],m['mod_level'],m['side'][0].upper()) for m in ex['mods']]+special
         if len(set(k for k,n,s in lines))!=len(lines):continue
         if max(Counter(s for k,n,s in lines).values())>(1 if item['rarity']=='magic' else 3):continue
-        assignments.add(tuple(sorted(lines)))
+        signature=tuple(sorted(lines))
+        assignments.add(signature)
+        labels[signature]={(m['family'],m['mod_level']):m['name']+' · '+m['effect'] for m in ex['mods']}
+    if reading is not None:
+        assignments={x for x in assignments if json.dumps(x)==reading}
     if len(assignments)>1:
         # Only collapse uncertainty for target tiers. Never infer a disposable line from a merged reading.
         def decision(lines):
             return tuple((k,goals[k]['level'] if k in goals and n>=goals[k]['level'] else n,s) for k,n,s in lines)
-        assignments={decision(lines) for lines in assignments}
-    if len(assignments)>1:
-        levels={k:sorted({n for lines in assignments for f,n,_ in lines if k==f}) for k in goals}
-        conflict=[f"{k} can be modifier levels {', '.join(map(str,ns))}, with a required minimum of {goals[k]['level']}" for k,ns in levels.items() if len(ns)>1]
-        raise ValueError('Tier readings change the plan. '+'. '.join(conflict)+'. Inspect advanced affix names or supply the exact source tag before spending.')
+        if len({decision(lines) for lines in assignments})==1:
+            assignments={min(assignments)}
+        else:
+            shared=set.intersection(*(set(labels[x]) for x in assignments))
+            options=[dict(value=json.dumps(x),label=' + '.join(v for k,v in labels[x].items() if k not in shared))
+                     for x in sorted(assignments)]
+            return dict(summary='Which modifiers does your item have?',routes=[],readings=options,
+                        warnings=['The rolls overlap. Check the names in the advanced item description. If you cannot confirm the names, stop here.']),False
     if not assignments:raise ValueError('No valid combination of sources and slots. Inspect the item before spending.')
     lines=assignments.pop()
     return (item['rarity'],{k:n for k,n,s in lines},Counter(s for k,n,s in lines)), bool(special)
 
 def reverse_item(c,text):
     import recipe_backwards
-    item=inspect(c,text)
+    item=inspect(c,clipboard_text(text))
     reported=recipe_backwards.derive(c,item)
     full=[]
     seen=set()
@@ -444,7 +478,9 @@ def reverse_item(c,text):
         if len(full)>=4:break
     for r in reported['routes']:
         r['title']='Tagged-source replay' if 'Every pasted explicit line' in r['result'] else 'Partial precursor only'
-    routes=reported['routes'][:1]+full+reported['routes'][1:4]
+    if full and not reported['routes']:
+        reported['warnings']=['These are possible ways to reach the same tiers. The source of the original modifiers is unknown.']
+    routes=full+reported['routes'][:4]
     for route in routes:
         if 'grade' not in route:
             route['grade']='Held source replay'

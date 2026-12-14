@@ -259,7 +259,7 @@ def api_catalog(c, _):
 
 
 def api_plan(c, payload):
-    fields(payload, {'slot','base','ilvl','goals','current','stock'})
+    fields(payload, {'slot','base','ilvl','goals','current','stock','reading'})
     try:
         import base_tradeoffs, forge_compare
         result = whole_item.plan(c, payload)

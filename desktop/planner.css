@@ -132,3 +132,4 @@ button.remove:hover{color:var(--block);background:var(--block-dim)}
 .base-facts span{color:var(--muted)}
 .base-facts strong{font-weight:550;overflow-wrap:anywhere}
 .hero-copy .variant{color:var(--ice);font-size:14px;max-width:62%}
+.start-cost{display:block;margin-top:7px;color:var(--gold);font-size:14px}

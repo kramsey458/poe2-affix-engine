@@ -69,10 +69,10 @@ function routeText(r, n) {
 }
 
 function routeCard(r,n) {
-  const copy=action('Copy recipe', 'layers', async()=>{
+  const copy=action(/Held|Experiment/.test(r.grade)?'Copy notes':'Copy recipe', 'layers', async()=>{
     try{await navigator.clipboard.writeText(routeText(r,n));copy.textContent='Copied';}
     catch{copy.textContent='Copy unavailable';}
-    setTimeout(()=>{copy.textContent='Copy recipe';},1800);
+    setTimeout(()=>{copy.textContent=/Held|Experiment/.test(r.grade)?'Copy notes':'Copy recipe';},1800);
   });
   const o=r.outline;
   const start=o&&!o.owned?h('div',null,h('p',null,'Find a '+o.rarity+' '+o.base+' with these modifiers together or better.'),
@@ -119,7 +119,12 @@ function forgePanel(data) {
     h('div', {class:'links'}, data.sources.map(u => link(u, linkLabel(u)))));
 }
 
-function renderResult(data,title,addMaterials,ctx) {
+function renderResult(data,title,addMaterials,ctx,chooseReading) {
+  if(data.readings?.length){
+    return h('section',{class:'card flow'},h('h2',null,data.summary),
+      h('p',null,data.warnings[0]),
+      data.readings.map(entry=>action(entry.label,'gem',()=>chooseReading(entry.value),'choice')));
+  }
   const routes=arr(data.routes), warnings=arr(data.warnings);
   const wrap=h('div',{class:'results'});
   const other=h('div',{class:'support'});
@@ -157,7 +162,8 @@ function renderResult(data,title,addMaterials,ctx) {
         h('div',null,h('h3',null,label),items.map(s=>h('p',null,s)))));
     }
     if(o){
-      stage(o.owned?'Keep your existing modifiers':'Start with a '+o.rarity+' '+o.base,o.start.length?o.start:[r.start]);
+      stage(o.owned?'Keep your existing modifiers':'Find a '+o.rarity+' '+o.base,o.start.length?o.start:[r.start]);
+      if(!o.owned)body.lastElementChild.lastElementChild.append(h('small',{class:'start-cost'},'You need '+(o.start.length>1?'these stats together':'this stat')+' before starting. Finding the base is extra.'));
       if(o.via)stage('Use '+o.via,[o.added]);
       if(o.random.length)stage('Roll for '+plural(o.random.length,'remaining modifier'),o.random,'random');
       if(!o.random.length&&!o.via)stage('Target reached',['No further additions needed.']);
@@ -177,7 +183,7 @@ function renderResult(data,title,addMaterials,ctx) {
     const full=()=>{
       const details=h('div',{class:'planner flow'},
         routeCard(r,i+1,false),h('details',{class:'more'},h('summary',null,'Assumptions and limits'),notes.cloneNode(true)));
-      const d=popup(stop?'Decision details':'Full recipe',details,'wide');
+      const d=popup(held?'Experiment details':stop?'Decision details':'Full recipe',details,'wide');
       if(mats.length&&title!=='Reverse'&&!held)details.append(action('Check my materials','box',()=>{
         d.close();addMaterials(mats.map(([k])=>k),true);
       }));
@@ -186,10 +192,10 @@ function renderResult(data,title,addMaterials,ctx) {
     const nav=(dir,sym,label)=>h('button',{type:'button',class:'bare','aria-label':label,onclick:()=>show((i+dir+count)%count)},icon(sym));
     const rollCount=o?.random.length;
     const caption=held?'Held experiment. Do not spend on a keeper.':stop?'No material spend suggested.':
-      rollCount>0?'Unverified plan. A miss can cost extra materials or force a restart.':
+      rollCount>1?'Unverified. You need '+rollCount+' hits in a row. Stop on the first miss and replan.':rollCount>0?'Unverified plan. A miss can cost extra materials or force a restart.':
       o?'Unverified plan. The model fixes the tier, but exact values can vary.':'Research only. Check the full details before spending.';
     clear(panel).append(...[
-      h('div',{class:'row plan-cap'},h('h2',null,title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible recipes':'Crafting plan'),
+      h('div',{class:'row plan-cap'},h('h2',null,title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Ways to match it':'Crafting plan'),
         count>1?h('div',{class:'pager'},nav(-1,'next','Previous route'),h('button',{type:'button',class:'bare',onclick:compare},(i+1)+' of '+count),nav(1,'next','Next route')):null),
       title==='Upgrade'?h('details',{class:'more'},h('summary',null,'Your bow and the comparison'),h('p',null,data.summary),warnings.map(x=>h('p',null,x))):null,
       /^Restart on a spare|^Mandatory targets only|^Tier-equivalent target/.test(r.title||'') ?
@@ -228,7 +234,7 @@ export function mountPlanner(root, ctx) {
       const data = await call();
       if (seq !== out.seq) return;
       out.has = true;
-      clear(out.body).append(renderResult(data, title, addMaterials, ctx));
+      clear(out.body).append(renderResult(data, title, addMaterials, ctx, reading=>runPlan('replan',reading)));
       const names = arr(data && data.routes).flatMap((r) => [...dict(r && r.materials), ...dict(r && r.shortfall)].map(([k]) => k));
       addMaterials(names, false);
       if(mode!=='design' && mode===state.mode && window.innerWidth<=820)out.box.scrollIntoView({block:'start'});
@@ -247,7 +253,7 @@ export function mountPlanner(root, ctx) {
   const stockCount = h('span', { class: 'muted' });
   const stockBox = h('details', { class: 'pl-stock' },
     h('summary', null, 'My materials ', h('span', { class: 'muted' }, '(optional) '), stockCount),
-    h('p', { class: 'fine' }, 'List what you own so routes can report a shortfall. Leave it empty if you do not want that check.'),
+    h('p', { class: 'fine' }, 'Leave blank to skip the stock check. Once you enter a count, materials you leave out count as zero.'),
     stockRows,
     h('div', { class: 'actions' },
       h('button', { type: 'button', onclick: () => { state.stock.push({ name: '', count: '' }); renderStock(state.stock.length - 1); } }, 'Add material'),
@@ -373,7 +379,7 @@ export function mountPlanner(root, ctx) {
   function renderHead(){
     const b=currentBase();
     clear(baseHero).append(illustration(state.slot),
-      h('div',{class:'hero-copy'},h('div',{class:'eyebrow'},'Base item'),
+      h('div',{class:'hero-copy'},h('div',{class:'eyebrow'},state.example?'Example item':'Base item'),
         h('h2',null,b?.name||'Choose a base'),
         h('p',null,typeName(state.slot),h('span',{class:'dot'},'·'),'Item level '+state.ilvl),
         variant(b,slotData().bases)?h('p',{class:'variant'},variant(b,slotData().bases)):null,
@@ -414,7 +420,7 @@ export function mountPlanner(root, ctx) {
       const save=action(old?'Save modifier':'Add modifier','check',()=>{
         const g={family:f.family,level:pick,optional:optional.checked};
         if(old)state.goals[index]=g;else state.goals.push(g);
-        d.close();renderGoals();changed();
+        state.example=false;renderHead();d.close();renderGoals();changed();
       },'primary full');
       save.disabled=pick>state.ilvl;
       clear(content).append(action('Choose a different modifier','swap',choose,'subtle'),
@@ -435,7 +441,7 @@ export function mountPlanner(root, ctx) {
         const bad=!t||t.level>state.ilvl;
         const label=t?.effect||human(g.family);
         const remove=h('button',{type:'button',class:'bare remove','aria-label':'Remove '+label,title:'Remove modifier',onclick:()=>{
-          state.goals.splice(i,1);renderGoals();changed();
+          state.example=false;renderHead();state.goals.splice(i,1);renderGoals();changed();
         }},icon('close'));
         rows.push(h('div',{class:'mod-row'+(bad?' invalid':'')},
           h('button',{type:'button',class:'mod-edit',onclick:()=>modifier(side,i),'aria-label':'Edit '+label},
@@ -451,7 +457,7 @@ export function mountPlanner(root, ctx) {
       ...groups);
   }
   function applyPreset(p){
-    state.slot=p.slot;state.base=p.base;state.ilvl=p.ilvl;state.goals=p.goals.map(g=>({...g}));
+    state.example=true;state.slot=p.slot;state.base=p.base;state.ilvl=p.ilvl;state.goals=p.goals.map(g=>({...g}));
     renderHead();renderGoals();
   }
   function checkObjective(){
@@ -478,7 +484,7 @@ export function mountPlanner(root, ctx) {
   const planNote = h('div', { class: 'pl-note' });
   const planGo = h('button', { type: 'submit', class: 'primary', disabled: true }, 'Plan item');
   const currentText = h('textarea', { id: uid + '-current', rows: 8, spellcheck: 'false', maxlength: MAX_TEXT,
-    placeholder: 'Paste complete English Path of Building text with the correct Implicits count.',
+    placeholder: 'Paste the full English Ctrl+C text or Path of Building item, including all modifiers.',
     oninput: () => touch('replan') });
   function loadQuiver(lines) {
     if (!state.catalog) return;
@@ -509,15 +515,15 @@ export function mountPlanner(root, ctx) {
         ['Regal miss · accuracy', ['+200 to Accuracy Rating']],
         ['Three target suffixes', ['12% increased Attack Speed','27% increased Critical Hit Chance for Attacks']],
       ].map(([label, lines]) => h('button', {type:'button', onclick:() => loadQuiver(lines)}, label)))),
-    h('p', { class: 'fine' }, 'For your own item, paste its English PoB text with the Implicits count. Match its base and item level below.'));
+    h('p', { class: 'fine' }, 'This uses the same target as Design an item. Check that the base and item level match. Loading an example replaces the target.'));
   const planStock = h('div', { class: 'pl-stock-slot' });
 
-  function runPlan(mode) {
+  function runPlan(mode,reading) {
     const problem = mode === 'replan' && !currentText.value.trim() ? 'Paste the current item or load the example before replanning.' : checkObjective();
     clear(planNote);
     if (problem) { planNote.append(notice(problem, 'block')); return; }
     const payload = {
-      slot: state.slot, base: state.base, ilvl: state.ilvl,
+      slot: state.slot, base: state.base, ilvl: state.ilvl, reading,
       goals: state.goals.map((g) => ({ family: g.family, level: g.level, optional: !!g.optional })),
       current: mode === 'replan' ? currentText.value.trim() : '',
       stock: stockObject(),
@@ -565,7 +571,7 @@ export function mountPlanner(root, ctx) {
 
   // ----- reverse -----
   const revText = h('textarea', { id: uid + '-rev', rows: 12, spellcheck: 'false', maxlength: MAX_TEXT,
-    placeholder: 'Paste English Path of Building item text with Item Level and Implicits. Keep source tags when available.',
+    placeholder: 'Paste the full English Ctrl+C text for a bow or quiver, or a Path of Building item. Keep the source tags.',
     oninput: () => touch('reverse') });
   const revNote = h('div', { class: 'pl-note' });
   const revGo = h('button', { type: 'submit', class: 'primary' }, 'Find recipes');
@@ -595,7 +601,8 @@ export function mountPlanner(root, ctx) {
     return { input, label, min, max, field: h('div', null, h('label', { for: `${uid}-${key}` }, label), input) };
   };
   const upMap = numField('map', 'Map tier', 10, 1, 16);
-  const upIlvl = numField('max', 'Highest item level', 82, 1, 100);
+  const upIlvl = numField('max', 'Available item level', '', 1, 100);
+  upIlvl.input.placeholder='Required';
   const upQual = numField('qual', 'Quality %', 0, 0, 20);
   const upNote = h('div', { class: 'pl-note' });
   const upGo = h('button', { type: 'submit', class: 'primary' }, 'Plan upgrade');
@@ -625,9 +632,9 @@ export function mountPlanner(root, ctx) {
   upNote,
   h('div', { class: 'actions' },
     upGo,
-    h('button', { type: 'button', onclick: () => { upText.value = SAMPLE_DISPLAY; touch('upgrade'); } }, 'Load sample bow'),
-    h('button', { type: 'button', class: 'ghost', onclick: () => { upText.value = ''; touch('upgrade'); upText.focus(); } }, 'Clear')),
-  h('p', { class: 'fine' }, 'Map tier sets context. Enter the item level of bases you can actually use. This compares weapon inputs, not character DPS.'));
+    h('button', { type: 'button', onclick: () => { upText.value = SAMPLE_DISPLAY; upIlvl.input.value='70'; touch('upgrade'); } }, 'Load sample bow'),
+    h('button', { type: 'button', class: 'ghost', onclick: () => { upText.value = ''; upIlvl.input.value=''; touch('upgrade'); upText.focus(); } }, 'Clear')),
+  h('p', { class: 'fine' }, 'Map tier adds context only. Your available item level controls which bases and modifiers appear.'));
 
   // ----- workflow switcher -----
   function setMode(id) {
