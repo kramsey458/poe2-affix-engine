@@ -48,6 +48,10 @@ def reconstruct(c,item):
     result['warnings'].extend(fit_result['warnings'])
     result['ordinary_fit_status']=fit_result['status']
     result['ordinary_row_indices']=[i for i,row in ordinary]
+    if any(m['level']>item['ilvl'] for choices in special for m in choices):
+        result['warnings'].append('Special modifier above item level. Verify its source-specific eligibility before attempting this craft.')
+    if sum('fractured' in row['tags'] for _,row in ordinary)>1:
+        result['warnings'].append('Multiple fracture tags. Check whether they came from one reforge or a hybrid modifier.')
     for ordinary_fit in fit_result['explanations']:
         mods=ordinary_fit['mods']
         # A tagged fracture cannot be assigned to several contributors of a merged total.
@@ -57,6 +61,9 @@ def reconstruct(c,item):
                 contributors=[m['family'] for m in mods if any(x['line_index']==index for x in m['contributions'])]
                 if len(contributors)!=1: return hold('Ambiguous fracture on a merged stat.')
                 marked.extend(contributors)
+        for m in mods:
+            if m['family'] in marked and any('fractured' not in ordinary[x['line_index']][1]['tags'] for x in m['contributions']):
+                result['warnings'].append('Hybrid with mixed fracture annotations. Inspect its original tooltip.')
         for extras in product(*special):
             sides=Counter([SIDE[m['side']] for m in mods]+[m['side'] for m in extras])
             families=[m['family'] for m in mods+list(extras)]

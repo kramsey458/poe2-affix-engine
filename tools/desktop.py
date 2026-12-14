@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 
 import item_reader
 import bow_compare
+import whole_item
+import progression
 from starts import connect, snapshot
 
 BIND = '127.0.0.1'                 # Never configurable. No LAN exposure.
@@ -29,6 +31,8 @@ ASSET_DIR = Path(__file__).resolve().parents[1] / 'desktop'
 ASSETS = {
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/app.css': ('app.css', 'text/css; charset=utf-8'),
+    '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
+    '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
     '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
     '/dom.js': ('dom.js', 'text/javascript; charset=utf-8'),
     '/api.js': ('api.js', 'text/javascript; charset=utf-8'),
@@ -52,15 +56,10 @@ SECURITY_HEADERS = {
 # Panels the front end may show. Pending panels have no code here and import nothing.
 # To add one: write its function, add it to POST_ROUTES, and set its state to 'available'.
 PANELS = [
+    dict(id='planner', label='Craft planner', state='available'),
     dict(id='item', label='Item reader', state='available'),
     dict(id='compare', label='Compare bows', state='available'),
     dict(id='search', label='Gear search', state='available'),
-    dict(id='affix_fit', label='Affix fit', state='pending',
-         note='Planned view for fitting a wanted set of lines to bases and item levels. '
-              'Not connected to the workbench yet.'),
-    dict(id='order_search', label='Order search', state='pending',
-         note='Planned view for comparing crafting orders under verified rules. '
-              'Not connected to the workbench yet.'),
 ]
 SCOPE = ('Internal candidate. Research view of the local snapshot. No released recipe, '
          'no guaranteed odds, no complete reconstruction of how an item was made.')
@@ -254,8 +253,39 @@ def api_compare(c, payload):
         raise Refused(422, str(err))
 
 
-GET_ROUTES = {'/api/status': api_status, '/api/options': api_options}
-POST_ROUTES = {'/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
+def api_catalog(c, _):
+    return whole_item.catalogue(c)
+
+
+def api_plan(c, payload):
+    fields(payload, {'slot','base','ilvl','goals','current','stock'})
+    try:
+        return whole_item.plan(c, payload)
+    except ValueError as err:
+        raise Refused(422, str(err))
+
+
+def api_reverse(c, payload):
+    fields(payload, {'text'})
+    try:
+        return whole_item.reverse_item(c, text_field(payload, 'text', 24000, required=True))
+    except ValueError as err:
+        raise Refused(422, str(err))
+
+
+def api_progression(c, payload):
+    fields(payload, {'current','map_tier','max_ilvl','quality','stock'})
+    text_field(payload,'current',24000,required=True)
+    try:
+        whole_item.validate_stock(payload.get('stock',{}))
+        if not payload.get('stock'): payload.pop('stock',None)
+        return progression.recommend(c,payload)
+    except ValueError as err:
+        raise Refused(422, str(err))
+
+
+GET_ROUTES = {'/api/catalog': api_catalog, '/api/status': api_status, '/api/options': api_options}
+POST_ROUTES = {'/api/plan': api_plan, '/api/reverse': api_reverse, '/api/progression': api_progression, '/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
 
 
 def run_api(function, payload=None):
@@ -385,6 +415,7 @@ class Server(ThreadingHTTPServer):
 def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--port', type=int, default=DEFAULT_PORT, help='Loopback port, 1024 to 65535. 0 picks a free one.')
+    p.add_argument('--open', action='store_true', help='Open the local workbench in the default browser.')
     return p
 
 
@@ -404,6 +435,9 @@ def main(argv=None):
         print(f'Affix Workbench (internal candidate) at http://127.0.0.1:{server.server_address[1]}/')
         print('Loopback only. Read only. Nothing is saved or sent. Press Ctrl+C to stop.')
         try:
+            if args.open:
+                import webbrowser
+                webbrowser.open('http://127.0.0.1:%d/' % server.server_address[1])
             server.serve_forever()
         except KeyboardInterrupt:
             print('Stopped.')

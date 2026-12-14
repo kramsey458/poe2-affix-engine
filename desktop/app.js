@@ -8,7 +8,8 @@ import { mountSearch } from './search.js';
 
 import {mountCompare} from './compare.js';
 
-const MOUNTS = { compare: mountCompare, item: mountItem, search: mountSearch };
+import { mountPlanner } from './planner.js';
+const MOUNTS = { planner: mountPlanner, compare: mountCompare, item: mountItem, search: mountSearch };
 const FALLBACK_PANELS = [
   { id: 'item', label: 'Item reader', state: 'available' },
   { id: 'search', label: 'Gear search', state: 'available' },

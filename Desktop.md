@@ -10,7 +10,7 @@ No view here is a released recipe, a success rate or a complete reconstruction o
 python tools/desktop.py
 ```
 
-The command prints an address such as `http://127.0.0.1:8765/`. Open it in a browser on the same machine. Press Ctrl+C to stop. Use `--port 0` to let the system pick a free port. The app does not open a browser for you.
+The command prints an address such as `http://127.0.0.1:8765/`. Open it in a browser on the same machine. Press Ctrl+C to stop. Use `--port 0` to let the system pick a free port. Pass --open to launch the default browser. On Windows, Start Workbench.cmd prepares a missing index and starts the app on a free port.
 
 It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python tools/build.py`. It uses the standard library only.
 
@@ -21,10 +21,18 @@ It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python t
 | Item reader | available | `item_reader.inspect(c, text, base_id)` |
 | Compare bows | available | [Weapon input model](Upgrade.md) |
 | Gear search | available | one parameterized query on `game_data`, ordinary pool only |
-| Affix fit | pending | no workbench view yet |
-| Order search | pending | no workbench view yet |
+| Planner | prototype | [Complete targets](tools/whole_item.py), [source replay](tools/recipe_backwards.py) and [SSF bow comparisons](tools/progression.py) |
 
 The header shows the research status at all times: internal candidate, patch, snapshot date, the review gate row from the database, and the catalogue size.
+
+### Planner
+
+- **Design an item** accepts three to six ordinary affix families and minimum tiers. Test a lower tier or mark an affix optional to see a fallback. The starting lines must exist together. Side control leaves the family, tier and roll uncertain.
+- **Replan after a miss** reuses the objective. Match the base and actual item level and paste complete English PoB item text with an accurate Implicits count. Use the sample to see the impact of an unwanted suffix. Ambiguous tiers, special items and many unusual tags can stop the planner.
+- **Reverse a finished item** uses English PoB text. Preserve the crafted tag when available. Partial reconstructions leave specific lines outstanding. A tier substitute may have a different source or roll.
+- **SSF upgrade** accepts the displayed bow damage and attack speed. Set the actual item level available separately from the map tier. Comparisons cover the modeled weapon contribution only. Stock is optional. A route can require materials you do not own.
+
+The first route can have fewer random additions but a much harder starting item. No drop rate, expected spend or market value is inferred. The prototype omits many mechanics, including automated Forgemark sequences. Check the [scope](FIRST_RELEASE.md) for the full release criteria.
 
 ### Compare bows
 
@@ -55,7 +63,7 @@ Pick an equipment table, a side, an item level and optional literal text. The te
 - It does not log request content.
 - It makes no outbound request. Reference links to PoE2DB open only when you click them.
 - It does not show the reader's `magic_start` record. That record carries next-step leads, and held candidates are not presented here. The view says when one was withheld.
-- It does not rank, score or recommend anything.
+- The planner sorts candidate finishes by the number of random additions, then shortfall and material units. This ordering does not estimate acquisition cost or expected value.
 
 ## Safety model
 
@@ -95,7 +103,7 @@ API routes include `POST /api/compare` with `{current, candidate}`, `GET /api/st
 3. Write `desktop/name.js` that exports `mount(root, ctx)`. Build the page with `h()` from `dom.js`.
 4. Add the module to `MOUNTS` in `desktop/app.js`, its path to `PATHS` in `desktop/api.js` and its file to `ASSETS` in `tools/desktop.py`.
 
-`desktop.py` imports only `item_reader` and `starts`. A pending view needs no code and no import.
+A pending view needs no code and no import.
 
 ## Tests
 
@@ -111,5 +119,5 @@ Run from the repository root with `discover`. The tests feed raw requests to the
 - English item text only. The reader's own limits apply: merged totals, advanced text and special effects can stay unresolved.
 - Any program running on this machine as you can call the loopback API. It is read only, so it can learn nothing beyond what the repository already holds.
 - One thread per request and no rate limit. Fine for one local user.
-- No keyboard shortcuts, no copy or export, no dark and light switch.
+- The planner can copy an individual route. The app has no saved sessions.
 - The structural hypotheses card depends on the shape `reconstruct` returns today. Fields it does not know are ignored.

@@ -1,0 +1,368 @@
+"""Plan complete ordinary equipment goals. Build profiles supply data, never action rules."""
+from collections import Counter,defaultdict
+from itertools import permutations,product
+from pathlib import Path
+import json,re
+from item_reader import equipment_slot,inspect
+from affix_fit import fit
+from starts import ROOT
+from floor_audit import mark_class
+
+SIDE={'P':'prefix','S':'suffix'}
+DB='https://poe2db.tw/us/'
+def url(s):return DB+s.replace(' ','_')
+
+def catalogue(c):
+    by_slot={}
+    for r in c.execute("""SELECT slot,side,family,level,name,effect FROM game_data
+            WHERE pool='normal' AND effect!='' ORDER BY slot,side,family,level"""):
+        if not mark_class(r['slot']):continue
+        d=by_slot.setdefault(r['slot'],dict(slot=r['slot'],bases=[],families={}))
+        f=d['families'].setdefault(r['family'],dict(family=r['family'],side=r['side'],tiers=[]))
+        f['tiers'].append({k:r[k] for k in ('level','name','effect')})
+    extra=ROOT/'data/equipment-bases.json'
+    audit={}
+    if extra.exists():
+        data=json.loads(extra.read_text(encoding='utf-8-sig'))
+        if data['patch']=='1.0.0b':audit={x['base_id']:x for x in data['rows']}
+    for b in c.execute("""SELECT b.*,a.db_drop_level,a.db_implicit,a.status FROM base_records b
+            LEFT JOIN base_audit a USING(base_id) ORDER BY name"""):
+        slot=equipment_slot(b)
+        check=audit.get(b['base_id'],{})
+        if slot not in by_slot or b['status'] not in (None,'ordinary') or check.get('status') in ('special','disabled','hidden'): continue
+        drop=b['db_drop_level'] or check.get('drop_level')
+        by_slot[slot]['bases'].append(dict(id=b['base_id'],name=b['name'],drop=int(drop) if drop else None,
+              implicit=b['db_implicit'] or b['implicit'] or '',verified=(b['status'] or check.get('status'))=='ordinary'))
+    presets=[]
+    for label,slot,name,ilvl,goals in json.loads((ROOT/'data/target-profiles.json').read_text(encoding='utf-8-sig')):
+        base=next((x for x in by_slot[slot]['bases'] if x['name']==name),None)
+        if base:presets.append(dict(label=label,slot=slot,base=base['id'],ilvl=ilvl,
+            goals=[dict(family=k,level=v,optional=False) for k,v in goals.items()]))
+    for x in by_slot.values():x['families']=list(x['families'].values())
+    return dict(slots=list(by_slot.values()),presets=presets)
+
+def validate_stock(d):
+    if not isinstance(d,dict) or len(d)>80 or any(not isinstance(k,str) or len(k)>100 or type(v)!=int or v<0 or v>10**8 for k,v in d.items()):
+        raise ValueError('Use whole, non-negative material counts.')
+    return {k.strip().casefold():v for k,v in d.items()}
+
+def choices(c,payload):
+    cat=catalogue(c)
+    slot=next((x for x in cat['slots'] if x['slot']==payload.get('slot')),None)
+    if not slot:raise ValueError('Select an ordinary equipment class.')
+    base=next((x for x in slot['bases'] if x['id']==payload.get('base')),None)
+    if not base:raise ValueError('Select an exact base in this equipment class.')
+    ilvl=payload.get('ilvl')
+    if type(ilvl)!=int or not 1<=ilvl<=100: raise ValueError('Use an actual item level from 1 to 100.')
+    gs=payload.get('goals')
+    if not isinstance(gs,list) or not 1<=len(gs)<=6:raise ValueError('Choose up to six target families.')
+    targets={}
+    for g in gs:
+        if not isinstance(g,dict) or type(g.get('level'))!=int or type(g.get('optional',False))!=bool:raise ValueError('Check target tiers.')
+        f=next((r for r in slot['families'] if r['family']==g.get('family')),None)
+        if f is None or f['family'] in targets:raise ValueError('Choose distinct, supported affix families.')
+        tier=next((t for t in f['tiers'] if t['level']==g['level']),None)
+        if not tier:raise ValueError('Select a tier listed for this class.')
+        targets[f['family']]=dict(tier,side=f['side'],optional=g.get('optional',False))
+    return base,ilvl,slot,targets
+
+def limits(goals,level,held,used):
+    missing={k:g for k,g in goals.items() if k not in held or held[k]<g['level']}
+    for k,g in missing.items():
+        if k in held:return f"{k} is already present below the minimum. An addition cannot overwrite it. Keep the partial item or restart on a spare."
+        if g['level']>level:return f"{g['name']} needs ordinary item level {g['level']} or above. Current item level is {level}."
+    for side,label in SIDE.items():
+        n=sum(g['side']==side for g in missing.values())
+        if used[side]+n>3:return f"Need {n} more {label} slots with only {3-used[side]} open. Use a different start or relax a target."
+    return ''
+
+def desc(g):
+    return f"{g['name']} · {g['effect']} ({SIDE[g['side']]}, level {g['level']})"
+
+def starts_for(goals):
+    sides=[[k for k,v in goals.items() if v['side']==s] for s in SIDE]
+    for group in product(*(xs or [None] for xs in sides)):
+        keys=[k for k in group if k]
+        yield {k:goals[k]['level'] for k in keys}
+
+def essence_map(c,slot,level,goals):
+    # Compare actual tier effects. Matching a raw family or threshold alone is insufficient.
+    rows=c.execute("""SELECT DISTINCT name,family,side,effect,level FROM game_data WHERE slot=? AND pool='essence'
+           AND name LIKE '%Essence%' AND name NOT LIKE '%Infinite%' AND level<=? ORDER BY level DESC""",(slot['slot'],level))
+    grouped=defaultdict(list)
+    for r in rows:grouped[r['name']].append(dict(r))
+    out={}
+    for name,rs in grouped.items():
+        if len(rs)!=1:continue
+        r=rs[0]
+        k=r['family']
+        if k not in goals or goals[k]['side']!=r['side']:continue
+        tiers=next(f['tiers'] for f in slot['families'] if f['family']==k)
+        match=next((t for t in tiers if goals[k]['level']<=t['level']<=level and t['effect'].casefold()==r['effect'].casefold()),None)
+        if match:out.setdefault(k,r)
+    return out
+
+def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
+    missing=[k for k in goals if k not in held]
+    if essence and essence['family'] not in missing:return
+    if rarity=='magic' and not missing and not acquired:return
+    steps=[];cost=Counter();risk=[];links=[];randoms=0
+    p=used.copy()
+    def position():return f"{p['P']}P / {p['S']}S"
+    if acquired:
+        start=f"Your {rarity} {base['name']} · item level {level} · {position()}. Keep all existing lines."
+    else:
+        start=f"Magic {base['name']} · item level {level}. Find these tiers or higher together: "+' + '.join(desc(goals[k]) for k in held)
+    if essence:
+        family=essence['family']
+        p[essence['side']]+=1
+        steps.append(f"Apply {essence['name']} directly. The item becomes rare at {position()} with {essence['effect']}. Keep the original lines.")
+        cost[essence['name']]+=1
+        links.append(url(essence['name']))
+        missing.remove(family)
+        risk.append('The Essence fixes a tier, not its exact roll. Reserve the crafted slot for this step.')
+    elif rarity=='magic' and missing:
+        cost['Regal Orb']+=1;links.append(url('Regal Orb'))
+        steps.append('Use a Regal Orb. It adds one random line and makes the item rare. A clean hit is any of these remaining targets at its minimum tier or better: '+' / '.join(goals[k]['effect'] for k in missing)+'.')
+        risk.append('The Regal result is random. Continue only if each missing family is still available with room on its side.')
+        randoms+=1
+    # Side schedules are equivalent within each side. Enumerate orders to avoid wasting omens when a side fills.
+    extra=0
+    sides=tuple(goals[k]['side'] for k in missing)
+    regal=rarity=='magic' and not essence and bool(missing)
+    if regal:
+        # The first random result can be on either side. Give an adaptive rule rather than a fictitious fixed side.
+        extra=len(sides)-1
+        if extra:
+            steps.append(f"After a target hit, use up to {extra} Exalted Orb(s), one at a time. Recheck after each. Once only one side is needed, see the side-control rule below.")
+            cost['Exalted Orb']+=extra;links.append(url('Exalted Orb'));randoms+=extra
+    elif sides:
+        def schedule(order):
+            counts=p.copy();ops=[]
+            for s in order:
+                other='S' if s=='P' else 'P'
+                direction=('Sinistral' if s=='P' else 'Dextral') if counts[other]<3 else None
+                ops.append((s,direction));counts[s]+=1
+            return ops
+        ops=min((schedule(order) for order in sorted(set(permutations(sides)))),key=lambda x:sum(bool(o) for s,o in x))
+        left=Counter(sides)
+        for s,direction in ops:
+            opener='Use an Exalted Orb'
+            if direction:
+                omen=f'Omen of {direction} Exaltation'
+                opener=f'Activate {omen}, then use an Exalted Orb'
+                cost[omen]+=1;links.append(url(omen))
+            else:opener+=' alone because the opposite side is full'
+            p[s]+=1;left[s]-=1
+            wanted=[goals[k]['effect'] for k in missing if goals[k]['side']==s]
+            steps.append(f"{opener}. At {position()} check the new {SIDE[s]} for "+' or '.join(wanted)+(' (any still missing)' if len(wanted)>1 else '')+'.')
+            randoms+=1;cost['Exalted Orb']+=1;links.append(url('Exalted Orb'))
+    if missing:
+        risk.append('The side can be controlled, the family and tier cannot. A lower tier of a needed family blocks the plan. If a miss consumes the last required space, keep the partial result and restart. Otherwise paste the result to replan before another spend.')
+    if regal and extra:
+        risk.append('Optional side control while both sides are open costs one Omen of Sinistral Exaltation for a prefix or Dextral Exaltation for a suffix per attempt. These optional omens are outside the listed cost.')
+    if not steps: steps=['Stop here. Your existing item meets these tier targets.']
+    title=essence['name'] if essence else ('Natural Regal route' if rarity=='magic' and missing else 'Continue from your item')
+    if missing and essence:
+        title+=' · roll '+', '.join(goals[k]['name'] for k in missing)
+    guaranteed=len(goals)-len(missing)
+    result=f"{guaranteed} of {len(goals)} target families accounted for before random additions. "
+    result+=('Still need '+', '.join(desc(goals[k]) for k in missing)+'. Costs assume every random addition lands a needed tier.' if missing else 'All requested tiers accounted for in this model. Stop at the target.')
+    return dict(title=title,start=start,steps=steps,materials=dict(cost),shortfall={n:v-stock.get(n.casefold(),0) for n,v in cost.items() if v>stock.get(n.casefold(),0)} if stock else {},
+        result=result,risk=' '.join(risk) or 'No spend needed.',links=list(dict.fromkeys(links)),randoms=randoms)
+
+def plan(c,payload):
+    base,level,slot,all_goals=choices(c,payload)
+    stock=validate_stock(payload.get('stock',{}))
+    text=payload.get('current','')
+    if not isinstance(text,str):raise ValueError('Paste one item as text.')
+    warnings=[];current=None
+    if base['drop'] and base['drop']>level:raise ValueError(f"Ordinary {base['name']} starts at item level {base['drop']}. Change the base or level.")
+    if not base['verified']:warnings.append("Class-level projection. This base's ordinary availability and drop gate are unconfirmed. Check the base before spending.")
+    if text.strip():current=read_start(c,text,base,level,slot)
+    def solve(goals):
+        if not goals:return [],'No mandatory target selected.'
+        essences=essence_map(c,slot,level,goals)
+        reason=limits(goals,level,{},Counter())
+        if reason:return [],reason
+        if current:
+            rarity,held,used=current
+            reason=limits(goals,level,held,used)
+            if reason:return [],reason
+            starts=[current]
+        else:
+            starts=[('magic',held,Counter(goals[k]['side'] for k in held)) for held in starts_for(goals)]
+        candidates=[]
+        for rarity,held,used in starts:
+            options=[None]+(list(essences.values()) if rarity=='magic' else [])
+            for e in options:
+                r=complete(base,level,goals,held,used,rarity,e,stock,current is not None)
+                if r:candidates.append(r)
+        if not current or (current[0]=='rare' and '{crafted}' not in text.lower()):
+            candidates.extend(exchange_routes(c,base,level,slot,goals,stock,current))
+        candidates.sort(key=lambda r:(r['randoms'],sum(r['shortfall'].values()),sum(r['materials'].values())))
+        seen=set();routes=[]
+        for r in candidates:
+            key=(r['title'],r['randoms'],r['start'] if r['randoms'] and r['title']!='Natural Regal route' else '')
+            if key not in seen:
+                seen.add(key);routes.append(r)
+        return routes[:8],''
+    routes,reason=solve(all_goals)
+    if reason:warnings.append(reason)
+    required={k:g for k,g in all_goals.items() if not g['optional']}
+    if required and len(required)<len(all_goals):
+        backup,why=solve(required)
+        if backup:
+            backup[0]['title']='Mandatory targets only · '+backup[0]['title']
+            backup[0]['result']+=' Skips '+', '.join(g['effect'] for g in all_goals.values() if g['optional'])+'.'
+            routes.append(backup[0])
+        elif why and why!=reason:warnings.append(why)
+    if current and not routes:
+        rarity,held,used=current
+        bad=[k for k in held if k in all_goals and held[k]<all_goals[k]['level']]
+        if rarity=='rare' and len(bad)==1 and all(n>=0 for n in held.values()):
+            key=bad[0]
+            side=all_goals[key]['side']
+            stable={k:n for k,n in held.items() if k!=key}
+            after=used.copy()
+            after[side]-=1
+            if used[side]==1 and len(stable)>=2 and not limits(all_goals,level,stable,after):
+                omen='Omen of '+('Sinistral' if side=='P' else 'Dextral')+' Annulment'
+                r=complete(base,level,all_goals,stable,after,'rare',None,stock,True)
+                r['start']=f"Your rare {base['name']} at {used['P']}P / {used['S']}S. The only {SIDE[side]} is below target."
+                r['title']='Recovery candidate - remove only the blocked family'
+                r['steps'].insert(0,f"Verify {key} is the sole removable {SIDE[side]}. If it is a line you want to keep, stop. Otherwise activate {omen} and apply an Orb of Annulment. Confirm {after['P']}P / {after['S']}S before continuing.")
+                r['materials'].update({omen:1,'Orb of Annulment':1})
+                r['links'].extend([url(omen),url('Orb of Annulment')])
+                r['shortfall']={m:n-stock.get(m.casefold(),0) for m,n in r['materials'].items() if n>stock.get(m.casefold(),0)} if stock else {}
+                r['risk']='You give up the current roll permanently. Replacement may be worse. '+r['risk']
+                routes.append(r)
+
+        replacement=plan(c,dict(payload,current=''))
+        for r in replacement['routes'][:2]:
+            r['title']='Restart on a spare - '+r['title']
+            routes.append(r)
+        warnings.append('Restart alternatives always require a separate base. Keep your equipped item until a replacement wins.')
+    if not current:warnings.append('Starting affixes must be found together. Acquisition cost and likelihood are unknown. Routes compare finishing costs, not the rarity of the starts.')
+    warnings.append('Research model for ordinary gear. No probabilities assumed. Side selection never guarantees a specific modifier.')
+    return dict(summary=f"{base['name']} · item level {level} · {len(all_goals)} target affixes. "+('Compare starting requirements and random steps.' if routes else 'No complete add-only path under these constraints.'),routes=routes,warnings=warnings)
+
+
+def exchange_routes(c,base,ilvl,slot,goals,stock,current=None):
+    """Invert a replace-one action. Replay with the desired lines protected."""
+    import order_search as rules
+    if slot['slot'] not in rules.SLOTS or len(goals)<3:return
+    snap=rules.Snapshot.load()
+    for line in snap.lines:
+        if (line.slot!=slot['slot'] or line.pool!='perfect_essence' or line.family not in goals
+                or line.level>ilvl or line.level<goals[line.family]['level']):continue
+        tier=next((x for x in snap.tiers if x.slot==line.slot and x.family==line.family
+                   and x.level==line.level and x.effect==line.effect),None)
+        if tier is None:continue
+        keep={k:g for k,g in goals.items() if k!=line.family}
+        for omen,(side,name) in rules.OMENS.items():
+            if any(g['side']==side for g in keep.values()):continue
+            held=current[1] if current else {}
+            if current and (len(held)!=len(keep)+1 or any(held.get(k,-1)<g['level'] for k,g in keep.items())):continue
+            junk=next((x for x in snap.pool(line.slot,side,ilvl) if x.family not in goals and x.effect
+                       and (not current or held.get(x.family)==x.level)),None)
+            if not junk:continue
+            seed=[(k,held.get(k,g['level']),'keep') for k,g in keep.items()]+[(junk.family,junk.level,'disposable')]
+            state=rules.observed_rare(snap,base['id'],ilvl,seed,evidence='Hypothetical precursor for replay only')
+            action=rules.rare_essence(line.material,omen)
+            model=rules.OrderSearch(snap,[rules.Target(k,v['level']) for k,v in goals.items()])
+            replay=model.replay(state,[action])
+            if replay['status']!='DETERMINATE_COMPLETE' or replay.get('unsupported_steps'):continue
+            costs={name:1,line.material:1}
+            finish=dict(title=f'Rare replacement · {line.material}',randoms=0,
+              start=f"Uncrafted, unfractured rare {base['name']} at item level {ilvl}. Keep "+' + '.join(desc(x) for x in keep.values())+
+                 f". Its only {SIDE[side]} must be disposable, e.g. {junk.name} ({junk.effect}). No other lines.",
+              steps=[f"Verify there is exactly one removable {SIDE[side]} and no existing {line.family} or crafted modifier.",
+                     f"Activate {name}. Use {line.material} once. The only {SIDE[side]} is selected for removal in this model.",
+                     f"Check for {line.effect} and all {len(keep)} kept affixes. Stop."],
+              result=f"{len(goals)} of {len(goals)} target tiers accounted for if the placement rules hold. Exact values still roll.",
+              risk=f"The rare start has to exist first. A second {SIDE[side]} on the removal side defeats the forced removal. Do not switch omen direction. This is a rule deduction pending game evidence.",
+              materials=costs,shortfall={m:1 for m in costs if stock and stock.get(m.casefold(),0)<1},
+              links=[url(name),url(line.material)])
+
+            if current:
+                finish['start']=f"Your rare {base['name']} has a single {SIDE[side]} ({junk.name}, {junk.effect}). Only consider sacrificing it if you can lose it."
+                finish['risk']="Irreversible. Verify the item is uncrafted, unmarked and unfractured before spending. "+finish['risk']
+            yield finish
+            if current or len(keep)!=3 or side!=line.side:continue
+            # Build the rare precursor from a magic pair. No random outcome is assumed secure.
+            other='S' if side=='P' else 'P'
+            directed='Omen of '+('Dextral' if other=='S' else 'Sinistral')+' Exaltation'
+            costs={**costs,'Regal Orb':1,'Exalted Orb':1,directed:1}
+            one,*rest=keep.values()
+            yield dict(finish,title='Build the precursor · reserve the '+SIDE[side],randoms=2,
+                start=f"Magic {base['name']}, item level {ilvl}. Start with {desc(one)} or better and a disposable {SIDE[side]} such as {junk.name} ({junk.effect}). No crafted lines or marks.",
+                steps=[f"Regal Orb. Continue only on {desc(rest[0])} or {desc(rest[1])} or better. A second {SIDE[side]} spoils targeted removal. A different {SIDE[other]} consumes the space needed for all three targets. Stop on either miss.",
+                       f"At one {SIDE[side]} and two desired {SIDE[other]}es, activate {directed} and apply an Exalted Orb. You need the remaining {SIDE[other]} at its minimum tier or better. If it misses, stop and keep the partial item. Do not spend the finishing pair."]+finish['steps'],
+                risk=f"Two random additions must hit. Delay {line.material} until all three {SIDE[other]}es are secured so a miss costs no finishing pair. This preserves materials, without improving the random draws. The final replacement is a deduction pending game evidence.",
+                materials=costs,shortfall={m:1 for m in costs if stock and stock.get(m.casefold(),0)<1},
+                links=[url(m) for m in costs])
+
+def read_start(c,text,base,ilvl,slot):
+    item=inspect(c,text)
+    if item['base']['base_id']!=base['id'] or item['ilvl']!=ilvl:raise ValueError('Match the selected base and item level to the pasted item.')
+    if item['flags'] or item['rarity'] not in ('magic','rare') or not item['explicit_boundary']:
+        raise ValueError('Recovery needs a modifiable magic or rare item with the correct PoB Implicits count.')
+    natural=[];special=[];used=Counter()
+    for row in item['rows']:
+        if row['kind']=='separate':continue
+        if not row['tags']:natural.append(row['text']);continue
+        if row['tags']!=['crafted'] or item['rarity']!='rare' or special:
+            raise ValueError('Only a single tagged Essence line is supported alongside ordinary affixes.')
+        candidates={(m['family'],m['level'],m['side']) for m in row['matches'] if m['pool'] in ('essence','perfect_essence')}
+        if len(candidates)!=1:raise ValueError('The crafted source is ambiguous. Inspect the affix before spending.')
+        family,n,side=candidates.pop()
+        normal=c.execute("SELECT level FROM game_data WHERE slot=? AND pool='normal' AND family=? AND side=? AND lower(effect) IN ("+
+            ','.join('?' for m in row['matches'] if m['pool'] in ('essence','perfect_essence'))+")",
+            [slot['slot'],family,side]+[m['effect'].lower() for m in row['matches'] if m['pool'] in ('essence','perfect_essence')]).fetchall()
+        # Non-equivalent crafted effects occupy the family without meeting its ordinary target.
+        special.append((family,min((r['level'] for r in normal),default=-1),side))
+    possibilities=fit(c,slot['slot'],ilvl,natural,max_explanations=32)
+    if possibilities['status']!='matched' or not possibilities['explanations']:
+        raise ValueError('Could not resolve the existing ordinary lines. Check the complete PoB item text.')
+    assignments=set()
+    for ex in possibilities['explanations']:
+        lines=[(m['family'],m['mod_level'],m['side'][0].upper()) for m in ex['mods']]+special
+        if len(set(k for k,n,s in lines))!=len(lines):continue
+        if max(Counter(s for k,n,s in lines).values())>(1 if item['rarity']=='magic' else 3):continue
+        assignments.add(tuple(sorted(lines)))
+    if len(assignments)!=1:raise ValueError('Several tier readings or an invalid source combination remain. Check the item reader before spending.')
+    lines=assignments.pop()
+    return item['rarity'],{k:n for k,n,s in lines},Counter(s for k,n,s in lines)
+
+def reverse_item(c,text):
+    import recipe_backwards
+    item=inspect(c,text)
+    reported=recipe_backwards.derive(c,item)
+    full=[]
+    seen=set()
+    # Recover entire ordinary target sets, retaining alternate viable tier interpretations.
+    for ex in item['structure'].get('explanations',[]):
+        if ex['fracture_families'] or any(x['tag']!='crafted' for x in ex['special']):continue
+        goals=[dict(family=m['family'],level=m['mod_level']) for m in ex['ordinary']]
+        goals.extend(dict(family=m['family'],level=m['level']) for m in ex['special'])
+        key=tuple(sorted((g['family'],g['level']) for g in goals))
+        if key in seen or len(goals)<3:continue
+        seen.add(key)
+        # Functional equivalents only if the special and ordinary effects actually coincide.
+        if any(not c.execute("""SELECT 1 FROM game_data WHERE slot=? AND pool='normal' AND family=?
+            AND level=? AND effect=?""",(item['slot'],m['family'],m['level'],m['effect'])).fetchone()
+            for m in ex['special']):continue
+        try:
+            alts=plan(c,dict(slot=item['slot'],base=item['base']['base_id'],ilvl=item['ilvl'],goals=goals))
+        except ValueError:continue
+        for r in alts['routes'][:3]:
+            r['title']='Tier-equivalent target · '+r['title']
+            full.append(r)
+        if len(full)>=4:break
+    for r in reported['routes']:
+        r['title']='Tagged-source replay' if 'Every pasted explicit line' in r['result'] else 'Partial precursor only'
+    routes=reported['routes'][:1]+full+reported['routes'][1:4]
+    return dict(summary=item['base']['name']+' · possible starting states and alternative finishes',
+         warnings=reported['warnings']+['Equivalent targets use the same families at the indicated tiers or better, with different rolls or sources. No original crafting history is inferred.'],
+         routes=routes)

@@ -1,6 +1,10 @@
 // The only place that talks to the local server. Paths are fixed and same-origin.
 const PATHS = {
   status: '/api/status',
+  catalog: '/api/catalog',
+  plan: '/api/plan',
+  reverse: '/api/reverse',
+  progression: '/api/progression',
   options: '/api/options',
   inspect: '/api/inspect',
   compare: '/api/compare',
@@ -35,6 +39,10 @@ async function call(name, body) {
 }
 
 export const api = {
+  catalog: () => call('catalog'),
+  plan: body => call('plan', body),
+  reverse: body => call('reverse', body),
+  progression: body => call('progression', body),
   status: () => call('status'),
   options: () => call('options'),
   inspect: (text, baseId) => call('inspect', { text, base_id: baseId || '' }),

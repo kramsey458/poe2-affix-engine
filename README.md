@@ -4,13 +4,22 @@ A research engine for crafting in Path of Exile 2, starting with **Solo Self-Fou
 
 **Research snapshot · Conquerors · 1.0.0b · 14 December 2026.** The catalogue and lookup tools are usable offline. All 14 recipe candidates are on hold. Read the [review ledger](review.md) before spending currency. No full-item success rate or DPS upgrade is certified.
 
-## [First release ? Scope and acceptance criteria](FIRST_RELEASE.md)
+## [First release · Scope and acceptance criteria](FIRST_RELEASE.md)
 
 The first release must solve complete item goals. A player should be able to reconstruct a finished item, plan three to six affixes together, compare SSF costs and recover after a miss. The same rules must work across builds and produce at least one useful independently derived strategy that survives review.
 
-## Planned desktop experience
+## Run the local prototype
 
-Launch a standalone local app and work in the browser. Paste a target item to trace plausible starting states or enter a current item to compare upgrades. Both views should use the same rules, show why each action is eligible, explain failure branches and list missing materials. Stash counts are optional. The local index and command-line tools below are the current interface.
+On Windows, install Python 3.11 or newer and double-click **[Start Workbench.cmd](Start%20Workbench.cmd)**. It builds the offline database on first use and opens the workbench in your browser. On other platforms, run these commands from the repository root.
+
+```sh
+python tools/build.py
+python tools/desktop.py --port 0 --open
+```
+
+Try **Design an item** with the four-affix bow. Compare which two affixes must already be on the magic base and which line is left to chance. Under **Replan after a miss**, load the four-affix scenario. The extra mana suffix changes how much room remains. **Reverse a finished item** separates possible sources from substitutes. **SSF upgrade** compares a bow with candidate replacements under an item-level ceiling.
+
+This is a research prototype. The candidate routes assume the specified starting item already exists. Material counts cover the modeled path and exclude the cost of finding the start and repeated misses. The program has no game account connection. See [the workbench guide](Desktop.md) for formats and limits.
 
 ## Try it offline
 

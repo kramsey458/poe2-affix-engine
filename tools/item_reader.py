@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 
 from floor_audit import evidence, mark_class
-from reverse import lookup
+from reverse import lookup, parse
 from starts import connect, snapshot
 
 HEADER = re.compile(r"^(?:Item Class|Rarity|Item Level|Quality|Sockets|LevelReq|Rune|Requires|"
@@ -70,6 +70,20 @@ def source_flags(line):
         line=line[:m.start()]
     return line,sorted(tags)
 
+def implicit_matches(template, text):
+    shape,bounds=parse(template)
+    actual,values=parse(text)
+    return (shape==actual and len(values)==len(bounds)
+            and all(lo<=x<=hi and x==y for (lo,hi),(x,y) in zip(bounds,values)))
+
+
+def base_boundary(base,rows):
+    if base['status']!='ordinary':return False
+    expected=base['db_implicit'].split(' / ') if base['db_implicit'] else []
+    actual=[r['text'] for r in rows if r['kind']=='separate' and 'rune' not in r['tags'] and 'enchant' not in r['tags']]
+    return len(expected)==len(actual) and all(implicit_matches(t,x) for t,x in zip(expected,actual))
+
+
 def read_item(c,text,base_id=None):
     if not isinstance(text,str) or len(text)>24000: raise ValueError('Expected one item (up to 24,000 characters).')
     lines=[s.strip() for s in text.lstrip('\ufeff').splitlines() if s.strip()]
@@ -122,6 +136,8 @@ def read_item(c,text,base_id=None):
             boundary=False
             warnings.append('Detached source annotation. Inspect advanced item text manually.')
             continue
+        if 'implicit' in tags and not remaining:
+            boundary=False
         if remaining:
             remaining-=1
             tags=sorted(set(tags)|{'implicit'})
@@ -141,6 +157,9 @@ def read_item(c,text,base_id=None):
     if any('fractured' in r['tags'] for r in rows):
         warnings.append('Fracture present. Mark checks only test possible prior history, not eligibility for a new mark.')
     if implicit_count is not None and not boundary: warnings.append('Uncertain explicit line boundary. Review the input manually.')
+    if b['status']=='ordinary' and not base_boundary(b,rows):
+        warnings.append('The implicit lines do not match the base. Check the implicit count before planning.')
+        boundary=False
     if remaining: raise ValueError('Fewer implicit lines than declared.')
     if any(r['kind']=='unresolved' for r in rows):
         warnings.append('Some lines may be merged, advanced text, special effects or unsupported. No complete reconstruction.')
@@ -151,17 +170,27 @@ def read_item(c,text,base_id=None):
 def floor_check(c,item):
     """Test the tier gate on an assumed historical reveal, never prove its provenance."""
     if not mark_class(item['slot']) or item['base']['status'] not in (None,'ordinary'):return []
-    if item['rarity']=='unique':return []
+    if item['rarity']!='rare' or item['flags'] or item['base']['status']!='ordinary':return []
     if item['base']['db_drop_level'] and item['ilvl']<int(item['base']['db_drop_level']):return []
     results=[]
-    for row in item['rows']:
+    structure=item.get('structure',{})
+    for idx,row in enumerate(item['rows']):
         if row['tags']!=['fractured'] or row['kind']=='separate': continue
-        for m in row['matches']:
-            if m['pool']!='normal': continue
+        options=row['matches']
+        if structure.get('explanations') and idx in structure['ordinary_row_indices']:
+            line=structure['ordinary_row_indices'].index(idx)
+            options=[dict(pool='normal',side='P' if m['side']=='prefix' else 'S',family=m['family'],level=m['mod_level'])
+                     for ex in structure['explanations'] for m in ex['ordinary']
+                     if any(x['line_index']==line for x in m['contributions'])]
+        seen=set()
+        for m in options:
+            key=(m['family'],m['level'])
+            if m['pool']!='normal' or key in seen:continue
+            seen.add(key)
             family=m['family']
             checks=evidence(c,item['slot'],item['ilvl'],m['side'],family,m['level'])
             results.append(dict(text=row['text'],family=family,mod_level=m['level'],checks=checks,
-                     assumption='Only if this exact ordinary tier was revealed on this base at this item level and never transformed.'))
+                     assumption='Conditional tier reading only. Only if this exact ordinary tier was revealed on this base at this item level and never transformed.'))
     return results
 
 def inspect(c,text,base_id=None):

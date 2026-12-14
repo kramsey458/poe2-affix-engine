@@ -1,0 +1,75 @@
+﻿[
+  [
+    "Physical bow · four affixes",
+    "Bows",
+    "Ironwood Shortbow",
+    70,
+    {
+      "LocalPhysicalDamagePercent": 60,
+      "PhysicalDamage": 60,
+      "IncreasedAttackSpeed": 30,
+      "IncreaseSocketedGemLevel": 55
+    }
+  ],
+  [
+    "Cold bow · full six-affix target",
+    "Bows",
+    "Warmonger Bow",
+    77,
+    {
+      "LocalPhysicalDamagePercent": 75,
+      "PhysicalDamage": 60,
+      "LocalIncreasedPhysicalDamagePercentAndAccuracyRating": 65,
+      "IncreasedAttackSpeed": 37,
+      "IncreaseSocketedGemLevel": 55,
+      "CriticalStrikeChanceIncrease": 59
+    }
+  ],
+  [
+    "Quiver · damage + three suffixes",
+    "Quivers",
+    "Primed Quiver",
+    65,
+    {
+      "DamageWithWeaponTypeSkill": 60,
+      "IncreaseSocketedGemLevel": 5,
+      "IncreasedAttackSpeed": 37,
+      "CriticalStrikeChanceIncrease": 44
+    }
+  ],
+  [
+    "Movement boots · life and resists",
+    "Boots_dex",
+    "Flared Boots",
+    70,
+    {
+      "MovementVelocity": 65,
+      "IncreasedLife": 54,
+      "ColdResistance": 60,
+      "FireResistance": 60
+    }
+  ],
+  [
+    "Defensive ring · three affixes",
+    "Rings",
+    "Ruby Ring",
+    70,
+    {
+      "IncreasedLife": 54,
+      "ColdResistance": 60,
+      "FireResistance": 60
+    }
+  ],
+  [
+    "Attack gloves · four affixes",
+    "Gloves_dex",
+    "Spined Bracers",
+    70,
+    {
+      "IncreasedLife": 46,
+      "PhysicalDamage": 54,
+      "FireResistance": 60,
+      "ColdResistance": 60
+    }
+  ]
+]

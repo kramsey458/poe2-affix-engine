@@ -103,13 +103,13 @@ class TestAssets(unittest.TestCase):
                 continue
             self.assertFalse(re.search(r'(?:https?:)?//[a-z0-9.-]+\.[a-z]{2,}', text.replace('// ', '')), name)
         html = (desktop.ASSET_DIR / 'index.html').read_text(encoding='utf-8')
-        self.assertEqual(re.findall(r'(?:src|href)="([^"]+)"', html), ['icon.svg', 'app.css', 'app.js', 'icon.svg'])
+        self.assertEqual(re.findall(r'(?:src|href)="([^"]+)"', html), ['icon.svg', 'app.css', 'planner.css', 'app.js', 'icon.svg'])
         self.assertNotIn('style=', html)
         self.assertNotRegex(html, r'\son[a-z]+=')
         self.assertEqual(html.count('<script'), 1)
         scripts = ''.join((desktop.ASSET_DIR / n).read_text(encoding='utf-8') for n, _ in desktop.ASSETS.values() if n.endswith('.js'))
         self.assertEqual(re.findall(r'fetch\(([^,)]+)', scripts), ['PATHS[name]'])
-        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js'})
+        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js'})
 
 
 class TestGuards(unittest.TestCase):
@@ -168,11 +168,13 @@ class TestGuards(unittest.TestCase):
         self.assertEqual(desktop.BIND, '127.0.0.1')
         self.assertFalse(desktop.Server.allow_reuse_address)
         options = {o for a in desktop.parser()._actions for o in a.option_strings}
-        self.assertEqual(options, {'-h', '--help', '--port'})
+        self.assertEqual(options, {'-h', '--help', '--port', '--open'})
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             desktop.main(['--port', '80'])
         source = Path(desktop.__file__).read_text(encoding='utf-8')
-        for banned in ['webbrowser', 'urllib.request', 'http.client', 'subprocess', 'os.system', 'eval(', 'exec(',
+        self.assertFalse(desktop.parser().parse_args([]).open)
+        self.assertTrue(desktop.parser().parse_args(['--open']).open)
+        for banned in ['urllib.request', 'http.client', 'subprocess', 'os.system', 'eval(', 'exec(',
                        'connect(True', 'smtplib', 'ftplib']:
             self.assertNotIn(banned, source)
 
@@ -333,14 +335,14 @@ class TestStatus(unittest.TestCase):
         self.assertTrue(out['review_gate'])
         self.assertIn('No released recipe', out['scope'])
         states = {p['id']: p['state'] for p in out['panels']}
-        self.assertEqual(states, dict(item='available', compare='available', search='available', affix_fit='pending', order_search='pending'))
+        self.assertEqual(states, dict(item='available', compare='available', search='available', planner='available'))
 
     def test_no_pending_module_dependency(self):
         # item_reader may load its own helpers. The workbench itself names none of them.
         source = Path(desktop.__file__).read_text(encoding='utf-8')
         self.assertEqual(set(re.findall(r'^(?:import|from)\s+(\w+)', source, re.M)),
                          {'argparse', 'json', 're', 'socketserver', 'sqlite3', 'sys', 'contextlib', 'http',
-                          'pathlib', 'urllib', 'item_reader', 'starts', 'bow_compare'})
+                          'pathlib', 'urllib', 'item_reader', 'starts', 'bow_compare', 'whole_item', 'progression'})
 
     def test_safe_url(self):
         self.assertEqual(desktop.safe_url('https://poe2db.tw/us/Bows#ModifiersCalc'), 'https://poe2db.tw/us/Bows#ModifiersCalc')
