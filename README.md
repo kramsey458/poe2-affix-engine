@@ -8,6 +8,8 @@ A research engine for crafting in Path of Exile 2, starting with **Solo Self-Fou
 
 The first release must solve complete item goals. A player should be able to reconstruct a finished item, plan three to six affixes together, compare SSF costs and recover after a miss. The same rules must work across builds and produce at least one useful independently derived strategy that survives review.
 
+[First-release status and remaining work](RELEASE_STATUS.md)
+
 ## Run the local prototype
 
 On Windows, install Python 3.11 or newer and double-click **[Start Workbench.cmd](Start%20Workbench.cmd)**. It builds the offline database on first use and opens the workbench in your browser. On other platforms, run these commands from the repository root.
