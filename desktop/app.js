@@ -19,6 +19,7 @@ const menu = $('menu');
 menu.onclick = () => {
   const show = menu.getAttribute('aria-expanded') !== 'true';
   menu.setAttribute('aria-expanded',show);
+  menu.setAttribute('aria-label',show?'Close navigation':'Open navigation');
   menu.textContent = show ? 'Close' : 'Menu';
   $('rail').classList.toggle('expanded',show);
 };
@@ -34,6 +35,12 @@ async function start(){
   try {
     [status,ctx.options]=await Promise.all([api.status(),api.options()]);
   } catch(err) { $('panels').append(notice(err.message,'block')); return; }
+  if(status.error || !status.patch){
+    $('title').textContent='Crafting plans paused';
+    $('intro').textContent='The local patch data could not be verified.';
+    $('panels').append(notice(status.error || 'Check the local snapshot and reload the workbench.', 'block'));
+    return;
+  }
   const sections={}, buttons={};
   for (const [id,mount] of Object.entries({planner:mountPlanner,item:mountItem,compare:mountCompare,search:mountSearch})) {
     const section = h('section',{class:'panel',hidden:true,id:'panel-'+id});

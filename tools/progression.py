@@ -222,7 +222,7 @@ def recommend(c, payload, *, display=False):
                     'Lines the comparison does not value, on either bow, are outside every verdict.')
     routes = []
 
-    def add(label, start, steps, materials, parts, cand, risk, finisher, ceiling=None):
+    def add(label, start, steps, materials, parts, cand, risk, finisher, ceiling=None, *, need, tiers):
         """cand is the minimum qualifying start (or the top pair when nothing qualifies). ceiling: (name, parts, build)."""
         try:
             r, verdict, _ = _compare(patch, cur, cand)
@@ -246,6 +246,7 @@ def recommend(c, payload, *, display=False):
                        '_haste': finisher if 'Haste' in label else None,
                        'preview': {'start': start, 'finisher': finisher, 'verdict': verdict,
                                    'outside': len(outside), 'total_only': total_only,
+                                   'lost': outside, 'ilvl': need, 'tiers': [t['effect'] for t in tiers], 'quality': quality,
                                    'rows': [[label, _span(r['current']['metrics'][key]), _span(r['candidate']['metrics'][key])]
                                             for key, label in SHOWN if key in r['comparison']]}})
 
@@ -268,7 +269,7 @@ def recommend(c, payload, *, display=False):
                      f"The numbers below use the top pair, magic '{full}' = {_line(phys)} + {_line(speed)}.",
                      rolling(['Orb of Transmutation', 'Orb of Augmentation'])] + quality_step()
             add(label, f"magic '{full}' (top tiers; no certain upgrade)", steps + finish, materials, top_parts, top_build,
-                pair_risk + tail, finisher)
+                pair_risk + tail, finisher, need=need, tiers=(phys,speed))
             return
         pi, si = choose(front, floor_level)
         p, s = phys_tiers[pi], speed_tiers[si]
@@ -295,7 +296,7 @@ def recommend(c, payload, *, display=False):
             ceiling = (full, top_parts, top_build)
         steps += [rolling(['Orb of Transmutation', 'Orb of Augmentation'])] + quality_step()
         add(label, start, steps + finish, materials, f"{shape} {base['name']}: {_line(p)} + {_line(s)} + {third}",
-            _build(base, quality, p, s, flat), pair_risk + tail, finisher, ceiling)
+            _build(base, quality, p, s, flat), pair_risk + tail, finisher, ceiling, need=need, tiers=(p,s))
 
     for family, (word, dmg, side) in FINISH.items():
         allowed, blocked = _essences(c, family, ilvl)
@@ -368,7 +369,7 @@ def recommend(c, payload, *, display=False):
                              f"itself (up to '{speed['name']}': {speed['effect']}), and then this essence no longer fits. "
                              'With a natural speed suffix, compare against the Ice or Abrasion finish instead.')
             add(label, start, steps + quality_step() + finish, materials,
-                f"Rare 1P1S {base['name']}: {_line(p)} + essence {e['effect']}", _build(base, quality, p, e), risk, e['name'], ceiling)
+                f"Rare 1P1S {base['name']}: {_line(p)} + essence {e['effect']}", _build(base, quality, p, e), risk, e['name'], ceiling, need=need, tiers=(p,))
 
     pair_route('Regal finish, no essence', None, 0,
                ' The third line is fully random and may add nothing; the range shown is the floor from the two known lines. '

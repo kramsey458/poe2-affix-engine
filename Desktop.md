@@ -16,7 +16,7 @@ It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python t
 
 ## Find your way around
 
-Choose a task from the sidebar or open **Menu** on a small screen. In **Design an item**, use **Change base** for the item type, base and item level. Click a modifier to change its tier or make it optional. The plan updates automatically. **Load example** replaces your target. **Compare all routes** changes which plan you are reading.
+Choose a task from the sidebar or open **Menu** on a small screen. In **Design an item**, use **Change base** for the item type, base and item level. Click a modifier to change its tier or make it optional. The plan updates automatically. **Load example** replaces the shared target and clears any pasted work in progress. **Compare all routes** changes which plan you are reading.
 
 **View full recipe** opens the starting requirements, materials, risks, action order and sources. Check the risks before spending. Expensive starting items and rare rolls can make a short route impractical. **Continue from my result** keeps your target so you can paste the actual outcome.
 
@@ -24,17 +24,17 @@ Choose a task from the sidebar or open **Menu** on a small screen. In **Design a
 
 | View | State | Source |
 | --- | --- | --- |
-| Item reader | available | `item_reader.inspect(c, text, base_id)` |
+| Inspect an item | available | `item_reader.inspect(c, text, base_id)` |
 | Compare bows | available | [Weapon input model](Upgrade.md) |
-| Gear search | available | one parameterized query on `game_data`, ordinary pool only |
+| Browse modifiers | available | one parameterized query on `game_data`, ordinary pool only |
 | Planner | prototype | [Complete targets](tools/whole_item.py), [source replay](tools/recipe_backwards.py) and [SSF bow comparisons](tools/progression.py) |
 
-The header shows the research status at all times: internal candidate, patch, snapshot date, the review gate row from the database, and the catalogue size.
+The sidebar shows the local patch. Open **Research preview** for the snapshot date, review status and catalogue size. If the local patch data cannot be verified, the workbench pauses planning.
 
 ### Planner
 
-- **Design an item** accepts three to six ordinary affix families and minimum tiers. Test a lower tier or mark an affix optional to see a fallback. The starting lines must exist together. Side control leaves the family, tier and roll uncertain.
-- **Continue a craft** reuses the objective. Match the base and actual item level and paste a complete English game tooltip with separators and explicit implicit tags, or PoB item text with an accurate Implicits count. Use the bow sample to see the impact of an unwanted suffix. Expand **Try a quiver before and after a Regal** and switch between the hit and miss to see why preserving a sole removable prefix changes the next decision. These are synthetic states. Ambiguous tiers, special items and many unusual tags can stop the planner.
+- **Design an item** accepts three to six ordinary affix families and minimum tiers. Mark an affix optional and choose **Skip optional modifiers** to compare a shorter target when a fallback exists. A magic item may already satisfy the required modifiers. The starting lines must exist together. Materials cover a single attempt from that start. Stop and replan on a miss. Side control leaves the family, tier and roll uncertain.
+- **Continue a craft** reuses the objective. The plan shows the actual modifier values you pasted if it can read them. Match the base and actual item level and paste a complete English game tooltip with separators and explicit implicit tags, or PoB item text with an accurate Implicits count. Use the bow sample to see the impact of an unwanted suffix. Expand **Try a quiver before and after a Regal** and switch between the hit and miss to see why preserving a sole removable prefix changes the next decision. These are synthetic states. Ambiguous tiers, special items and many unusual tags can stop the planner.
 - **Recreate an item** accepts ordinary bow or quiver tooltips and English PoB text. Preserve the crafted tag when available. Partial reconstructions leave specific lines outstanding. A tier substitute may have a different source or roll.
 - **Upgrade my bow** accepts the displayed bow damage and attack speed. Set the actual item level available separately from the map tier. Comparisons cover the modeled weapon contribution only. Stock is optional. A route can require materials you do not own.
 

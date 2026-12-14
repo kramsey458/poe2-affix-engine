@@ -40,7 +40,8 @@ button.remove:hover{color:var(--block);background:var(--block-dim)}
 .pl-current .pl-analysis{background:var(--bg)}
 .pl-note:not(:empty),.editor-form>.actions{margin-top:15px}
 .editor-form>.actions .primary{width:100%}
-.pl-fields-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pl-fields-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+@media(min-width:821px) and (max-width:1180px){.pl-fields-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pl-out-body .results>*+*{margin-top:15px}
 .route-panel{padding:22px 25px 18px}
 .plan-cap{padding-bottom:17px;border-bottom:1px solid var(--line)}

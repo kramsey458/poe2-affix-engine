@@ -142,7 +142,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
     const d=popup('Choose a route',contents);
     routes.forEach((r,i)=>{
       const o=r.outline;
-      const entry=h('button',{type:'button',class:'pick-route',onclick:()=>{show(i);d.close();}},
+      const entry=h('button',{type:'button',class:'pick-route',onclick:()=>{show(i);d.close();panel.querySelector('.compare-all')?.focus({preventScroll:true});}},
         h('strong',null,(i+1)+'. '+heading(r)),
         o?h('span',null,(o.owned?'Already on your item':'Start with')+' · '+(o.start.join('  /  ')||o.base)):h('span',null,r.start),
         o?.random.length?h('span',{class:'roll-text'},'Roll for '+o.random.join('  /  ')):null,
@@ -165,19 +165,25 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
       stage(o.owned?'Keep your existing modifiers':'Find a '+o.rarity+' '+o.base,o.start.length?o.start:[r.start]);
       if(!o.owned)body.lastElementChild.lastElementChild.append(h('small',{class:'start-cost'},'You need '+(o.start.length>1?'these stats together':'this stat')+' before starting. Finding the base is extra.'));
       if(o.via)stage('Use '+o.via,[o.added]);
-      if(o.random.length)stage('Roll for '+plural(o.random.length,'remaining modifier'),o.random,'random');
+      if(o.random.length){
+        stage('Roll for '+plural(o.random.length,'remaining modifier'),o.random,'random');
+        if(o.order?.length)body.lastElementChild.lastElementChild.append(h('small',{class:'start-cost'},o.order.join(' → ')+'. Stop on a miss.'));
+      }
       if(!o.random.length&&!o.via)stage('Target reached',['No further additions needed.']);
     }else if(r.preview){
       const a=r.preview;
       const word=a.total_only?'Cold damage unknown':({UPGRADE:'Higher Ice Shot damage from the bow',WORSE:'Lower Ice Shot damage from the bow',DEPENDS:'Depends on the rolls'})[a.verdict];
       body.append(h('div',{class:'brief flow'},h('h3',null,word),h('p',null,'Start with '+a.start+'.'),
+        h('p',{class:'fine'},'Item level '+a.ilvl+' or higher · '+a.tiers.join(' + ')),
+        h('p',null,'Finish with '+a.finisher+'. Comparison assumes '+a.quality+'% quality.'),
+        a.lost?.length?notice('Not valued in this comparison. You may lose '+a.lost.join(' · '),'warn'):null,
         h('div',{class:'scroll'},h('table',{class:'grid metrics'},h('thead',null,h('tr',null,['Per second','Current','Candidate'].map(x=>h('th',null,x)))),
           h('tbody',null,a.rows.map(([name,cur,next])=>h('tr',null,h('td',null,name.replace('Ice Shot arrow cold input/s','Arrow cold').replace('Ice Shot one-shard cold input/s','One shard cold').replace('weapon pDPS','Physical DPS').replace('weapon total DPS','Total DPS')),h('td',null,cur),h('td',null,next)))))),
-        h('p',{class:'fine'},'Weapon contribution only. Your character and other gear can change the result.'+(a.outside?' Unmodeled lines on your bow: '+a.outside+'.':''))));
+        h('p',{class:'fine'},'Weapon contribution only. Your character and other gear can change the result.')));
     }else{
       const rebuilt=r.result?.match(/Rebuilds [^.]+\./)?.[0];
       body.append(h('div',{class:'brief'},h('h3',null,stop?(/^Stop/.test(r.title)?'Stop this route':'Keep your item'):heading(r)),h('p',null,r.start),
-        h('p',null,stop?r.steps[0]:rebuilt||r.result)));
+        h('p',null,stop?r.steps[0]:/^Partial/.test(r.title)?r.result:rebuilt||r.result)));
       if(held)body.append(notice(r.risk,'warn'));
     }
     const full=()=>{
@@ -189,7 +195,8 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
       }));
       if(title==='Plan'&&!held)details.append(action('Continue from my result','rotate',()=>{d.close();ctx.go('replan');}));
     };
-    const nav=(dir,sym,label)=>h('button',{type:'button',class:'bare','aria-label':label,onclick:()=>show((i+dir+count)%count)},icon(sym));
+    const nav=(dir,sym,label)=>h('button',{type:'button',class:'bare','aria-label':label,onclick:()=>{show((i+dir+count)%count);panel.querySelector('[aria-label="'+label+'"]')?.focus({preventScroll:true});}},icon(sym));
+    const requiredOnly=routes.findIndex(x=>x.title?.startsWith('Mandatory targets only'));
     const rollCount=o?.random.length;
     const caption=held?'Held experiment. Do not spend on a keeper.':stop?'No material spend suggested.':
       rollCount>1?'Unverified. You need '+rollCount+' hits in a row. Stop on the first miss and replan.':rollCount>0?'Unverified plan. A miss can cost extra materials or force a restart.':
@@ -206,6 +213,9 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
         short.length?h('p',{class:'roll-text'},'Missing '+short.map(([k,n])=>n+' × '+k).join(', ')):null):null,
       h('div',{class:'advice'},icon('info'),h('span',null,caption)),
       h('button',{type:'button',class:'primary full',onclick:full},held?'Inspect experiment':stop?'See why':'View full recipe',icon('arrow')),
+      requiredOnly>=0 && count>1?action(i===requiredOnly?'Show all targets':'Skip optional modifiers','layers',()=>{
+        show(i===requiredOnly?0:requiredOnly);panel.querySelector('.optional-plan')?.focus({preventScroll:true});
+      },'subtle optional-plan'):null,
       count>1?action('Compare all '+count+' routes','layers',compare,'subtle compare-all'):null].filter(Boolean));
   }
   show(0);wrap.append(panel,other,check);return wrap;
@@ -218,7 +228,7 @@ export function mountPlanner(root, ctx) {
   // ----- outputs, one per workflow so results survive switching -----
   const outs = {};
   for (const m of MODES) {
-    const stale = h('p', { class: 'notice pl-stale', hidden: true }, 'Inputs changed since this result. Run it again to update.');
+    const stale = h('p', { class: 'notice pl-stale', hidden: true }, 'Inputs changed. Submit the form to get an updated plan.');
     const body = h('div', { class: 'pl-out-body' }, h('div',{class:'empty'},icon('layers'),h('p',null,IDLE[m.id])));
     outs[m.id] = { stale, body, has: false, seq: 0, box: h('div', { class: 'output pl-out', hidden: true }, stale, body) };
   }
@@ -227,6 +237,7 @@ export function mountPlanner(root, ctx) {
   async function run(mode, btn, busy, title, call) {
     const out = outs[mode];
     const seq = ++out.seq;
+    const note={reverse:revNote,replan:planNote,upgrade:upNote}[mode];
     btn.disabled = true;
     out.stale.hidden = true;
     clear(out.body).append(h('p', { class: 'empty' }, busy));
@@ -237,13 +248,21 @@ export function mountPlanner(root, ctx) {
       clear(out.body).append(renderResult(data, title, addMaterials, ctx, reading=>runPlan('replan',reading)));
       const names = arr(data && data.routes).flatMap((r) => [...dict(r && r.materials), ...dict(r && r.shortfall)].map(([k]) => k));
       addMaterials(names, false);
-      if(mode!=='design' && mode===state.mode && window.innerWidth<=820)out.box.scrollIntoView({block:'start'});
     } catch (err) {
       if (seq !== out.seq) return;
       out.has = false;
-      clear(out.body).append(notice(err && err.message ? err.message : 'The request failed.', 'block'));
+      const message=notice(err?.message || 'The request failed.', 'block');
+      if(note && window.innerWidth<=820 && mode===state.mode){
+        clear(note).append(message);
+        clear(out.body).append(h('p',{class:'empty'},IDLE[mode]));
+        note.scrollIntoView({block:'nearest'});
+      }else clear(out.body).append(message);
     } finally {
-      if (seq === out.seq) btn.disabled = false;
+      if (seq === out.seq) {
+        btn.disabled=false;
+        if(out.has && mode!=='design' && mode===state.mode && window.innerWidth<=820 && !stockBox.contains(document.activeElement))
+          out.box.scrollIntoView({block:'start'});
+      }
     }
   }
 
@@ -284,11 +303,24 @@ export function mountPlanner(root, ctx) {
         onclick: () => { state.stock.splice(i, 1); renderStock(); stockChanged(); } }, '×'))));
     if (focusIndex !== undefined && stockRows.children[focusIndex]) stockRows.children[focusIndex].querySelector('input').focus();
   }
+  let stockTimer,lastStockSeq,lastStockMode;
   function stockChanged() {
     const n = Object.keys(stockObject()).length;
     stockCount.textContent = n ? `· ${n} counted` : '· none listed';
+    const mode=state.mode;
+    const canRefresh=outs[mode].has && (outs[mode].stale.hidden || (stockTimer && lastStockSeq===outs[mode].seq && lastStockMode===mode));
+    clearTimeout(stockTimer);
     touch('design', 'replan', 'upgrade');
-    if(state.mode==='design')updateDesign();
+    if(mode==='design')updateDesign();
+    else if(canRefresh && ['replan','upgrade'].includes(mode)){
+      const seq=outs[mode].seq;
+      lastStockSeq=seq;lastStockMode=mode;
+      stockTimer=setTimeout(()=>{
+        stockTimer=null;
+        if(mode===state.mode && seq===outs[mode].seq)
+          (mode==='replan'?planForm:upForm).requestSubmit();
+      },400);
+    }
   }
   // Names seen in results feed the suggestions. With list=true they also become empty stock rows.
   function addMaterials(names, list) {
@@ -300,7 +332,7 @@ export function mountPlanner(root, ctx) {
     for (const name of names) if (!have.has(name)) state.stock.push({ name, count: '' });
     stockBox.open = true;
     renderStock(first < state.stock.length ? first : undefined);
-    const row = stockRows.children[first];
+    const row = stockRows.children[first] || stockRows.children[state.stock.findIndex(r=>names.includes(r.name.trim()))];
     if (row) { row.scrollIntoView({ block: 'center' }); row.querySelectorAll('input')[1].focus({ preventScroll: true }); }
   }
 
@@ -320,7 +352,7 @@ export function mountPlanner(root, ctx) {
   const typeName=s=>s.replace('Body_Armours','Body armour').replaceAll('_',' ').replace(/\b(dex|int|str)\b/g,m=>m[0].toUpperCase()+m.slice(1)).replace(' Dex Int',' · Dex / Int').replace(/ (Dex|Int)$/,' · $1');
   const preset=action('Load example','grid',()=>{
     if(!state.catalog)return;
-    const list=h('div',{class:'choices'},h('p',{class:'fine'},'Load a complete example, then change any modifier you like.'));
+    const list=h('div',{class:'choices'},h('p',{class:'fine'},'Loading an example replaces the shared target and clears the current item in Continue a craft.'));
     const d=popup('Example items',list);
     state.catalog.presets.forEach(p=>list.append(h('button',{type:'button',class:'choice',onclick:()=>{applyPreset(p);d.close();changed();}},
       h('span',null,h('strong',null,p.label),h('small',null,typeName(p.slot)+' · Item level '+p.ilvl)),icon('next'))));
@@ -369,8 +401,8 @@ export function mountPlanner(root, ctx) {
       e.preventDefault();
       if(!base.value||selected().bases.find(b=>b.id===base.value)?.drop>Number(level.value)){level.focus();return;}
       if(slot.value!==state.slot)state.goals=[];
-      state.slot=slot.value;state.base=base.value;state.ilvl=Number(level.value);
-      renderHead();renderGoals();d.close();changed();
+      state.example=false;state.slot=slot.value;state.base=base.value;state.ilvl=Number(level.value);
+      renderHead();renderGoals();d.close();changed();baseHero.querySelector('button')?.focus({preventScroll:true});
     }},field('Item type',slot),field('Base',base),field('Item level',level),
        h('p',{class:'fine'},'Enter the item level on your gear. Modifiers may raise the character level required to equip it.'),note,reason,
        h('button',{class:'primary full',type:'submit'},'Use this base',icon('check')));
@@ -421,6 +453,7 @@ export function mountPlanner(root, ctx) {
         const g={family:f.family,level:pick,optional:optional.checked};
         if(old)state.goals[index]=g;else state.goals.push(g);
         state.example=false;renderHead();d.close();renderGoals();changed();
+        goalList.querySelectorAll('.group-'+side+' .mod-edit')[state.goals.filter(x=>families().find(y=>y.family===x.family)?.side===side).indexOf(g)]?.focus({preventScroll:true});
       },'primary full');
       save.disabled=pick>state.ilvl;
       clear(content).append(action('Choose a different modifier','swap',choose,'subtle'),
@@ -456,7 +489,11 @@ export function mountPlanner(root, ctx) {
     clear(goalList).append(h('div',{class:'row'},h('h2',null,'Target modifiers'),h('span',{class:'fine'},state.goals.length+' of 6 selected')),
       ...groups);
   }
-  function applyPreset(p){
+  function applyPreset(p,initial=false){
+    clearTimeout(refresh);
+    if(!initial)currentText.value='';
+    clear(planNote);
+    touch('design','replan');
     state.example=true;state.slot=p.slot;state.base=p.base;state.ilvl=p.ilvl;state.goals=p.goals.map(g=>({...g}));
     renderHead();renderGoals();
   }
@@ -502,9 +539,9 @@ export function mountPlanner(root, ctx) {
   }
   const currentBlock = h('div', { class: 'pl-current', hidden: true },
     h('label', { for: uid + '-current' }, 'Current item'),
-    currentText,
-    h('div', { class: 'actions' },
-      h('button', { type: 'button', onclick: () => { if (!state.catalog) return; applyPreset(state.catalog.presets[0]); currentText.value = SAMPLE_CURRENT; touch('replan'); } }, 'Load four-affix bow scenario'),
+    currentText,planNote,
+    h('div', { class: 'actions' },planGo,
+      h('button', { type: 'button', onclick: () => { if (!state.catalog) return; applyPreset(state.catalog.presets[0]); currentText.value = SAMPLE_CURRENT; runPlan('replan'); } }, 'Load four-affix bow scenario'),
       h('button', { type: 'button', class: 'ghost', onclick: () => { currentText.value = ''; touch('replan'); currentText.focus(); } }, 'Clear')),
     h('details', {class:'pl-analysis'},
       h('summary', null, 'Try a quiver before and after a Regal'),
@@ -515,7 +552,7 @@ export function mountPlanner(root, ctx) {
         ['Regal miss · accuracy', ['+200 to Accuracy Rating']],
         ['Three target suffixes', ['12% increased Attack Speed','27% increased Critical Hit Chance for Attacks']],
       ].map(([label, lines]) => h('button', {type:'button', onclick:() => loadQuiver(lines)}, label)))),
-    h('p', { class: 'fine' }, 'This uses the same target as Design an item. Check that the base and item level match. Loading an example replaces the target.'));
+    h('p', { class: 'fine' }, 'This uses the same target as Design an item. Check that the base and item level match. Loading a scenario replaces both the target and pasted item.'));
   const planStock = h('div', { class: 'pl-stock-slot' });
 
   function runPlan(mode,reading) {
@@ -535,9 +572,7 @@ export function mountPlanner(root, ctx) {
     currentBlock,
     loadBox,
     editor,
-    planStock,
-    planNote,
-    h('div', { class: 'actions' }, planGo));
+    planStock);
 
   async function loadCatalog() {
     clear(loadBox).append(h('p', { class: 'empty' }, 'Loading the catalogue…'));
@@ -557,7 +592,7 @@ export function mountPlanner(root, ctx) {
     const pick = cat.presets.find((p) => isBow(p) && arr(p.goals).length === 4) || cat.presets.find(isBow) || cat.presets[0];
     if (pick) {
 
-      applyPreset(pick);
+      applyPreset(pick,true);
     } else {
       state.slot = cat.slots[0].slot;
       state.base = (arr(cat.slots[0].bases)[0] || { id: '' }).id;
@@ -646,9 +681,9 @@ export function mountPlanner(root, ctx) {
     revForm.hidden = id !== 'reverse';
     upForm.hidden = id !== 'upgrade';
     currentBlock.hidden = id !== 'replan';
-    jump.hidden = id!=='design';
+    jump.hidden = !planning;
     if(planning)ctx.actions.replaceChildren(preset);
-    planGo.disabled=false;planGo.parentElement.hidden=id==='design';planGo.textContent='Replan';
+    planGo.disabled=false;planGo.textContent='Replan';
     if(id==='design' && state.catalog && (!outs.design.has||!outs.design.stale.hidden))updateDesign();
     clear(planNote);
     if (planning) planStock.append(stockBox);

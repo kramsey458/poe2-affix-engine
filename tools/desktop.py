@@ -121,13 +121,22 @@ def fields(payload, allowed):
         raise Refused(422, 'Unexpected request fields.')
 
 
-def api_status(c, payload=None):
+def checked_snapshot():
     try:
         snap = snapshot()
+        if snap['patch'] != '1.0.0b':
+            raise ValueError('Unexpected patch')
+        return snap
+    except (ValueError, OSError, KeyError, IndexError, TypeError):
+        raise Refused(503, 'Local patch data could not be verified. Rebuild the snapshot before planning.') from None
+
+
+def api_status(c, payload=None):
+    try:
+        snap = checked_snapshot()
         patch = dict(patch=snap['patch'], checked=snap['checked'], error=None)
-    except (ValueError, OSError, KeyError):
-        patch = dict(patch=None, checked=None,
-                     error='Patch snapshot does not match the patch index. Run tools/check_patch.py.')
+    except Refused as err:
+        patch = dict(patch=None, checked=None, error=str(err))
     rows, slots = c.execute('SELECT count(*),count(DISTINCT slot) FROM game_data').fetchone()
     gates = [dict(r) for r in c.execute('SELECT checkpoint,scope,status,notes FROM review_gate')]
     return dict(app='Affix Workbench', release='internal candidate', scope=SCOPE, **patch,
@@ -246,6 +255,7 @@ def api_search(c, payload):
 
 
 def api_compare(c, payload):
+    checked_snapshot()
     fields(payload, {'current', 'candidate'})
     try:
         return bow_compare.compare(c, text_field(payload, 'current', 24000, required=True),
@@ -259,6 +269,7 @@ def api_catalog(c, _):
 
 
 def api_plan(c, payload):
+    checked_snapshot()
     fields(payload, {'slot','base','ilvl','goals','current','stock','reading'})
     try:
         import base_tradeoffs, forge_compare
@@ -274,6 +285,7 @@ def api_plan(c, payload):
 
 
 def api_reverse(c, payload):
+    checked_snapshot()
     fields(payload, {'text'})
     try:
         return whole_item.reverse_item(c, text_field(payload, 'text', 24000, required=True))
@@ -282,6 +294,7 @@ def api_reverse(c, payload):
 
 
 def api_progression(c, payload):
+    checked_snapshot()
     fields(payload, {'current','map_tier','max_ilvl','quality','stock'})
     text_field(payload,'current',24000,required=True)
     try:
