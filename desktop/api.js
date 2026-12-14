@@ -3,6 +3,7 @@ const PATHS = {
   status: '/api/status',
   options: '/api/options',
   inspect: '/api/inspect',
+  compare: '/api/compare',
   search: '/api/search',
 };
 
@@ -37,5 +38,6 @@ export const api = {
   status: () => call('status'),
   options: () => call('options'),
   inspect: (text, baseId) => call('inspect', { text, base_id: baseId || '' }),
+  compare: (current, candidate) => call('compare', {current, candidate}),
   search: (query) => call('search', query),
 };

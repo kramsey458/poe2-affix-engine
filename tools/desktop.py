@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import item_reader
+import bow_compare
 from starts import connect, snapshot
 
 BIND = '127.0.0.1'                 # Never configurable. No LAN exposure.
@@ -32,6 +33,7 @@ ASSETS = {
     '/dom.js': ('dom.js', 'text/javascript; charset=utf-8'),
     '/api.js': ('api.js', 'text/javascript; charset=utf-8'),
     '/item.js': ('item.js', 'text/javascript; charset=utf-8'),
+    '/compare.js': ('compare.js', 'text/javascript; charset=utf-8'),
     '/search.js': ('search.js', 'text/javascript; charset=utf-8'),
     '/icon.svg': ('icon.svg', 'image/svg+xml'),
 }
@@ -51,6 +53,7 @@ SECURITY_HEADERS = {
 # To add one: write its function, add it to POST_ROUTES, and set its state to 'available'.
 PANELS = [
     dict(id='item', label='Item reader', state='available'),
+    dict(id='compare', label='Compare bows', state='available'),
     dict(id='search', label='Gear search', state='available'),
     dict(id='affix_fit', label='Affix fit', state='pending',
          note='Planned view for fitting a wanted set of lines to bases and item levels. '
@@ -242,8 +245,17 @@ def api_search(c, payload):
                       'not a roll chance, a recipe or proof that a line is reachable on your item.')
 
 
+def api_compare(c, payload):
+    fields(payload, {'current', 'candidate'})
+    try:
+        return bow_compare.compare(c, text_field(payload, 'current', 24000, required=True),
+                                   text_field(payload, 'candidate', 24000, required=True))
+    except ValueError as err:
+        raise Refused(422, str(err))
+
+
 GET_ROUTES = {'/api/status': api_status, '/api/options': api_options}
-POST_ROUTES = {'/api/inspect': api_inspect, '/api/search': api_search}
+POST_ROUTES = {'/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
 
 
 def run_api(function, payload=None):

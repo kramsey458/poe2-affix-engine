@@ -6,7 +6,9 @@ import { h, clear, chip, notice } from './dom.js';
 import { mountItem } from './item.js';
 import { mountSearch } from './search.js';
 
-const MOUNTS = { item: mountItem, search: mountSearch };
+import {mountCompare} from './compare.js';
+
+const MOUNTS = { compare: mountCompare, item: mountItem, search: mountSearch };
 const FALLBACK_PANELS = [
   { id: 'item', label: 'Item reader', state: 'available' },
   { id: 'search', label: 'Gear search', state: 'available' },

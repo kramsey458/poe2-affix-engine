@@ -109,7 +109,7 @@ class TestAssets(unittest.TestCase):
         self.assertEqual(html.count('<script'), 1)
         scripts = ''.join((desktop.ASSET_DIR / n).read_text(encoding='utf-8') for n, _ in desktop.ASSETS.values() if n.endswith('.js'))
         self.assertEqual(re.findall(r'fetch\(([^,)]+)', scripts), ['PATHS[name]'])
-        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js'})
+        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js'})
 
 
 class TestGuards(unittest.TestCase):
@@ -333,14 +333,14 @@ class TestStatus(unittest.TestCase):
         self.assertTrue(out['review_gate'])
         self.assertIn('No released recipe', out['scope'])
         states = {p['id']: p['state'] for p in out['panels']}
-        self.assertEqual(states, dict(item='available', search='available', affix_fit='pending', order_search='pending'))
+        self.assertEqual(states, dict(item='available', compare='available', search='available', affix_fit='pending', order_search='pending'))
 
     def test_no_pending_module_dependency(self):
         # item_reader may load its own helpers. The workbench itself names none of them.
         source = Path(desktop.__file__).read_text(encoding='utf-8')
         self.assertEqual(set(re.findall(r'^(?:import|from)\s+(\w+)', source, re.M)),
                          {'argparse', 'json', 're', 'socketserver', 'sqlite3', 'sys', 'contextlib', 'http',
-                          'pathlib', 'urllib', 'item_reader', 'starts'})
+                          'pathlib', 'urllib', 'item_reader', 'starts', 'bow_compare'})
 
     def test_safe_url(self):
         self.assertEqual(desktop.safe_url('https://poe2db.tw/us/Bows#ModifiersCalc'), 'https://poe2db.tw/us/Bows#ModifiersCalc')

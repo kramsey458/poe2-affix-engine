@@ -19,11 +19,16 @@ It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python t
 | View | State | Source |
 | --- | --- | --- |
 | Item reader | available | `item_reader.inspect(c, text, base_id)` |
+| Compare bows | available | [Weapon input model](Upgrade.md) |
 | Gear search | available | one parameterized query on `game_data`, ordinary pool only |
 | Affix fit | pending | no workbench view yet |
 | Order search | pending | no workbench view yet |
 
 The header shows the research status at all times: internal candidate, patch, snapshot date, the review gate row from the database, and the catalogue size.
+
+### Compare bows
+
+Paste two English weapon headers with the full displayed damage and attacks per second above Item Level. The [comparison model](Upgrade.md) uses the displayed ranges. It treats absent damage types as zero, so truncated headers may mislead. It does not infer elemental types from an unlabelled combined line. The synthetic example illustrates how a bow can gain total weapon DPS while losing cold input. The arrow and single-shard rows are separate. No hit count or character DPS is assumed.
 
 ### Item reader
 
@@ -77,10 +82,11 @@ desktop/api.js          the only fetch call
 desktop/dom.js          text-safe DOM helpers
 desktop/item.js         item reader view
 desktop/search.js       gear search view
+desktop/compare.js      compare two bow tooltips
 desktop/icon.svg        icon
 ```
 
-API: `GET /api/status`, `GET /api/options`, `POST /api/inspect` with `{text, base_id}`, `POST /api/search` with `{slot, side, ilvl, query}`. Errors return `{error}` with a 4xx status.
+API routes include `POST /api/compare` with `{current, candidate}`, `GET /api/status`, `GET /api/options`, `POST /api/inspect` with `{text, base_id}`, `POST /api/search` with `{slot, side, ilvl, query}`. Errors return `{error}` with a 4xx status.
 
 ## Add a view
 
