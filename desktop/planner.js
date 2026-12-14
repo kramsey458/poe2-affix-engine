@@ -96,7 +96,7 @@ function basePanel(data) {
     h('summary', null, 'Compare bases and item levels'),
     h('p', {class:'pl-summary'}, data.summary),
     arr(data.routes).map((r, i) => h('details', {class:'pl-base', open: i === 0},
-      h('summary', null, r.title, r.min_ilvl && !r.excludes?.length ? ' · minimum item level ' + r.min_ilvl : ''),
+      h('summary', null, r.title, r.excludes?.length ? ' · misses a target' : r.min_ilvl ? ' · minimum item level ' + r.min_ilvl : ''),
       h('p', null, r.start),
       h('ul', null, arr(r.steps).map(step => h('li', null, step))),
       h('p', null, r.result),
@@ -186,8 +186,8 @@ function renderResult(data,title,addMaterials,ctx) {
     const nav=(dir,sym,label)=>h('button',{type:'button',class:'bare','aria-label':label,onclick:()=>show((i+dir+count)%count)},icon(sym));
     const rollCount=o?.random.length;
     const caption=held?'Held experiment. Do not spend on a keeper.':stop?'No material spend suggested.':
-      rollCount>0?'The roll can miss. Costs assume every roll succeeds.':
-      o?'The tier is fixed in this model. Exact values can vary.':'Research only. Check the full details before spending.';
+      rollCount>0?'Unverified plan. A miss can cost extra materials or force a restart.':
+      o?'Unverified plan. The model fixes the tier, but exact values can vary.':'Research only. Check the full details before spending.';
     clear(panel).append(...[
       h('div',{class:'row plan-cap'},h('h2',null,title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible recipes':'Crafting plan'),
         count>1?h('div',{class:'pager'},nav(-1,'next','Previous route'),h('button',{type:'button',class:'bare',onclick:compare},(i+1)+' of '+count),nav(1,'next','Next route')):null),
@@ -339,7 +339,7 @@ export function mountPlanner(root, ctx) {
     };
     function populate(){
       const options=selected().bases;
-      clear(base).append(...options.map(b=>h('option',{value:b.id},b.name+(b.drop?' · '+b.drop+'+':''))));
+      clear(base).append(...options.map(b=>h('option',{value:b.id},b.name+(b.drop?' · '+b.drop+'+':'')+(b.verified?'':' · comparison only'))));
       base.value=slot.value===state.slot?state.base:(options.find(b=>b.verified&&b.drop<=Number(level.value))||options[0])?.id||'';
       info();
     }

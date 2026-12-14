@@ -41,7 +41,7 @@ def catalogue(c):
     for x in by_slot.values():
         # Family plus level cannot identify distinct alternatives at the same level.
         x['families']=[f for f in x['families'].values()
-                       if len({t['level'] for t in f['tiers']})==len(f['tiers'])]
+                       if f['family']!='BeltFlaskRecoveryRate' and len({t['level'] for t in f['tiers']})==len(f['tiers'])]
     return dict(slots=list(by_slot.values()),presets=presets)
 
 def validate_stock(d):
@@ -370,6 +370,12 @@ def read_start(c,text,base,ilvl,slot,goals):
     if item['base']['base_id']!=base['id'] or item['ilvl']!=ilvl:raise ValueError('Match the selected base and item level to the pasted item.')
     if item['flags'] or item['rarity'] not in ('magic','rare') or not item['explicit_boundary']:
         raise ValueError('Recovery needs a modifiable magic or rare item with the correct PoB Implicits count.')
+    if slot['slot'] not in ('Bows','Quivers'):
+        from item_reader import base_boundary
+        audit=json.loads((ROOT/'data/equipment-bases.json').read_text(encoding='utf-8-sig'))
+        row=next((r for r in audit['rows'] if r['base_id']==base['id']),None)
+        if not row or not base_boundary(dict(status=row['status'],db_implicit=' / '.join(row['implicit_text'])),item['rows']):
+            raise ValueError('The implicit stats do not match this base. Check the Implicits count and the original item.')
     natural=[];special=[];used=Counter()
     for row in item['rows']:
         if row['kind']=='separate':continue

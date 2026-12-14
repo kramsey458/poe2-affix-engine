@@ -41,6 +41,8 @@ def details(c,base,audit):
     stats=_numbers(a['defences']) if a and a.get('defences') else _numbers(load('defences'))
     stats.update(_numbers(load('weapon')))
     req=_numbers(a['req']) if a and a.get('req') else _numbers(load('requirements'))
+    pinned=c.execute('SELECT db_req_level FROM base_audit WHERE base_id=?',(base['id'],)).fetchone()
+    if pinned and pinned[0]:req['level']=int(float(pinned[0]))
     implicit=_lines(a['implicit_text']) if a and a.get('implicit_text') else _lines(base['implicit'])
     variants=[re.sub(r'^\{variant:[^}]*\}','',x) for x in implicit if x.startswith('{variant:')]
     fixed=[x for x in implicit if not x.startswith('{variant:')]
@@ -102,7 +104,7 @@ def breakpoints(slot,goals,bases,steps=4):
             swaps.append((k,lower[-1]))
         for k,t in swaps:now[k]=dict(t)
         new=max(g['level'] for g in now.values())
-        usable=[b for b in bases if b['drop'] and b['drop']<=new]
+        usable=[b for b in bases if b['verified'] and b['drop'] and b['drop']<=new]
         best=max(usable,key=lambda b:b['drop'],default=None)
         out.append('Accept '+' and '.join(f"{t['name']} ({t['effect']}) for {k}" for k,t in swaps)
                    +f" and the joint floor falls from item level {top} to {new}."
@@ -131,7 +133,7 @@ def _levels(d,floor,ceiling,ilvl):
     else:
         why=f"Drop level and target floor coincide at item level {need}."
     why+=f" Usable window under your ceiling: item level {need} to {ceiling}." if need<=ceiling else f" That is above your ceiling of {ceiling}."
-    if d['req'].get('level'):why+=f" Equip requirement is character level {d['req']['level']}. It is neither the drop level nor an item level."
+    if d['req'].get('level'):why+=f" Base level requirement is {d['req']['level']}. Other lines can raise the requirement."
     return need,why
 
 def _card(kind,title,d,steps,result,risk,**extra):
@@ -149,21 +151,23 @@ def _caveats(d,names):
 def _pool_changes(goals,other,ceiling):
     """How each target tier maps into another attribute pool. Family name and effect text only."""
     fams={f['family']:f for f in other['families']}
-    kept=[];changed=[];lost=[]
+    kept=[];changed=[];lost=[];mapped=0
     for k,g in goals.items():
         f=fams.get(k)
         if not f:lost.append(f"{_tier(g)}: family {k} is not in the {other['slot']} table");continue
         if any(t['level']==g['level'] and t['effect']==g['effect'] for t in f['tiers']) and f['side']==g['side']:
-            kept.append(g['effect']);continue
+            if g['level']>ceiling:lost.append(f"{g['effect']} needs item level {g['level']}, above your ceiling.")
+            else:kept.append(g['effect'])
+            continue
         near=next((t for t in f['tiers'] if g['level']<=t['level']<=ceiling),None)
         if near and (f['side'] != g['side'] or re.sub(r'[\d.]+', '#', near['effect']) != re.sub(r'[\d.]+', '#', g['effect'])):
             lost.append(f"{g['effect']} is not reproduced by {near['effect']}")
             continue
-        if near:changed.append(f"{g['effect']} becomes {near['effect']} ({SIDE[f['side']]}, level {near['level']})")
+        if near:mapped=max(mapped,near['level']);changed.append(f"{g['effect']} becomes {near['effect']} ({SIDE[f['side']]}, level {near['level']})")
         else:
-            below=[t for t in f['tiers'] if t['level']<g['level']]
+            below=[t for t in f['tiers'] if t['level']<g['level'] and t['level']<=ceiling]
             lost.append(f"{_tier(g)}: {other['slot']} lists {k} only "+(f"up to {below[-1]['effect']} (level {below[-1]['level']})" if below else f"above your ceiling of {ceiling}")+' within reach')
-    return kept,changed,lost
+    return kept,changed,lost,mapped
 
 def compare(c,payload):
     """payload: whole_item.plan fields (slot, base, ilvl, goals) plus optional ceiling and limit."""
@@ -232,8 +236,8 @@ def compare(c,payload):
         need_d,why=_levels(d,floor,ceiling,ilvl)
         steps=['Gained: '+('; '.join(gained) or 'nothing recorded')+'.','Lost: '+('; '.join(lost) or 'nothing recorded')+'.',why]
         conflict=_fits(goals,d['capacity']);hardfail=_fits(mandatory,d['capacity'])
-        if need_d<need:steps.append(f"The full target fits from item level {need_d} here, against {need} on {sel['name']}.")
-        if need_d>need:steps.append(f"The full target needs item level {need_d} here, against {need} on {sel['name']}.")
+        if not conflict and need_d<need:steps.append(f"The full target fits from item level {need_d} here, against {need} on {sel['name']}.")
+        if not conflict and need_d>need:steps.append(f"The full target needs item level {need_d} here, against {need} on {sel['name']}.")
         if d['drop']>ilvl:steps.append(f"An item of this base cannot be item level {ilvl}. Any copy is item level {d['drop']} or above.")
         if conflict:
             steps.append('Excludes the full target: '+'; '.join(conflict)+'.'+('' if hardfail else ' The mandatory targets alone still fit.'))
@@ -253,11 +257,13 @@ def compare(c,payload):
             reach=[b for b in other['bases'] if b['drop'] and b['drop']<=ceiling]
             if not reach:continue
             d=details(c,max(reach,key=lambda b:(b['verified'],b['drop'])),audit)
-            kept,changed,lost_t=_pool_changes(goals,other,ceiling)
+            kept,changed,lost_t,mapped=_pool_changes(goals,other,ceiling)
             mine={f['family'] for f in slot['families']}
             new=[f for f in other['families'] if f['family'] not in mine]
             up,down=_delta(sel,d,'stats');more,less=_delta(sel,d,'req')
-            need_d,why=_levels(d,floor,ceiling,ilvl)
+            up+=['Implicit: '+x for x in d['implicit'] if x not in sel['implicit']]
+            down+=['Implicit: '+x for x in sel['implicit'] if x not in d['implicit']]
+            need_d,why=_levels(d,max(floor,mapped),ceiling,ilvl)
             steps=['Gained: '+('; '.join(up+['Requirement '+x for x in less]) or 'nothing recorded')+'.',
                    'Lost: '+('; '.join(down+['Requirement '+x for x in more]) or 'nothing recorded')+'.']
             if kept:steps.append(f"{len(kept)} of {len(goals)} target tiers are listed identically in {other['slot']}: "+'; '.join(kept)+'.')
