@@ -1,0 +1,109 @@
+# Affix Workbench
+
+A local browser interface for the affix engine. **Internal candidate, first prototype.** It shows what the reader and the catalogue already say. It adds no game claims of its own.
+
+No view here is a released recipe, a success rate or a complete reconstruction of how an item was made. Read the [review ledger](review.md) before spending currency.
+
+## Run it
+
+```sh
+python tools/desktop.py
+```
+
+The command prints an address such as `http://127.0.0.1:8765/`. Open it in a browser on the same machine. Press Ctrl+C to stop. Use `--port 0` to let the system pick a free port. The app does not open a browser for you.
+
+It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python tools/build.py`. It uses the standard library only.
+
+## What it shows
+
+| View | State | Source |
+| --- | --- | --- |
+| Item reader | available | `item_reader.inspect(c, text, base_id)` |
+| Gear search | available | one parameterized query on `game_data`, ordinary pool only |
+| Affix fit | pending | no workbench view yet |
+| Order search | pending | no workbench view yet |
+
+The header shows the research status at all times: internal candidate, patch, snapshot date, the review gate row from the database, and the catalogue size.
+
+### Item reader
+
+Paste one item in English, from the game clipboard or from Path of Building. The view shows:
+
+- the base, its audit status, item level, rarity, affix table and metadata ID
+- blockers and checks: every reader warning, each unresolved line, each line with several candidate records, and each floor check that is not a plain pass
+- each identified line with its source tags, and for each candidate record the level gate, source pool, side, modifier level, name, family, catalogue range, modifier tags and a PoE2DB link
+- a tier ambiguity note when one line matches more than one record
+- structural hypotheses from the reader, with their status and warnings
+- Iron and mark floor checks (`mark_checks`, or `iron_checks` if that is all the reader returns)
+
+**Load synthetic sample** fills the box with a hand-written item. It is not a real or observed item. It carries one fractured line, one ambiguous line and one line that matches nothing, so each part of the view has something to show.
+
+If the reader reports an ambiguous base, paste one of the listed metadata IDs into the optional field and read again.
+
+### Gear search
+
+Pick an equipment table, a side, an item level and optional literal text. The text matches a modifier name, effect, family or tag exactly as typed. `%` and `_` are ordinary characters. Results list ordinary rows at or below the item level, grouped by family, capped at 200 rows. A chip counts matching rows that need a higher item level.
+
+## What it does not do
+
+- It does not save items, searches or settings. There is no storage in the browser and no write to disk.
+- It does not log request content.
+- It makes no outbound request. Reference links to PoE2DB open only when you click them.
+- It does not show the reader's `magic_start` record. That record carries next-step leads, and held candidates are not presented here. The view says when one was withheld.
+- It does not rank, score or recommend anything.
+
+## Safety model
+
+| Concern | Control |
+| --- | --- |
+| LAN exposure | The bind address is the constant `127.0.0.1`. There is no host option. Address reuse is off. |
+| DNS rebinding | The `Host` header must be `127.0.0.1:port` or `localhost:port`. |
+| Cross-site calls | `Origin`, when sent, must be the app's own. POST requires it. `Sec-Fetch-Site`, when sent, must be `same-origin` (or `none` for opening a page). Every API call needs the `X-Workbench: 1` header, which a foreign page cannot send without a preflight, and preflights are refused. No CORS header is ever sent. |
+| Large or slow requests | POST needs `Content-Length` of at most 64 KiB and `application/json`. Chunked bodies are refused. Each socket read times out after 5 seconds. |
+| File access | Assets come from a fixed table of eight names in `desktop/`. A request path is only ever a dictionary key. |
+| Database | Opened per request through `starts.connect()` in `mode=ro`, with `PRAGMA query_only=ON`. All queries are parameterized. |
+| Script injection | No `innerHTML`, `eval` or inline script. All text enters the page as text nodes. The content security policy is `default-src 'none'` with scripts, styles, images and connections from the app's own origin only. |
+| Links | Only `https` links to `poe2db.tw` or `craftofexile.com` become links, checked on the server and again in the page. |
+
+## Layout
+
+```
+tools/desktop.py        server, guards, the four API functions
+tools/test_desktop.py   request tests through the real handler, no socket
+desktop/index.html      shell
+desktop/app.css         theme
+desktop/app.js          status, tabs, panel registry
+desktop/api.js          the only fetch call
+desktop/dom.js          text-safe DOM helpers
+desktop/item.js         item reader view
+desktop/search.js       gear search view
+desktop/icon.svg        icon
+```
+
+API: `GET /api/status`, `GET /api/options`, `POST /api/inspect` with `{text, base_id}`, `POST /api/search` with `{slot, side, ilvl, query}`. Errors return `{error}` with a 4xx status.
+
+## Add a view
+
+1. Write the server function `api_name(c, payload)` in `tools/desktop.py`. Validate every field. Add it to `POST_ROUTES`.
+2. Set the panel's `state` to `available` in `PANELS`.
+3. Write `desktop/name.js` that exports `mount(root, ctx)`. Build the page with `h()` from `dom.js`.
+4. Add the module to `MOUNTS` in `desktop/app.js`, its path to `PATHS` in `desktop/api.js` and its file to `ASSETS` in `tools/desktop.py`.
+
+`desktop.py` imports only `item_reader` and `starts`. A pending view needs no code and no import.
+
+## Tests
+
+```sh
+python -m unittest discover -s tools -p "test_desktop.py"
+```
+
+Run from the repository root with `discover`. The tests feed raw requests to the real handler through an in-memory socket. They open no port and start no server. They cover the asset table, path traversal, host, origin and fetch-site checks, methods, body bounds, read-only access, input validation, the synthetic sample, agreement with `item_reader.inspect`, literal search and the status panel list.
+
+## Limits
+
+- Not yet looked at in a browser. The page modules were run against real API output with a stub DOM, which checks logic and text, not layout or colour.
+- English item text only. The reader's own limits apply: merged totals, advanced text and special effects can stay unresolved.
+- Any program running on this machine as you can call the loopback API. It is read only, so it can learn nothing beyond what the repository already holds.
+- One thread per request and no rate limit. Fine for one local user.
+- No keyboard shortcuts, no copy or export, no dark and light switch.
+- The structural hypotheses card depends on the shape `reconstruct` returns today. Fields it does not know are ignored.

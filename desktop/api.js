@@ -1,0 +1,41 @@
+// The only place that talks to the local server. Paths are fixed and same-origin.
+const PATHS = {
+  status: '/api/status',
+  options: '/api/options',
+  inspect: '/api/inspect',
+  search: '/api/search',
+};
+
+async function call(name, body) {
+  const init = {
+    headers: { 'X-Workbench': '1' },
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+  };
+  if (body !== undefined) {
+    init.method = 'POST';
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  let response;
+  try {
+    response = await fetch(PATHS[name], init);
+  } catch {
+    throw new Error('The local workbench is not answering. Start it again with python tools/desktop.py.');
+  }
+  let data = null;
+  try { data = await response.json(); } catch { /* handled below */ }
+  if (!response.ok || data === null) {
+    throw new Error(data && typeof data.error === 'string' ? data.error : `Request failed (${response.status}).`);
+  }
+  return data;
+}
+
+export const api = {
+  status: () => call('status'),
+  options: () => call('options'),
+  inspect: (text, baseId) => call('inspect', { text, base_id: baseId || '' }),
+  search: (query) => call('search', query),
+};
