@@ -38,7 +38,10 @@ def catalogue(c):
         base=next((x for x in by_slot[slot]['bases'] if x['name']==name),None)
         if base:presets.append(dict(label=label,slot=slot,base=base['id'],ilvl=ilvl,
             goals=[dict(family=k,level=v,optional=False) for k,v in goals.items()]))
-    for x in by_slot.values():x['families']=list(x['families'].values())
+    for x in by_slot.values():
+        # Family plus level cannot identify distinct alternatives at the same level.
+        x['families']=[f for f in x['families'].values()
+                       if len({t['level'] for t in f['tiers']})==len(f['tiers'])]
     return dict(slots=list(by_slot.values()),presets=presets)
 
 def validate_stock(d):
@@ -130,7 +133,17 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
     extra=0
     sides=tuple(goals[k]['side'] for k in missing)
     regal=rarity=='magic' and not essence and bool(missing)
-    if regal:
+    fills_all = bool(sides) and all(p[s]+sides.count(s)==3 for s in SIDE)
+    if fills_all:
+        # Along a clean branch, each side has exactly as many slots as outstanding goals.
+        # Induction: accepting a hit decreases need and capacity on that side together.
+        extra=len(sides)-int(regal)
+        if extra:
+            cost['Exalted Orb']+=extra;links.append(url('Exalted Orb'));randoms+=extra
+            steps.append(f"Reserve the directional Omens. Every open slot is needed. After each target hit, either side that can still roll has a target left. Use up to {extra} plain Exalted Orb(s), one at a time. Cross off each new minimum tier or better from the remaining list.")
+            steps.append("Stop at 3P / 3S or immediately on a miss. One unwanted affix leaves too few slots for the full target. Replan before any more additions.")
+            risk.append("This saves side-control currency on the clean path. It does not establish better odds. The argument fails as soon as a side has spare capacity beyond its remaining goals.")
+    elif regal:
         # The first random result can be on either side. Give an adaptive rule rather than a fictitious fixed side.
         extra=len(sides)-1
         if extra:
@@ -158,8 +171,8 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
             steps.append(f"{opener}. At {position()} check the new {SIDE[s]} for "+' or '.join(wanted)+(' (any still missing)' if len(wanted)>1 else '')+'.')
             randoms+=1;cost['Exalted Orb']+=1;links.append(url('Exalted Orb'))
     if missing:
-        risk.append('The side can be controlled, the family and tier cannot. A lower tier of a needed family blocks the plan. If a miss consumes the last required space, keep the partial result and restart. Otherwise paste the result to replan before another spend.')
-    if regal and extra:
+        risk.append('Family and tier remain random. A lower tier of a needed family blocks further additions of it. Paste any miss to check for recovery before committing more materials.')
+    if regal and extra and not fills_all:
         risk.append('Optional side control while both sides are open costs one Omen of Sinistral Exaltation for a prefix or Dextral Exaltation for a suffix per attempt. These optional omens are outside the listed cost.')
     if not steps: steps=['Stop here. Your existing item meets these tier targets.']
     title=essence['name'] if essence else ('Natural Regal route' if rarity=='magic' and missing else 'Continue from your item')
@@ -178,7 +191,8 @@ def plan(c,payload):
     if not isinstance(text,str):raise ValueError('Paste one item as text.')
     warnings=[];current=None
     if base['drop'] and base['drop']>level:raise ValueError(f"Ordinary {base['name']} starts at item level {base['drop']}. Change the base or level.")
-    if not base['verified']:warnings.append("Class-level projection. This base's ordinary availability and drop gate are unconfirmed. Check the base before spending.")
+    if not base['verified'] or re.search(r'Modifiers? allowed',base['implicit'],re.I):
+        return dict(summary='Base comparison only',routes=[],warnings=['This base has an unconfirmed ordinary drop gate or nonstandard affix limits. Use an audited alternative before planning a craft.'])
     if text.strip():current=read_start(c,text,base,level,slot)
     def solve(goals):
         if not goals:return [],'No mandatory target selected.'

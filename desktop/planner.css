@@ -125,3 +125,9 @@
   .planner .pl-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .planner .pl-body, .planner .pl-ends { grid-template-columns: 1fr; }
 }
+.planner .pl-analysis summary { cursor: pointer; font-weight: 650; color: var(--ice); }
+.planner .pl-analysis summary + * { margin-top: 12px; }
+.planner .pl-base { padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.planner .pl-base summary { color: var(--text); }
+.planner .pl-base li { margin: 6px 0; }
+.planner .pl-analysis .links { display: flex; gap: 12px; flex-wrap: wrap; }

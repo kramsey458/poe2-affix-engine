@@ -126,6 +126,35 @@ function routeCard(r, n, many) {
     links.length ? h('p', { class: 'links pl-links' }, links.map((u) => link(u, linkLabel(u)) || h('span', { class: 'muted' }, u))) : null);
 }
 
+function basePanel(data) {
+  if (!data || !arr(data.routes).length) return null;
+  return h('details', {class:'card pl-analysis'},
+    h('summary', null, 'Compare bases and item levels'),
+    h('p', {class:'pl-summary'}, data.summary),
+    arr(data.routes).map((r, i) => h('details', {class:'pl-base', open: i === 0},
+      h('summary', null, r.title, r.min_ilvl ? ' · minimum item level ' + r.min_ilvl : ''),
+      h('p', null, r.start),
+      h('ul', null, arr(r.steps).map(step => h('li', null, step))),
+      h('p', null, r.result),
+      r.risk ? h('p', {class:'fine'}, r.risk) : null,
+      h('div', {class:'links'}, arr(r.links).map(u => link(u, linkLabel(u)))))),
+    arr(data.warnings).map(w => h('p', {class:'fine'}, w)));
+}
+
+function forgePanel(data) {
+  if (!data) return null;
+  return h('details', {class:'card pl-analysis'},
+    h('summary', null, data.title + ' · conditional tier outcomes'),
+    h('p', {class:'fine'}, data.note),
+    h('div', {class:'scroll'}, h('table', {class:'grid'},
+      h('thead', null, h('tr', null, ['Target', ...data.columns].map(x => h('th', {scope:'col'}, x)))),
+      h('tbody', null, data.rows.map(row => h('tr', null, h('th', {scope:'row'}, row.label),
+        row.cells.map(x => h('td', null, x))))))),
+    data.differences.map(s => h('p', null, s)),
+    h('p', {class:'pl-risk'}, data.caution),
+    h('div', {class:'links'}, data.sources.map(u => link(u, linkLabel(u)))));
+}
+
 function renderResult(data, title, onMaterials) {
   data = data && typeof data === 'object' ? data : {};
   const routes = arr(data.routes).filter((r) => r && typeof r === 'object');
@@ -147,8 +176,10 @@ function renderResult(data, title, onMaterials) {
       h('p', { class: 'fine' }, 'No odds are shown. The planner returns none, and none are estimated here.'),
       names.length ? h('div', { class: 'actions' },
         h('button', { type: 'button', onclick: () => onMaterials(names, true) }, 'Add these materials to my stock list')) : null),
-    many ? h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h3', null, 'Routes side by side')),
+    basePanel(data.bases),
+    forgePanel(data.forge),
+    many ? h('details', { class: 'card pl-analysis' },
+      h('summary', null, 'Compare all routes side by side'),
       h('div', { class: 'scroll' }, h('table', { class: 'grid pl-over' },
         h('thead', null, h('tr', null, ['Route', 'Starts from', 'Steps', 'Materials', 'Short of stock', 'Risk']
           .map((t) => h('th', { scope: 'col' }, t)))),

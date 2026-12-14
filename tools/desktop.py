@@ -260,7 +260,14 @@ def api_catalog(c, _):
 def api_plan(c, payload):
     fields(payload, {'slot','base','ilvl','goals','current','stock'})
     try:
-        return whole_item.plan(c, payload)
+        import base_tradeoffs, forge_compare
+        result = whole_item.plan(c, payload)
+        base, level, slot, goals = whole_item.choices(c, payload)
+        if not payload.get('current'):
+            result['bases'] = base_tradeoffs.compare(c, payload)
+            if base['verified']:
+                result['forge'] = forge_compare.compare(c, slot['slot'], level, goals)
+        return result
     except ValueError as err:
         raise Refused(422, str(err))
 
