@@ -181,7 +181,12 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
     guaranteed=len(goals)-len(missing)
     result=f"{guaranteed} of {len(goals)} target families accounted for before random additions. "
     result+=('Still need '+', '.join(desc(goals[k]) for k in missing)+'. Costs assume every random addition lands a needed tier.' if missing else 'All requested tiers accounted for in this model. Stop at the target.')
-    return dict(title=title,start=start,steps=steps,materials=dict(cost),shortfall={n:v-stock.get(n.casefold(),0) for n,v in cost.items() if v>stock.get(n.casefold(),0)} if stock else {},
+    outline=dict(base=base['name'],rarity=rarity,owned=acquired,
+        start=[goals[k]['effect'] for k in held if k in goals],
+        added=essence['effect'] if essence else None,
+        via=essence['name'] if essence else None,
+        random=[goals[k]['effect'] for k in missing])
+    return dict(outline=outline,title=title,start=start,steps=steps,materials=dict(cost),shortfall={n:v-stock.get(n.casefold(),0) for n,v in cost.items() if v>stock.get(n.casefold(),0)} if stock else {},
         result=result,risk=' '.join(risk) or 'No spend needed.',links=list(dict.fromkeys(links)),randoms=randoms)
 
 def plan(c,payload):
@@ -193,7 +198,9 @@ def plan(c,payload):
     if base['drop'] and base['drop']>level:raise ValueError(f"Ordinary {base['name']} starts at item level {base['drop']}. Change the base or level.")
     if not base['verified'] or re.search(r'Modifiers? allowed',base['implicit'],re.I):
         return dict(summary='Base comparison only',routes=[],warnings=['This base has an unconfirmed ordinary drop gate or nonstandard affix limits. Use an audited alternative before planning a craft.'])
-    if text.strip():current=read_start(c,text,base,level,slot,all_goals)
+    crafted=False
+    if text.strip():
+        current,crafted=read_start(c,text,base,level,slot,all_goals)
     def solve(goals):
         if not goals:return [],'No mandatory target selected.'
         essences=essence_map(c,slot,level,goals)
@@ -212,7 +219,7 @@ def plan(c,payload):
             for e in options:
                 r=complete(base,level,goals,held,used,rarity,e,stock,current is not None)
                 if r:candidates.append(r)
-        if not current or '{crafted}' not in text.lower():
+        if not current or not crafted:
             exchanges=list(exchange_routes(c,base,level,slot,goals,stock,current))
             # Preserve a live replacement precursor. A clean add-only finish is a different objective path.
             if current and exchanges:
@@ -238,7 +245,7 @@ def plan(c,payload):
     if current and not routes:
         rarity,held,used=current
         bad=[k for k in held if k in all_goals and held[k]<all_goals[k]['level']]
-        if rarity=='rare' and len(bad)==1 and all(n>=0 for n in held.values()):
+        if slot['slot'] in ('Bows','Quivers') and rarity=='rare' and len(bad)==1 and all(n>=0 for n in held.values()):
             key=bad[0]
             side=all_goals[key]['side']
             stable={k:n for k,n in held.items() if k!=key}
@@ -248,6 +255,7 @@ def plan(c,payload):
                 omen='Omen of '+('Sinistral' if side=='P' else 'Dextral')+' Annulment'
                 r=complete(base,level,all_goals,stable,after,'rare',None,stock,True)
                 r['start']=f"Your rare {base['name']} at {used['P']}P / {used['S']}S. The only {SIDE[side]} is below target."
+                r.pop('outline',None)
                 r['title']='Recovery candidate - remove only the blocked family'
                 r['steps'].insert(0,f"Verify {key} is the sole removable {SIDE[side]}. If it is a line you want to keep, stop. Otherwise activate {omen} and apply an Orb of Annulment. Confirm {after['P']}P / {after['S']}S before continuing.")
                 r['materials'].update({omen:1,'Orb of Annulment':1})
@@ -396,7 +404,7 @@ def read_start(c,text,base,ilvl,slot,goals):
         raise ValueError('Tier readings change the plan. '+'. '.join(conflict)+'. Inspect advanced affix names or supply the exact source tag before spending.')
     if not assignments:raise ValueError('No valid combination of sources and slots. Inspect the item before spending.')
     lines=assignments.pop()
-    return item['rarity'],{k:n for k,n,s in lines},Counter(s for k,n,s in lines)
+    return (item['rarity'],{k:n for k,n,s in lines},Counter(s for k,n,s in lines)), bool(special)
 
 def reverse_item(c,text):
     import recipe_backwards

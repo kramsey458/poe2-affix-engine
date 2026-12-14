@@ -33,6 +33,7 @@ ASSETS = {
     '/app.css': ('app.css', 'text/css; charset=utf-8'),
     '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
     '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
+    '/art.js': ('art.js', 'text/javascript; charset=utf-8'),
     '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
     '/dom.js': ('dom.js', 'text/javascript; charset=utf-8'),
     '/api.js': ('api.js', 'text/javascript; charset=utf-8'),
@@ -286,7 +287,7 @@ def api_progression(c, payload):
     try:
         whole_item.validate_stock(payload.get('stock',{}))
         if not payload.get('stock'): payload.pop('stock',None)
-        result = progression.recommend(c,payload)
+        result = progression.recommend(c,payload,display=True)
         stock = whole_item.validate_stock(payload.get('stock', {}))
         for route in result['routes']:
             route['title'] = route['start'].split(' [finisher')[0].split(':')[0]

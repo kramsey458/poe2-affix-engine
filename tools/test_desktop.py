@@ -109,7 +109,7 @@ class TestAssets(unittest.TestCase):
         self.assertEqual(html.count('<script'), 1)
         scripts = ''.join((desktop.ASSET_DIR / n).read_text(encoding='utf-8') for n, _ in desktop.ASSETS.values() if n.endswith('.js'))
         self.assertEqual(re.findall(r'fetch\(([^,)]+)', scripts), ['PATHS[name]'])
-        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js'})
+        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js', './art.js'})
 
 
 class TestGuards(unittest.TestCase):
@@ -205,9 +205,7 @@ class TestItem(unittest.TestCase):
         self.assertTrue(any('candidate records' in b['text'] for b in out['blockers']))
         self.assertEqual(rows['Grants a sample line that matches nothing']['kind'], 'unresolved')
         self.assertTrue(any(b['level'] == 'block' and 'matches nothing' in b['text'] for b in out['blockers']))
-        self.assertEqual([c['family'] for c in item['iron_checks']], ['LocalPhysicalDamagePercent'])
-        self.assertEqual({e['mark']: e['result'] for e in item['iron_checks'][0]['checks']},
-                         {'Sanguine Iron': 'meets floor only', 'Sovereign Iron': 'meets floor only'})
+        self.assertEqual(item['iron_checks'], [])  # unresolved sample cannot support a floor verdict
         for row in item['rows']:
             if len(row['matches']) > 1:
                 self.assertEqual(row['ambiguity']['records'], len(row['matches']))

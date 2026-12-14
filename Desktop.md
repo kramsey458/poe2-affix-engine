@@ -14,6 +14,12 @@ The command prints an address such as `http://127.0.0.1:8765/`. Open it in a bro
 
 It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python tools/build.py`. It uses the standard library only.
 
+## Find your way around
+
+Choose a task from the sidebar or open **Menu** on a small screen. In **Design an item**, use **Change base** for the item type, base and item level. Click a modifier to change its tier or make it optional. The plan updates automatically. **Load example** replaces your target. **Compare all routes** changes which plan you are reading.
+
+**View full recipe** opens the starting requirements, materials, risks, action order and sources. Check the risks before spending. Expensive starting items and rare rolls can make a short route impractical. **Continue from my result** keeps your target so you can paste the actual outcome.
+
 ## What it shows
 
 | View | State | Source |
@@ -28,11 +34,11 @@ The header shows the research status at all times: internal candidate, patch, sn
 ### Planner
 
 - **Design an item** accepts three to six ordinary affix families and minimum tiers. Test a lower tier or mark an affix optional to see a fallback. The starting lines must exist together. Side control leaves the family, tier and roll uncertain.
-- **Replan after a miss** reuses the objective. Match the base and actual item level and paste complete English PoB item text with an accurate Implicits count. Use the bow sample to see the impact of an unwanted suffix. Expand **Try a quiver before and after a Regal** and switch between the hit and miss to see why preserving a sole removable prefix changes the next decision. These are synthetic states. Ambiguous tiers, special items and many unusual tags can stop the planner.
-- **Reverse a finished item** uses English PoB text. Preserve the crafted tag when available. Partial reconstructions leave specific lines outstanding. A tier substitute may have a different source or roll.
-- **SSF upgrade** accepts the displayed bow damage and attack speed. Set the actual item level available separately from the map tier. Comparisons cover the modeled weapon contribution only. Stock is optional. A route can require materials you do not own.
+- **Continue a craft** reuses the objective. Match the base and actual item level and paste complete English PoB item text with an accurate Implicits count. Use the bow sample to see the impact of an unwanted suffix. Expand **Try a quiver before and after a Regal** and switch between the hit and miss to see why preserving a sole removable prefix changes the next decision. These are synthetic states. Ambiguous tiers, special items and many unusual tags can stop the planner.
+- **Recreate an item** uses English PoB text. Preserve the crafted tag when available. Partial reconstructions leave specific lines outstanding. A tier substitute may have a different source or roll.
+- **Upgrade my bow** accepts the displayed bow damage and attack speed. Set the actual item level available separately from the map tier. Comparisons cover the modeled weapon contribution only. Stock is optional. A route can require materials you do not own.
 
-Expand **Compare bases and item levels** to see which requirement sets the ordinary item-level floor and what each alternative gains or loses. **Forgemark comparison** considers each family separately under the two recorded replacement floors. The same grade can exclude low rolls in one family and leave another family unresolved. It makes no prediction of which family appears.
+Expand **Compare bases and item levels** to see which requirement sets the ordinary item-level floor and what each alternative gains or loses. **Compare Forgemarks** considers each family separately under the two recorded replacement floors. The same grade can exclude low rolls in one family and leave another family unresolved. It makes no prediction of which family appears.
 
 **When can you skip side control?** Suppose the remaining goals fill every open prefix and suffix. Every available side contains a needed slot. Each successful addition consumes one slot and one target on the same side, so the equality survives. A plain addition can never land on an entirely unwanted side along that path. An unwanted family or too-low tier still breaks the full target. In contrast, at two prefixes and two suffixes with just one suffix desired, an unwanted prefix remains possible. The planner handles these states differently. This deduction concerns slot eligibility only. It does not compare family odds or establish an optimal strategy.
 
@@ -119,7 +125,7 @@ Run from the repository root with `discover`. The tests feed raw requests to the
 
 ## Limits
 
-- Not yet looked at in a browser. The page modules were run against real API output with a stub DOM, which checks logic and text, not layout or colour.
+- The interface has been exercised in headless Chromium. Real game execution is a separate question.
 - English item text only. The reader's own limits apply: merged totals, advanced text and special effects can stay unresolved.
 - Any program running on this machine as you can call the loopback API. It is read only, so it can learn nothing beyond what the repository already holds.
 - One thread per request and no rate limit. Fine for one local user.

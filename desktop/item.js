@@ -2,10 +2,12 @@
 import { h, clear, link, chip, chips, notice, sideName, tableName } from './dom.js';
 
 const KIND = {
-  candidate: ['Candidate match', 'ice'],
-  unresolved: ['Unresolved', 'block'],
-  separate: ['Not an explicit line', 'quiet'],
+  candidate: ['Possible match', 'ice'],
+  unresolved: ['No match', 'block'],
+  separate: ['Set aside', 'quiet'],
 };
+// Technical data sits behind a labelled native disclosure.
+const more = (label, ...kids) => h('details', { class: 'more' }, h('summary', null, label), kids);
 const STATUS_KIND = {
   'ordinary threshold met': 'ice',
   'below ordinary threshold': 'block',
@@ -26,33 +28,40 @@ function fact(label, value) {
 function summary(data) {
   const { item, counts } = data;
   const b = item.base;
+  const ordinary = b.status === 'ordinary';
   return h('section', { class: 'card' },
     h('div', { class: 'card-head' },
       h('h3', null, b.name),
       chip(item.rarity, 'quiet'),
-      chip(b.status === 'ordinary' ? 'ordinary base' : `base: ${b.status || 'unaudited'}`, b.status === 'ordinary' ? 'ice' : 'warn'),
+      ordinary ? null : chip(`base: ${b.status || 'unaudited'}`, 'warn'),
       item.flags.map((f) => chip(f, 'warn'))),
     h('dl', { class: 'facts' },
       fact('Item level', String(item.ilvl)),
-      fact('Affix table', tableName(item.slot)),
-      fact('Base type', [b.category, b.subtype].filter(Boolean).join(' · ')),
-      fact('Base drop level', b.db_drop_level || 'unaudited'),
-      fact('Patch snapshot', item.patch),
-      fact('Lines read', `${counts.lines} (${counts.candidate} matched, ${counts.unresolved} unresolved, ${counts.separate} separate)`)),
-    h('p', { class: 'id' }, b.base_id),
-    h('p', { class: 'links' }, link(b.db_page, 'Base on PoE2DB')),
-    h('p', { class: 'fine' }, item.scope));
+      fact('Item type', tableName(item.slot)),
+      fact('Lines read', String(counts.lines)),
+      fact('Possible matches', String(counts.candidate)),
+      fact('No match', String(counts.unresolved)),
+      fact('Set aside', String(counts.separate))),
+    more('Item data and limits of this reading',
+      h('dl', { class: 'facts' },
+        fact('Base type', [b.category, b.subtype].filter(Boolean).join(' · ')),
+        fact('Base status', b.status || 'unaudited'),
+        fact('Base drop level', b.db_drop_level || 'unaudited'),
+        fact('Patch snapshot', item.patch)),
+      h('p', { class: 'id' }, b.base_id),
+      h('p', { class: 'links' }, link(b.db_page, 'Base on PoE2DB')),
+      h('p', { class: 'fine' }, item.scope)));
 }
 
 function blockers(data) {
   const list = data.blockers;
   return h('section', { class: 'card' },
-    h('div', { class: 'card-head' }, h('h3', null, 'Blockers and checks'),
+    h('div', { class: 'card-head' }, h('h3', null, 'Things to check'),
       chip(String(list.length), list.some((b) => b.level === 'block') ? 'block' : list.length ? 'warn' : 'quiet')),
     list.length
       ? h('ul', { class: 'blockers' }, list.map((b) => h('li', { class: 'blocker blocker-' + b.level },
         h('span', { class: 'tag' }, b.level === 'block' ? 'Blocks' : 'Check'), h('span', null, b.text))))
-      : h('p', { class: 'muted' }, 'None raised by the reader. This is not approval of the item or of any craft.'));
+      : h('p', { class: 'muted' }, 'Nothing was flagged. That is not approval of the item or of any craft.'));
 }
 
 function match(m) {
@@ -70,46 +79,53 @@ function match(m) {
 function line(row) {
   const [label, kind] = KIND[row.kind] || [row.kind, 'warn'];
   const a = row.ambiguity;
+  const n = row.matches.length;
+  const only = n === 1 ? row.matches[0] : null;
+  // Any level-gate status other than a plain pass stays visible on the line itself.
+  const flags = [...new Set(row.matches.map((m) => m.status))].filter((s) => STATUS_KIND[s] !== 'ice');
   return h('article', { class: 'line line-' + row.kind },
     h('div', { class: 'line-head' },
       h('p', { class: 'line-text' }, row.text),
       chips(row.tags, 'warn'),
-      chip(label, kind)),
+      chip(label, kind),
+      flags.map((s) => chip(s, STATUS_KIND[s] || 'warn'))),
+    only && h('p', { class: 'fine' }, `${only.name} · ${sideName(only.side)} · modifier level ${only.level}`),
     a && h('p', { class: 'ambiguity' },
-      h('strong', null, `Ambiguous: ${a.records} candidate records. `),
-      `Modifier levels ${a.levels.join(', ')}. Sources: ${a.pools.map((p) => (p === 'normal' ? 'ordinary' : p)).join(', ')}. `,
-      a.families.length > 1 ? `Families: ${a.families.join(', ')}. ` : '',
+      h('strong', null, `${a.records} possible modifiers. `),
       'The text alone cannot say which one this line is.'),
     row.kind === 'unresolved' && h('p', { class: 'fine' },
-      'No single catalogue record matches this text. It may be merged from two modifiers, advanced text, a special effect or unsupported.'),
-    row.kind === 'separate' && h('p', { class: 'fine' }, 'Implicit, enchant or rune line. Kept out of explicit affix matching.'),
-    row.matches.length > 0 && h('div', { class: 'scroll' }, h('table', { class: 'grid' },
-      h('thead', null, h('tr', null, ['Level gate', 'Source', 'Side', 'Mod level', 'Name and family', 'Catalogue range', 'Tags', 'Link']
-        .map((t) => h('th', { scope: 'col' }, t)))),
-      h('tbody', null, row.matches.map(match)))));
+      'No single modifier matches this text. It may combine two modifiers, use advanced text, be a special effect, or not be covered.'),
+    row.kind === 'separate' && h('p', { class: 'fine' }, 'Implicit, enchant or rune line. Not matched against explicit modifiers.'),
+    n > 0 && more(n === 1 ? 'Modifier details' : `Show all ${n} possible modifiers`,
+      a && h('p', { class: 'fine' },
+        `Modifier levels ${a.levels.join(', ')}. Sources: ${a.pools.map((p) => (p === 'normal' ? 'ordinary' : p)).join(', ')}. `,
+        a.families.length > 1 ? `Families: ${a.families.join(', ')}.` : ''),
+      h('div', { class: 'scroll' }, h('table', { class: 'grid' },
+        h('thead', null, h('tr', null, ['Level check', 'Source', 'Side', 'Modifier level', 'Name and family', 'Catalogue range', 'Tags', 'Link']
+          .map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', null, row.matches.map(match))))));
 }
 
+// Floor checks for fractured lines. Nothing is shown when the reader ran none.
 function iron(checks) {
-  if (!checks.length) {
-    return h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h3', null, 'Iron and mark floor checks'), chip('none', 'quiet')),
-      h('p', { class: 'muted' }, 'Runs only for lines tagged fractured that match an ordinary tier on an ordinary base.'));
-  }
+  if (!checks.length) return null;
   return h('section', { class: 'card' },
-    h('div', { class: 'card-head' }, h('h3', null, 'Iron and mark floor checks'), chip('tier gate only', 'warn')),
-    h('p', { class: 'fine' }, 'Tests the modifier level floor for a hypothetical single reveal. It says nothing about where the line came from.'),
+    h('div', { class: 'card-head' }, h('h3', null, 'Fractured line floor checks'), chip('tier gate only', 'warn')),
+    h('p', { class: 'fine' }, 'Checks one thing: whether the modifier level meets each material\'s floor for a hypothetical single reveal. It says nothing about where the line came from.'),
     checks.map((c) => h('div', { class: 'iron' },
       h('p', { class: 'line-text' }, c.text),
-      h('p', { class: 'fine' }, `${c.family} · modifier level ${c.mod_level}. ${c.assumption}`),
-      h('div', { class: 'scroll' }, h('table', { class: 'grid' },
-        h('thead', null, h('tr', null, ['Material', 'Floor', 'Family tiers at or above floor', 'Result', 'Links']
-          .map((t) => h('th', { scope: 'col' }, t)))),
-        h('tbody', null, c.checks.map((e) => h('tr', null,
-          h('td', null, e.mark),
-          h('td', { class: 'num' }, String(e.floor)),
-          h('td', { class: 'num' }, e.tiers_at_or_above_floor.length ? e.tiers_at_or_above_floor.join(', ') : 'none'),
-          h('td', null, chip(e.result, IRON_KIND[e.result] || 'warn')),
-          h('td', null, link(e.source, 'Material'), ' ', link(e.rule, 'Floor rule'))))))))));
+      h('p', { class: 'hyp' }, c.checks.map((e) => chip(`${e.mark}: ${e.result}`, IRON_KIND[e.result] || 'warn'))),
+      more('Floor details',
+        h('p', { class: 'fine' }, `${c.family} · modifier level ${c.mod_level}. ${c.assumption}`),
+        h('div', { class: 'scroll' }, h('table', { class: 'grid' },
+          h('thead', null, h('tr', null, ['Material', 'Floor', 'Family tiers at or above floor', 'Result', 'Links']
+            .map((t) => h('th', { scope: 'col' }, t)))),
+          h('tbody', null, c.checks.map((e) => h('tr', null,
+            h('td', null, e.mark),
+            h('td', { class: 'num' }, String(e.floor)),
+            h('td', { class: 'num' }, e.tiers_at_or_above_floor.length ? e.tiers_at_or_above_floor.join(', ') : 'none'),
+            h('td', null, chip(e.result, IRON_KIND[e.result] || 'warn')),
+            h('td', null, link(e.source, 'Material'), ' ', link(e.rule, 'Floor rule')))))))))));
 }
 
 const POOL = { normal: 'ordinary', essence: 'essence', perfect_essence: 'perfect essence', desecrated: 'desecrated' };
@@ -284,10 +300,13 @@ function comparison(s, item, list) {
   const covered = new Set(sets.flatMap((set) => set.flatMap((m) => m.parts.map((p) => p.row))));
   const loose = arr(item.rows).filter((r, i) => r.kind !== 'separate' && !covered.has(i));
 
-  return [
-    loose.length > 0 && h('ul', { class: 'blockers' }, loose.map((r) =>
+  return {
+    loose: loose.length > 0 && h('ul', { class: 'blockers' }, loose.map((r) =>
       note('Check', 'check', `"${r.text}" is not explained by any hypothesis shown.`))),
-
+    plain: n > 1
+      ? `${n} possible readings shown. ${plural(shared.length, 'modifier')} ${shared.length === 1 ? 'is' : 'are'} the same in all of them.`
+      : `One possible reading shown, with ${plural(shared.length, 'modifier')}.`,
+    parts: [
     h('div', { class: 'iron' },
       h('p', { class: 'hyp' }, 'Prefix and suffix occupancy', limit ? chip(`limit ${limit} per side`, 'quiet') : chip('limit not known', 'warn')),
       table(['Hypothesis', 'Prefixes', 'Suffixes', 'Differs from the others in', 'Fractured marker on'],
@@ -328,7 +347,8 @@ function comparison(s, item, list) {
           const own = ls.filter((l) => !sameLine(l));
           return own.length ? [group(LINE_HEADS.length, `Hypothesis ${i + 1}`), own.map(lineRows)] : null;
         }))),
-  ];
+    ],
+  };
 }
 
 // Output of the reader's structural model. Shown as stated, never as a crafting history.
@@ -340,18 +360,22 @@ function structure(s, item) {
   const list = arr(s.explanations).filter((e) => e && typeof e === 'object');
   const fitNote = FIT_NOTE[s.ordinary_fit_status];
   const cut = s.status === 'truncated' && s.ordinary_fit_status !== 'truncated';
+  const view = list.length > 0 ? comparison(s, item, list) : null;
   return h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('h3', null, 'Structural hypotheses'), chip(label, kind),
       list.length ? chip(`${list.length} shown`, 'quiet') : null),
-    h('p', { class: 'fine' }, 'Ways the displayed lines could divide into modifiers under the reader\'s model. Not a crafting history, an order or a plan.'),
+    h('p', { class: 'fine' }, 'Possible ways the lines on this item split into modifiers. Not a crafting history, an order or a plan.'),
     h('ul', { class: 'blockers' },
       !list.length && note('Held', 'block', 'No decomposition is shown. The reader held this item or found no complete assignment. Other origins remain open.'),
       fitNote && note(...fitNote),
       cut && note('Partial', 'check', 'The list is cut short. "Shared" means shared by the hypotheses shown.'),
       [...new Set(arr(s.warnings))].map((w) => note('Check', 'check', w))),
     s.magic_start_withheld && h('p', { class: 'fine' }, 'The reader also produced a magic-start record. This prototype does not show it.'),
-    list.length > 0 && comparison(s, item, list),
-    tagOrigins(item, s));
+    view && view.loose,
+    view && h('p', null, view.plain),
+    more(view ? 'Technical breakdown: slots used, tiers and roll ranges' : 'Technical breakdown: source tags',
+      view && view.parts,
+      tagOrigins(item, s)));
 }
 
 export function renderItem(data) {
@@ -359,7 +383,7 @@ export function renderItem(data) {
     summary(data),
     blockers(data),
     h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h3', null, 'Identified lines'),
+      h('div', { class: 'card-head' }, h('h3', null, 'Line by line'),
         data.counts.ambiguous ? chip(`${data.counts.ambiguous} ambiguous`, 'warn') : null),
       data.item.rows.length ? data.item.rows.map(line) : h('p', { class: 'muted' }, 'No modifier lines after the item level.')),
     structure(data.item.structure, data.item),
@@ -368,13 +392,13 @@ export function renderItem(data) {
 
 export function mountItem(root, ctx) {
   const text = h('textarea', { id: 'item-text', rows: 16, spellcheck: 'false', maxlength: 24000,
-    placeholder: 'Paste one item in English. Copy it in game with Ctrl+C, or from Path of Building.' });
+    placeholder: 'Hover the item in game, press Ctrl+C, then paste here. Path of Building item text also works.' });
   const baseId = h('input', { id: 'item-base', type: 'text', maxlength: 200, autocomplete: 'off', spellcheck: 'false',
-    placeholder: 'Only if the reader reports an ambiguous base' });
+    placeholder: 'Base metadata ID' });
   const sampleNote = h('p', { class: 'fine', hidden: true });
   const out = h('div', { class: 'output', 'aria-live': 'polite' },
-    h('p', { class: 'empty' }, 'Paste an item and press Read item. Each line is matched on its own against the catalogue.'));
-  const go = h('button', { type: 'submit', class: 'primary' }, 'Read item');
+    h('p', { class: 'empty' }, 'Paste an item, then press Inspect item.'));
+  const go = h('button', { type: 'submit', class: 'primary' }, 'Inspect item');
 
   async function read(event) {
     event.preventDefault();
@@ -414,16 +438,17 @@ export function mountItem(root, ctx) {
   text.addEventListener('input', () => { sampleNote.hidden = true; });
   root.append(h('div', { class: 'split' },
     h('form', { class: 'card input', onsubmit: read, novalidate: true },
-      h('h2', null, 'Item reader'),
       h('label', { for: 'item-text' }, 'Item text'),
       text,
       sampleNote,
-      h('label', { for: 'item-base' }, 'Base metadata ID ', h('span', { class: 'muted' }, '(optional)')),
-      baseId,
       h('div', { class: 'actions' },
         go,
-        h('button', { type: 'button', onclick: sample }, 'Load synthetic sample'),
+        h('button', { type: 'button', onclick: sample }, 'Try an example'),
         h('button', { type: 'button', class: 'ghost', onclick: reset }, 'Clear')),
-      h('p', { class: 'fine' }, 'English only. One item at a time. Displayed totals can combine several modifiers, so a match is a candidate, never a history.')),
+      h('p', { class: 'fine' }, 'English only, one item at a time. One line can combine several modifiers, so a match is a possibility, never a history of the item.'),
+      more('Base not recognised?',
+        h('p', { class: 'fine' }, 'Only needed when the result says the base is ambiguous. Enter the base metadata ID it lists.'),
+        h('label', { for: 'item-base' }, 'Base metadata ID ', h('span', { class: 'muted' }, '(optional)')),
+        baseId)),
     out));
 }

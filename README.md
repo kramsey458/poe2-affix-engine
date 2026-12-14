@@ -17,7 +17,7 @@ python tools/build.py
 python tools/desktop.py --port 0 --open
 ```
 
-Try **Design an item** with the four-affix bow. Compare which two affixes must already be on the magic base and which line is left to chance. Under **Replan after a miss**, load the four-affix scenario. The extra mana suffix changes how much room remains. **Reverse a finished item** separates possible sources from substitutes. **SSF upgrade** compares a bow with candidate replacements under an item-level ceiling.
+Try **Design an item** with the four-affix bow. Compare which two affixes must already be on the magic base and which line is left to chance. Under **Continue a craft**, load the four-affix scenario. The extra mana suffix changes how much room remains. **Recreate an item** separates possible sources from substitutes. **Upgrade my bow** compares a bow with candidate replacements under an item-level ceiling.
 
 This is a research prototype. The candidate routes assume the specified starting item already exists. Material counts cover the modeled path and exclude the cost of finding the start and repeated misses. The program has no game account connection. See [the workbench guide](Desktop.md) for formats and limits.
 

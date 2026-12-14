@@ -1,6 +1,7 @@
 // Planner panel: design or replan an item, reverse a finished item, or plan an SSF upgrade.
 // Everything shown comes from ctx.api. No odds are computed or estimated here.
-import { h, clear, link, chip, notice, sideName, tableName } from './dom.js';
+import { h, clear, link, chip, notice, sideName, icon, popup, action } from './dom.js';
+import { illustration } from './art.js';
 
 const MIN_GOALS = 3;
 const MAX_GOALS = 6;
@@ -21,15 +22,15 @@ const SAMPLE_DISPLAY = [
   'Physical Damage: 85-130', 'Attacks per Second: 1.25', '--------', 'Item Level: 70',
 ].join('\n');
 const MODES = [
-  { id: 'design', label: 'Design an item', hint: 'Pick 3 to 6 affixes, get routes to the full item.' },
+  { id: 'design', label: 'Design an item', hint: 'Select three to six modifiers.' },
   { id: 'replan', label: 'Replan after a miss', hint: 'Same objective, from the item as it is now.' },
   { id: 'reverse', label: 'Reverse a finished item', hint: 'Paste a finished item, see how to make it.' },
   { id: 'upgrade', label: 'SSF upgrade', hint: 'Routes forward from the bow you have.' },
 ];
 const IDLE = {
-  design: 'Choose the affixes you want and press Plan item.',
+  design: 'Choose three to six modifiers to see a plan.',
   replan: 'Paste the item as it is now, keep the objective, and press Replan.',
-  reverse: 'Paste a finished item and press Reverse item, or load the sample.',
+  reverse: 'Paste a finished item or load the example to see possible recipes.',
   upgrade: 'Paste your current bow and press Plan upgrade, or load the sample.',
 };
 
@@ -67,65 +68,26 @@ function routeText(r, n) {
   ].filter((x) => x !== null).join('\n');
 }
 
-function shortCell(r) {
-  if (r.shortfall === undefined || r.shortfall === null) return h('span', { class: 'muted' }, 'not reported');
-  const s = dict(r.shortfall).filter(([, n]) => Number(n) > 0);
-  return s.length ? chip(`${total(s)} short in ${plural(s.length, 'material')}`, 'block') : chip('none reported', 'ice');
-}
-
-function routeCard(r, n, many) {
-  const steps = arr(r.steps).map(String);
-  const mats = dict(r.materials);
-  const short = new Map(dict(r.shortfall));
-  const hasShort = r.shortfall !== undefined && r.shortfall !== null;
-  const names = [...new Set([...mats.map(([k]) => k), ...short.keys()])];
-  const need = new Map(mats);
-  const links = arr(r.links).filter(Boolean).map(String);
-  const copyBtn = h('button', { type: 'button', class: 'ghost pl-copy' }, 'Copy route');
-  copyBtn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(routeText(r, n));
-      copyBtn.textContent = 'Copied';
-    } catch {
-      copyBtn.textContent = 'Copy not available';
-    }
-    setTimeout(() => { copyBtn.textContent = 'Copy route'; }, 1600);
+function routeCard(r,n) {
+  const copy=action('Copy recipe', 'layers', async()=>{
+    try{await navigator.clipboard.writeText(routeText(r,n));copy.textContent='Copied';}
+    catch{copy.textContent='Copy unavailable';}
+    setTimeout(()=>{copy.textContent='Copy recipe';},1800);
   });
-
-  return h('article', { class: 'card pl-route', tabindex: -1 },
-    h('div', { class: 'card-head' },
-      many ? chip(`Route ${n}`, 'ice') : null,
-      chip(r.grade || 'Research candidate', 'warn'),
-      h('h3', { class: 'pl-route-title' }, r.title ? String(r.title) : many ? 'Alternative route' : 'Route'),
-      chip(plural(steps.length, 'step'), 'quiet'),
-      mats.length ? chip(`${total(mats)} materials`, 'quiet') : null,
-      hasShort ? shortCell(r) : null,
-      copyBtn),
-    h('dl', { class: 'pl-ends' },
-      h('div', null, h('dt', null, 'Start'), h('dd', null, r.start ? String(r.start) : h('span', { class: 'muted' }, 'not stated'))),
-      h('div', null, h('dt', null, 'Result'), h('dd', null, r.result ? String(r.result) : h('span', { class: 'muted' }, 'not stated')))),
-    h('div', { class: 'pl-body' },
-      h('div', { class: 'pl-steps-col' },
-        h('p', { class: 'pl-label' }, 'Steps'),
-        steps.length ? h('ol', { class: 'pl-steps' }, steps.map((s) => h('li', null, s)))
-          : h('p', { class: 'muted' }, 'No steps were returned for this route.')),
-      h('div', { class: 'pl-mats-col' },
-        h('p', { class: 'pl-label' }, 'Materials'),
-        names.length
-          ? h('table', { class: 'grid pl-mats' },
-            h('thead', null, h('tr', null,
-              h('th', { scope: 'col' }, 'Material'), h('th', { scope: 'col', class: 'pl-n' }, 'Needed'),
-              hasShort ? h('th', { scope: 'col', class: 'pl-n' }, 'Short by') : null)),
-            h('tbody', null, names.map((name) => {
-              const miss = Number(short.get(name)) || 0;
-              return h('tr', { class: miss > 0 ? 'pl-short' : null },
-                h('td', null, name),
-                h('td', { class: 'num pl-n' }, need.has(name) ? String(need.get(name)) : ''),
-                hasShort ? h('td', { class: 'num pl-n' }, miss > 0 ? String(miss) : '') : null);
-            })))
-          : h('p', { class: 'muted' }, 'None listed.'))),
-    r.risk ? h('p', { class: 'pl-risk' }, h('strong', null, 'Risk '), String(r.risk)) : null,
-    links.length ? h('p', { class: 'links pl-links' }, links.map((u) => link(u, linkLabel(u)) || h('span', { class: 'muted' }, u))) : null);
+  const o=r.outline;
+  const start=o&&!o.owned?h('div',null,h('p',null,'Find a '+o.rarity+' '+o.base+' with these modifiers together or better.'),
+    h('ul',null,o.start.map(line=>h('li',null,line))),h('p',{class:'fine'},r.start.split('. ')[0])):h('p',null,r.start);
+  const materialList=dict(r.materials).map(([name,count])=>
+    h('li',null,count+' × '+name,r.shortfall?.[name]?h('strong',{class:'roll-text'},' · missing '+r.shortfall[name]):null));
+  const clean=s=>String(s).replace(/(\d)P\s*\/?\s*(\d)S\b/g,(_,a,b)=>plural(+a,'prefix').replace('prefixs','prefixes')+' and '+plural(+b,'suffix').replace('suffixs','suffixes'));
+  return h('section',{class:'flow instructions'},
+    h('div',{class:'row'},h('h3',null,r.title||'Possible route'),copy),
+    h('div',null,h('h4',null,'Starting item'),start),
+    materialList.length?h('div',null,h('h4',null,'Materials for one attempt'),h('ul',null,materialList)):null,
+    h('div',{class:'pl-risk'},h('strong',null,'Before you spend'),h('p',null,r.risk||'This route is still under review.')),
+    h('div',null,h('h4',null,'Steps'),h('ol',{class:'guide'},r.steps.map(step=>h('li',null,clean(step))))),
+    h('details',{class:'more'},h('summary',null,'Expected result and sources'),
+      h('p',null,r.result),h('div',{class:'links'},arr(r.links).map(u=>link(u,linkLabel(u))))));
 }
 
 function basePanel(data) {
@@ -134,7 +96,7 @@ function basePanel(data) {
     h('summary', null, 'Compare bases and item levels'),
     h('p', {class:'pl-summary'}, data.summary),
     arr(data.routes).map((r, i) => h('details', {class:'pl-base', open: i === 0},
-      h('summary', null, r.title, r.min_ilvl ? ' · minimum item level ' + r.min_ilvl : ''),
+      h('summary', null, r.title, r.min_ilvl && !r.excludes?.length ? ' · minimum item level ' + r.min_ilvl : ''),
       h('p', null, r.start),
       h('ul', null, arr(r.steps).map(step => h('li', null, step))),
       h('p', null, r.result),
@@ -146,7 +108,7 @@ function basePanel(data) {
 function forgePanel(data) {
   if (!data) return null;
   return h('details', {class:'card pl-analysis'},
-    h('summary', null, data.title + ' · conditional tier outcomes'),
+    h('summary', null, 'Compare Forgemarks'),
     h('p', {class:'fine'}, data.note),
     h('div', {class:'scroll'}, h('table', {class:'grid'},
       h('thead', null, h('tr', null, ['Target', ...data.columns].map(x => h('th', {scope:'col'}, x)))),
@@ -157,52 +119,90 @@ function forgePanel(data) {
     h('div', {class:'links'}, data.sources.map(u => link(u, linkLabel(u)))));
 }
 
-function renderResult(data, title, onMaterials) {
-  data = data && typeof data === 'object' ? data : {};
-  const routes = arr(data.routes).filter((r) => r && typeof r === 'object');
-  const warnings = [...new Set(arr(data.warnings).map(String).filter(Boolean))];
-  const many = routes.length > 1;
-  const cards = routes.map((r, i) => {
-    const card = routeCard(r, i + 1, many);
-    if (!String(r.grade || '').startsWith('Experiment')) return card;
-    return h('details', {class:'card pl-analysis', tabindex:-1},
-      h('summary', null, 'Held experiment · ' + r.title),
-      h('p', {class:'pl-risk'}, r.risk), card);
-  });
-  const names = [...new Set(routes.filter(r => !String(r.grade || '').startsWith('Experiment')).flatMap((r) => [...dict(r.materials), ...dict(r.shortfall)].map(([k]) => k)))];
-  const jump = (i) => { cards[i].scrollIntoView({ block: 'start' }); cards[i].focus({ preventScroll: true }); };
-
-  return h('div', { class: 'results' },
-    h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h3', null, title),
-        chip(routes.length ? plural(routes.length, 'route') : 'no route', routes.length ? 'ice' : 'block'),
-        warnings.length ? chip(plural(warnings.length, 'warning'), 'warn') : null),
-      data.summary ? h('p', { class: 'pl-summary' }, String(data.summary)) : null,
-      warnings.length ? h('ul', { class: 'blockers' }, warnings.map((w) =>
-        h('li', { class: 'blocker blocker-check' }, h('span', { class: 'tag' }, 'Check'), h('span', null, w)))) : null,
-      !routes.length ? h('p', { class: 'muted' }, 'No route was returned. Nothing here should be read as a recipe.') : null,
-      h('p', { class: 'fine' }, 'Paths are hypotheses. Materials assume no misses. Ordering is not expected cost or likelihood of success.'),
-      names.length ? h('div', { class: 'actions' },
-        h('button', { type: 'button', onclick: () => onMaterials(names, true) }, 'Add these materials to my stock list')) : null),
-    basePanel(data.bases),
-    forgePanel(data.forge),
-    many ? h('details', { class: 'card pl-analysis' },
-      h('summary', null, 'Compare all routes side by side'),
-      h('div', { class: 'scroll' }, h('table', { class: 'grid pl-over' },
-        h('thead', null, h('tr', null, ['Route', 'Starts from', 'Steps', 'Materials', 'Short of stock', 'Risk']
-          .map((t) => h('th', { scope: 'col' }, t)))),
-        h('tbody', null, routes.map((r, i) => {
-          const mats = dict(r.materials);
-          return h('tr', null,
-            h('th', { scope: 'row' }, h('button', { type: 'button', class: 'pl-jump', onclick: () => jump(i) },
-              `Route ${i + 1}${r.title ? ': ' + r.title : ''}`)),
-            h('td', null, r.start ? String(r.start) : ''),
-            h('td', { class: 'num' }, String(arr(r.steps).length)),
-            h('td', { class: 'num' }, mats.length ? `${total(mats)} in ${plural(mats.length, 'kind')}` : 'none'),
-            h('td', null, shortCell(r)),
-            h('td', { class: 'pl-over-risk' }, r.risk ? String(r.risk) : ''));
-        }))))) : null,
-    cards);
+function renderResult(data,title,addMaterials,ctx) {
+  const routes=arr(data.routes), warnings=arr(data.warnings);
+  const wrap=h('div',{class:'results'});
+  const other=h('div',{class:'support'});
+  if(data.bases)other.append(basePanel(data.bases));
+  if(data.forge)other.append(forgePanel(data.forge));
+  const notes=h('div',{class:'flow'},h('p',null,data.summary),warnings.map(w=>h('p',null,w)));
+  const check=action('Assumptions and limits','info',()=>popup('Assumptions and limits',notes),'subtle');
+  if(!routes.length){
+    wrap.append(h('div',{class:'card flow'},h('h2',null,'No matching route'),notes),other);return wrap;
+  }
+  const panel=h('section',{class:'card route-panel'});
+  const heading=r=>r.title?.split(' · roll ')[0]||'Possible craft';
+  function compare(){
+    const contents=h('div',{class:'flow'},h('p',{class:'fine'},'Compare the starting item and the rolls still needed. Order does not indicate success rate.'));
+    const d=popup('Choose a route',contents);
+    routes.forEach((r,i)=>{
+      const o=r.outline;
+      const entry=h('button',{type:'button',class:'pick-route',onclick:()=>{show(i);d.close();}},
+        h('strong',null,(i+1)+'. '+heading(r)),
+        o?h('span',null,(o.owned?'Already on your item':'Start with')+' · '+(o.start.join('  /  ')||o.base)):h('span',null,r.start),
+        o?.random.length?h('span',{class:'roll-text'},'Roll for '+o.random.join('  /  ')):null,
+        h('small',null,[r.grade||'Research only',...dict(r.materials).map(([k,n])=>n+' × '+k)].join(' · ')));
+      contents.append(entry);
+    });
+  }
+  function show(i){
+    const r=routes[i], o=r.outline, count=routes.length;
+    const mats=dict(r.materials), short=dict(r.shortfall).filter(([k,n])=>n>0);
+    const held=/Experiment|Held/.test(r.grade||'');
+    const stop=r.grade==='Stop'||!mats.length;
+    const body=h('div',{class:'road'});
+    function stage(label,items,type=''){
+      body.append(h('div',{class:'stage '+type},
+        h('div',{class:'bullet'},type==='random'?icon('dice'):String(body.children.length+1)),
+        h('div',null,h('h3',null,label),items.map(s=>h('p',null,s)))));
+    }
+    if(o){
+      stage(o.owned?'Keep your existing modifiers':'Start with a '+o.rarity+' '+o.base,o.start.length?o.start:[r.start]);
+      if(o.via)stage('Use '+o.via,[o.added]);
+      if(o.random.length)stage('Roll for '+plural(o.random.length,'remaining modifier'),o.random,'random');
+      if(!o.random.length&&!o.via)stage('Target reached',['No further additions needed.']);
+    }else if(r.preview){
+      const a=r.preview;
+      const word=a.total_only?'Cold damage unknown':({UPGRADE:'Higher Ice Shot damage from the bow',WORSE:'Lower Ice Shot damage from the bow',DEPENDS:'Depends on the rolls'})[a.verdict];
+      body.append(h('div',{class:'brief flow'},h('h3',null,word),h('p',null,'Start with '+a.start+'.'),
+        h('div',{class:'scroll'},h('table',{class:'grid metrics'},h('thead',null,h('tr',null,['Per second','Current','Candidate'].map(x=>h('th',null,x)))),
+          h('tbody',null,a.rows.map(([name,cur,next])=>h('tr',null,h('td',null,name.replace('Ice Shot arrow cold input/s','Arrow cold').replace('Ice Shot one-shard cold input/s','One shard cold').replace('weapon pDPS','Physical DPS').replace('weapon total DPS','Total DPS')),h('td',null,cur),h('td',null,next)))))),
+        h('p',{class:'fine'},'Weapon contribution only. Your character and other gear can change the result.'+(a.outside?' Unmodeled lines on your bow: '+a.outside+'.':''))));
+    }else{
+      const rebuilt=r.result?.match(/Rebuilds [^.]+\./)?.[0];
+      body.append(h('div',{class:'brief'},h('h3',null,stop?(/^Stop/.test(r.title)?'Stop this route':'Keep your item'):heading(r)),h('p',null,r.start),
+        h('p',null,stop?r.steps[0]:rebuilt||r.result)));
+      if(held)body.append(notice(r.risk,'warn'));
+    }
+    const full=()=>{
+      const details=h('div',{class:'planner flow'},
+        routeCard(r,i+1,false),h('details',{class:'more'},h('summary',null,'Assumptions and limits'),notes.cloneNode(true)));
+      const d=popup(stop?'Decision details':'Full recipe',details,'wide');
+      if(mats.length&&title!=='Reverse'&&!held)details.append(action('Check my materials','box',()=>{
+        d.close();addMaterials(mats.map(([k])=>k),true);
+      }));
+      if(title==='Plan'&&!held)details.append(action('Continue from my result','rotate',()=>{d.close();ctx.go('replan');}));
+    };
+    const nav=(dir,sym,label)=>h('button',{type:'button',class:'bare','aria-label':label,onclick:()=>show((i+dir+count)%count)},icon(sym));
+    const rollCount=o?.random.length;
+    const caption=held?'Held experiment. Do not spend on a keeper.':stop?'No material spend suggested.':
+      rollCount>0?'The roll can miss. Costs assume every roll succeeds.':
+      o?'The tier is fixed in this model. Exact values can vary.':'Research only. Check the full details before spending.';
+    clear(panel).append(...[
+      h('div',{class:'row plan-cap'},h('h2',null,title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible recipes':'Crafting plan'),
+        count>1?h('div',{class:'pager'},nav(-1,'next','Previous route'),h('button',{type:'button',class:'bare',onclick:compare},(i+1)+' of '+count),nav(1,'next','Next route')):null),
+      title==='Upgrade'?h('details',{class:'more'},h('summary',null,'Your bow and the comparison'),h('p',null,data.summary),warnings.map(x=>h('p',null,x))):null,
+      /^Restart on a spare|^Mandatory targets only|^Tier-equivalent target/.test(r.title||'') ?
+        notice(r.title.startsWith('Restart')?'Start again on a spare. Keep your current item.':r.title.startsWith('Mandatory')?'This plan skips your optional modifiers.':'Alternative source. Tiers can match with different rolls.', 'warn') : null,
+      body,
+      mats.length?h('section',{class:'supplies'},h('h3',null,'Materials for one attempt'),mats.map(([name,n])=>
+        h('div',{class:'cost'},icon('gem'),h('span',null,name),h('b',null,'× '+n))),
+        short.length?h('p',{class:'roll-text'},'Missing '+short.map(([k,n])=>n+' × '+k).join(', ')):null):null,
+      h('div',{class:'advice'},icon('info'),h('span',null,caption)),
+      h('button',{type:'button',class:'primary full',onclick:full},held?'Inspect experiment':stop?'See why':'View full recipe',icon('arrow')),
+      count>1?action('Compare all '+count+' routes','layers',compare,'subtle compare-all'):null].filter(Boolean));
+  }
+  show(0);wrap.append(panel,other,check);return wrap;
 }
 
 export function mountPlanner(root, ctx) {
@@ -213,10 +213,10 @@ export function mountPlanner(root, ctx) {
   const outs = {};
   for (const m of MODES) {
     const stale = h('p', { class: 'notice pl-stale', hidden: true }, 'Inputs changed since this result. Run it again to update.');
-    const body = h('div', { class: 'pl-out-body' }, h('p', { class: 'empty' }, IDLE[m.id]));
+    const body = h('div', { class: 'pl-out-body' }, h('div',{class:'empty'},icon('layers'),h('p',null,IDLE[m.id])));
     outs[m.id] = { stale, body, has: false, seq: 0, box: h('div', { class: 'output pl-out', hidden: true }, stale, body) };
   }
-  const touch = (...modes) => { for (const m of modes) outs[m].stale.hidden = !outs[m].has; };
+  const touch = (...modes) => { for (const m of modes) { const o=outs[m];o.seq++;o.stale.hidden=!o.has;if(!o.has)clear(o.body).append(h('p',{class:'empty'},IDLE[m])); } if(state.mode!=='design')root.querySelectorAll('button[type=submit]').forEach(b=>b.disabled=false); };
 
   async function run(mode, btn, busy, title, call) {
     const out = outs[mode];
@@ -228,9 +228,10 @@ export function mountPlanner(root, ctx) {
       const data = await call();
       if (seq !== out.seq) return;
       out.has = true;
-      clear(out.body).append(renderResult(data, title, addMaterials));
+      clear(out.body).append(renderResult(data, title, addMaterials, ctx));
       const names = arr(data && data.routes).flatMap((r) => [...dict(r && r.materials), ...dict(r && r.shortfall)].map(([k]) => k));
       addMaterials(names, false);
+      if(mode!=='design' && mode===state.mode && window.innerWidth<=820)out.box.scrollIntoView({block:'start'});
     } catch (err) {
       if (seq !== out.seq) return;
       out.has = false;
@@ -245,12 +246,12 @@ export function mountPlanner(root, ctx) {
   const stockRows = h('div', { class: 'pl-stock-rows' });
   const stockCount = h('span', { class: 'muted' });
   const stockBox = h('details', { class: 'pl-stock' },
-    h('summary', null, 'Material stock ', h('span', { class: 'muted' }, '(optional) '), stockCount),
+    h('summary', null, 'My materials ', h('span', { class: 'muted' }, '(optional) '), stockCount),
     h('p', { class: 'fine' }, 'List what you own so routes can report a shortfall. Leave it empty if you do not want that check.'),
     stockRows,
     h('div', { class: 'actions' },
       h('button', { type: 'button', onclick: () => { state.stock.push({ name: '', count: '' }); renderStock(state.stock.length - 1); } }, 'Add material'),
-      h('button', { type: 'button', class: 'ghost', onclick: () => { state.stock = []; renderStock(); touch('design', 'replan', 'upgrade'); } }, 'Clear stock')),
+      h('button', { type: 'button', class: 'ghost', onclick: () => { state.stock = []; renderStock(); stockChanged(); } }, 'Clear stock')),
     matList);
 
   function stockObject() {
@@ -265,7 +266,7 @@ export function mountPlanner(root, ctx) {
 
   function renderStock(focusIndex) {
     const n = Object.keys(stockObject()).length;
-    stockCount.textContent = n ? `· ${n} counted` : '· none listed';
+    stockCount.textContent = n ? `· ${n} counted` : '';
     clear(stockRows).append(...state.stock.map((row, i) => h('div', { class: 'pl-stock-row' },
       h('input', { type: 'text', list: uid + '-mats', value: row.name, maxlength: 80, placeholder: 'Material name',
         'aria-label': `Material ${i + 1} name`, autocomplete: 'off', spellcheck: 'false',
@@ -274,13 +275,14 @@ export function mountPlanner(root, ctx) {
         'aria-label': `Material ${i + 1} count owned`,
         oninput: (e) => { row.count = e.target.value; stockChanged(); } }),
       h('button', { type: 'button', class: 'ghost pl-x', 'aria-label': `Remove material ${i + 1}`, title: 'Remove',
-        onclick: () => { state.stock.splice(i, 1); renderStock(); touch('design', 'replan', 'upgrade'); } }, '×'))));
+        onclick: () => { state.stock.splice(i, 1); renderStock(); stockChanged(); } }, '×'))));
     if (focusIndex !== undefined && stockRows.children[focusIndex]) stockRows.children[focusIndex].querySelector('input').focus();
   }
   function stockChanged() {
     const n = Object.keys(stockObject()).length;
     stockCount.textContent = n ? `· ${n} counted` : '· none listed';
     touch('design', 'replan', 'upgrade');
+    if(state.mode==='design')updateDesign();
   }
   // Names seen in results feed the suggestions. With list=true they also become empty stock rows.
   function addMaterials(names, list) {
@@ -307,161 +309,155 @@ export function mountPlanner(root, ctx) {
     return (ok || tiers[tiers.length - 1]).level;
   }
 
-  const planTitle = h('h2', null, 'Design an item');
-  const presetSel = h('select', { id: uid + '-preset', onchange: () => {
-    const p = state.catalog && state.catalog.presets[Number(presetSel.value)];
-    if (p) { applyPreset(p); touch('design', 'replan'); }
-  } });
-  const slotSel = h('select', { id: uid + '-slot', onchange: () => {
-    state.slot = slotSel.value;
-    const sd = slotData();
-    state.base = arr(sd && sd.bases).length ? sd.bases[0].id : '';
-    const known = new Set(families().map((f) => f.family));
-    state.goals = state.goals.filter((g) => known.has(g.family));
-    renderHead(); renderGoals(); touch('design', 'replan');
-  } });
-  const baseSel = h('select', { id: uid + '-base', onchange: () => { state.base = baseSel.value; baseNote(); touch('design', 'replan'); } });
-  const ilvlIn = h('input', { id: uid + '-ilvl', type: 'number', min: 1, max: 100, step: 1, value: state.ilvl, oninput: () => {
-    const n = Number(ilvlIn.value);
-    if (ilvlIn.value !== '' && Number.isInteger(n) && n >= 1 && n <= 100) { state.ilvl = n; baseNote(); renderGoals(); }
-    touch('design', 'replan');
-  } });
-  const baseInfo = h('p', { class: 'fine pl-base-note' });
-  const goalHead = h('div', { class: 'pl-goal-head' });
-  const goalList = h('div', { class: 'pl-goals' });
-  const addBtn = h('button', { type: 'button', onclick: () => {
-    const used = new Set(state.goals.map((g) => g.family));
-    const fam = families().find((f) => !used.has(f.family));
-    if (!fam || state.goals.length >= MAX_GOALS) return;
-    state.goals.push({ family: fam.family, level: defaultLevel(fam), optional: false });
-    renderGoals('f' + (state.goals.length - 1)); touch('design', 'replan');
-  } }, 'Add affix');
-  const editor = h('div', { class: 'pl-editor', hidden: true },
-    h('div', { class: 'pl-fields' },
-      h('div', { class: 'pl-f-wide' }, h('label', { for: uid + '-preset' }, 'Preset'), presetSel),
-      h('div', null, h('label', { for: uid + '-slot' }, 'Slot'), slotSel),
-      h('div', null, h('label', { for: uid + '-base' }, 'Base'), baseSel),
-      h('div', { class: 'pl-f-num' }, h('label', { for: uid + '-ilvl' }, 'Item level'), ilvlIn)),
-    baseInfo,
-    goalHead,
-    goalList,
-    h('div', { class: 'actions' }, addBtn));
-  const loadBox = h('div', { class: 'pl-load' }, h('p', { class: 'empty' }, 'Loading the catalogue…'));
-
-  function baseNote() {
-    const sd = slotData();
-    const b = arr(sd && sd.bases).find((x) => x.id === state.base);
-    clear(baseInfo);
-    if (!b) { baseInfo.append('No base is available for this slot.'); return; }
-    baseInfo.append(b.implicit ? `Implicit: ${b.implicit}` : 'No implicit listed.');
-    if (b.drop !== null && b.drop !== undefined) {
-      baseInfo.append(` · Drop level ${b.drop}`);
-      if (b.drop > state.ilvl) baseInfo.append(' ', chip('above the item level set here', 'warn'));
-    }
-  }
-
-  function renderHead() {
-    const cat = state.catalog;
-    const sd = slotData();
-    clear(slotSel).append(...cat.slots.map((s) => h('option', { value: s.slot }, tableName(s.slot))));
-    slotSel.value = state.slot;
-    clear(baseSel).append(...arr(sd && sd.bases).map((b) => h('option', { value: b.id }, b.name)));
-    baseSel.value = state.base;
-    ilvlIn.value = state.ilvl;
-    baseNote();
-  }
-
-  function goalRow(g, i, used) {
-    const fams = families();
-    const fam = fams.find((f) => f.family === g.family);
-    const tiers = tiersOf(fam);
-    const exact = tiers.some((t) => t.level === g.level);
-    const floor = [...tiers].reverse().find((t) => t.level >= g.level);
-    const group = (side) => {
-      const list = fams.filter((f) => (side === 'other' ? f.side !== 'P' && f.side !== 'S' : f.side === side))
-        .sort((a, b) => human(a.family).localeCompare(human(b.family)));
-      return list.length ? h('optgroup', { label: sideName(side) + 'es'.slice(side === 'other' ? 2 : 0) }, list.map((f) =>
-        h('option', { value: f.family, disabled: used.has(f.family) && f.family !== g.family, title: f.family }, human(f.family)))) : null;
+  const baseHero=h('div',{class:'base-hero'});
+  const goalList=h('div',{class:'goals'});
+  const typeName=s=>s.replace('Body_Armours','Body armour').replaceAll('_',' ').replace(/\b(dex|int|str)\b/g,m=>m[0].toUpperCase()+m.slice(1)).replace(' Dex Int',' · Dex / Int').replace(/ (Dex|Int)$/,' · $1');
+  const preset=action('Load example','grid',()=>{
+    if(!state.catalog)return;
+    const list=h('div',{class:'choices'},h('p',{class:'fine'},'Load a complete example, then change any modifier you like.'));
+    const d=popup('Example items',list);
+    state.catalog.presets.forEach(p=>list.append(h('button',{type:'button',class:'choice',onclick:()=>{applyPreset(p);d.close();changed();}},
+      h('span',null,h('strong',null,p.label),h('small',null,typeName(p.slot)+' · Item level '+p.ilvl)),icon('next'))));
+  },'plain');
+  const loadBox = h('div',{class:'empty'},'Loading available items…');
+  const editor = h('div',{class:'pl-editor',hidden:true},baseHero,goalList);
+  const currentBase=()=>slotData()?.bases.find(b=>b.id===state.base);
+  function changeBase(){
+    const slot=h('select',{id:uid+'-slot'},state.catalog.slots.map(s=>h('option',{value:s.slot},typeName(s.slot))));
+    const base=h('select',{id:uid+'-base'});
+    const level=h('input',{type:'number',min:1,max:100,id:uid+'-ilvl',required:true,value:state.ilvl});
+    const note=h('p',{class:'fine'});
+    const reason=h('div');
+    const selected=()=>state.catalog.slots.find(s=>s.slot===slot.value);
+    slot.value=state.slot;
+    const info=()=>{
+      const b=selected().bases.find(b=>b.id===base.value);
+      note.textContent=b?[b.drop?'Ordinary drops from level '+b.drop:'',b.implicit||'',!b.verified?'Base not verified':''].filter(Boolean).join(' · '):'';
+      clear(reason);
+      if(slot.value!==state.slot)reason.append(notice('Changing item type clears your current modifiers. You can pick new ones after saving.','warn'));
+      if(b?.drop>Number(level.value))reason.append(notice('Choose item level '+b.drop+' or higher for this base.','block'));
     };
-    const famSel = h('select', { 'data-k': 'f' + i, 'aria-label': `Affix ${i + 1} family`, onchange: (e) => {
-      g.family = e.target.value;
-      g.level = defaultLevel(fams.find((f) => f.family === g.family));
-      renderGoals('f' + i); touch('design', 'replan');
-    } }, fam ? null : h('option', { value: g.family }, `${human(g.family)} (not in this slot)`), group('P'), group('S'), group('other'));
-    famSel.value = g.family;
-    const tierSel = h('select', { 'data-k': 't' + i, 'aria-label': `Affix ${i + 1} minimum tier`, onchange: (e) => {
-      g.level = Number(e.target.value);
-      renderGoals('t' + i); touch('design', 'replan');
-    } },
-    exact ? null : h('option', { value: g.level }, `Minimum level ${g.level}`),
-    tiers.map((t) => h('option', { value: t.level },
-      `${t.name} · level ${t.level} · ${t.effect}${t.level > state.ilvl ? ' (above item level)' : ''}`)));
-    tierSel.value = String(g.level);
-    const check = h('input', { type: 'checkbox', 'data-k': 'o' + i, checked: g.optional, onchange: (e) => {
-      g.optional = e.target.checked;
-      renderGoals('o' + i); touch('design', 'replan');
-    } });
-    check.checked = !!g.optional;
-    return h('div', { class: 'pl-goal' + (g.optional ? ' pl-goal-opt' : '') },
-      chip(fam ? sideName(fam.side) : 'Unknown', fam && fam.side === 'P' ? 'ice' : fam ? 'quiet' : 'block'),
-      famSel,
-      h('button', { type: 'button', class: 'ghost pl-x', 'data-k': 'x' + i, 'aria-label': `Remove affix ${i + 1}`, title: 'Remove', onclick: () => {
-        state.goals.splice(i, 1);
-        renderGoals(state.goals.length ? 'x' + Math.min(i, state.goals.length - 1) : null); touch('design', 'replan');
-      } }, '×'),
-      h('span', { class: 'pl-min muted' }, 'at least'),
-      tierSel,
-      h('label', { class: 'pl-check' }, check, 'Optional'),
-      h('p', { class: 'pl-effect' },
-        floor ? floor.effect : h('span', { class: 'muted' }, `No tier at or above level ${g.level} in this family.`),
-        floor && floor.level > state.ilvl ? chip(`needs level ${floor.level}`, 'warn') : null,
-        h('span', { class: 'muted' }, g.optional ? ' · nice to have' : ' · must have')));
+    function populate(){
+      const options=selected().bases;
+      clear(base).append(...options.map(b=>h('option',{value:b.id},b.name+(b.drop?' · '+b.drop+'+':''))));
+      base.value=slot.value===state.slot?state.base:(options.find(b=>b.verified&&b.drop<=Number(level.value))||options[0])?.id||'';
+      info();
+    }
+    slot.onchange=populate;base.onchange=info;level.oninput=info;populate();
+    const field=(label,node)=>h('div',null,h('label',{for:node.id},label),node);
+    const form=h('form',{class:'flow',onsubmit:e=>{
+      e.preventDefault();
+      if(!base.value||selected().bases.find(b=>b.id===base.value)?.drop>Number(level.value)){level.focus();return;}
+      if(slot.value!==state.slot)state.goals=[];
+      state.slot=slot.value;state.base=base.value;state.ilvl=Number(level.value);
+      renderHead();renderGoals();d.close();changed();
+    }},field('Item type',slot),field('Base',base),field('Item level',level),
+       h('p',{class:'fine'},'Use the actual item level printed on the item. Character level is separate.'),note,reason,
+       h('button',{class:'primary full',type:'submit'},'Use this base',icon('check')));
+    const d=popup('Choose your base',form);
+  }
+  function renderHead(){
+    const b=currentBase();
+    clear(baseHero).append(illustration(state.slot),
+      h('div',{class:'hero-copy'},h('div',{class:'eyebrow'},'Base item'),
+        h('h2',null,b?.name||'Choose a base'),
+        h('p',null,typeName(state.slot),h('span',{class:'dot'},'·'),'Item level '+state.ilvl),
+        action('Change base','swap',changeBase,'glass')));
   }
 
-  function renderGoals(focusKey) {
-    const fams = families();
-    const used = new Set(state.goals.map((g) => g.family));
-    const side = (code) => state.goals.filter((g) => (fams.find((f) => f.family === g.family) || {}).side === code).length;
-    const p = side('P');
-    const s = side('S');
-    const must = state.goals.filter((g) => !g.optional).length;
-    const n = state.goals.length;
-    clear(goalHead).append(
-      h('h3', null, 'Affixes'),
-      chip(`${n} of ${MAX_GOALS}`, n >= MIN_GOALS && n <= MAX_GOALS ? 'quiet' : 'block'),
-      chip(`Prefixes ${p}/${SIDE_LIMIT}`, p > SIDE_LIMIT ? 'block' : 'quiet'),
-      chip(`Suffixes ${s}/${SIDE_LIMIT}`, s > SIDE_LIMIT ? 'block' : 'quiet'),
-      chip(`${must} must have · ${n - must} optional`, 'quiet'));
-    clear(goalList).append(...(n ? state.goals.map((g, i) => goalRow(g, i, used))
-      : [h('p', { class: 'empty' }, 'No affixes yet. Add one, or load a preset.')]));
-    addBtn.disabled = n >= MAX_GOALS || used.size >= fams.length;
-    if (focusKey) {
-      const el = goalList.querySelector(`[data-k="${focusKey}"]`);
-      if (el) el.focus(); else addBtn.focus();
-    } else if (focusKey === null) addBtn.focus();
+  function modifier(side,index){
+    const old=state.goals[index];
+    const taken=new Set(state.goals.filter((g,i)=>i!==index).map(g=>g.family));
+    const fams=families().filter(f=>f.side===side&&!taken.has(f.family));
+    const content=h('div',{class:'flow'});
+    const d=popup((old?'Edit ':'Add ')+sideName(side).toLowerCase(),content);
+    const available=f=>tiersOf(f).find(t=>t.level<=state.ilvl);
+    function choose(){
+      const list=h('div',{class:'choices'});
+      const search=h('input',{type:'search',placeholder:'Search damage, speed, life…','aria-label':'Find a modifier',oninput:draw});
+      function draw(){
+        const q=search.value.trim().toLowerCase();
+        const opts=fams.filter(f=>[human(f.family),...f.tiers.map(t=>t.effect+' '+t.name)].join(' ').toLowerCase().includes(q));
+        clear(list).append(...opts.map(f=>{
+          const t=available(f)||f.tiers[0];
+          return h('button',{type:'button',class:'choice',disabled:!available(f),onclick:()=>edit(f)},
+            h('span',null,h('strong',null,t.effect),h('small',null,available(f)?'Choose minimum tier':'Needs item level '+t.level)),icon('next'));
+        }));
+        if(!opts.length)list.append(h('p',{class:'fine'},'No matching '+sideName(side).toLowerCase()+' found. Try a different search.'));
+      }
+      clear(content).append(search,list);draw();search.focus();
+    }
+    function edit(f){
+      const selected=old?.family===f.family?old.level:defaultLevel(f);
+      const optional=h('input',{type:'checkbox',checked:old?.optional});
+      const choices=h('div',{class:'tiers'});
+      let pick=selected;
+      for(const t of tiersOf(f)){
+        const input=h('input',{type:'radio',name:'tier',checked:pick===t.level,disabled:t.level>state.ilvl,onchange:()=>{pick=t.level;save.disabled=false;}});
+        choices.append(h('label',{class:'choice tier'},input,h('span',null,h('strong',null,t.effect),h('small',null,t.name+' · Item level '+t.level+(t.level>state.ilvl?' required':' and above')))));
+      }
+      const save=action(old?'Save modifier':'Add modifier','check',()=>{
+        const g={family:f.family,level:pick,optional:optional.checked};
+        if(old)state.goals[index]=g;else state.goals.push(g);
+        d.close();renderGoals();changed();
+      },'primary full');
+      save.disabled=pick>state.ilvl;
+      clear(content).append(action('Choose a different modifier','swap',choose,'subtle'),
+        h('h3',null,'Minimum acceptable tier'),choices,
+        h('label',{class:'optional'},optional,'Optional · also show a plan without it'),save);
+      choices.querySelector('input:checked')?.scrollIntoView({block:'nearest'});
+    }
+    if(old)edit(fams.find(f=>f.family===old.family));else choose();
   }
-
-  function applyPreset(p) {
-    const cat = state.catalog;
-    const sd = cat.slots.find((s) => s.slot === p.slot) || cat.slots[0];
-    if (!sd) return;
-    state.slot = sd.slot;
-    state.base = (arr(sd.bases).find((b) => b.id === p.base) || arr(sd.bases)[0] || { id: '' }).id;
-    if (Number.isInteger(p.ilvl) && p.ilvl >= 1 && p.ilvl <= 100) state.ilvl = p.ilvl;
-    const known = new Set(arr(sd.families).map((f) => f.family));
-    const seen = new Set();
-    state.goals = arr(p.goals).filter((g) => g && known.has(g.family) && !seen.has(g.family) && seen.add(g.family))
-      .slice(0, MAX_GOALS).map((g) => ({ family: g.family, level: Number(g.level) || 1, optional: !!g.optional }));
-    renderHead(); renderGoals();
+  function renderGoals(){
+    const fams=families();
+    const groups=['P','S'].map(side=>{
+      const name=sideName(side).toLowerCase();
+      const rows=[];
+      state.goals.forEach((g,i)=>{
+        const f=fams.find(x=>x.family===g.family);if(f?.side!==side)return;
+        const t=f.tiers.find(x=>x.level===g.level);
+        const bad=!t||t.level>state.ilvl;
+        const label=t?.effect||human(g.family);
+        const remove=h('button',{type:'button',class:'bare remove','aria-label':'Remove '+label,title:'Remove modifier',onclick:()=>{
+          state.goals.splice(i,1);renderGoals();changed();
+        }},icon('close'));
+        rows.push(h('div',{class:'mod-row'+(bad?' invalid':'')},
+          h('button',{type:'button',class:'mod-edit',onclick:()=>modifier(side,i),'aria-label':'Edit '+label},
+            h('span',{class:'mod-label'},label,bad?h('small',null,'Choose a valid tier for this level'):g.optional?h('small',null,'Optional'):null),
+            h('span',{class:'tiername'},t?.name||'Edit',icon('down'))),remove));
+      });
+      return h('section',{class:'group-'+side},
+        h('div',{class:'row group-head'},h('h3',null,icon('gem'),sideName(side)+'es'),
+          h('span',{class:'count'},rows.length+' / 3')),
+        rows,rows.length<3?action('Add '+name,'plus',()=>modifier(side,-1),'add-mod'):null);
+    });
+    clear(goalList).append(h('div',{class:'row'},h('h2',null,'Target modifiers'),h('span',{class:'fine'},state.goals.length+' of 6 selected')),
+      ...groups);
   }
-
-  function checkObjective() {
-    if (!state.catalog) return 'The catalogue has not loaded yet.';
-    if (!state.slot || !state.base) return 'Choose a slot and a base first.';
-    const n = Number(ilvlIn.value);
-    if (ilvlIn.value === '' || !Number.isInteger(n) || n < 1 || n > 100) return 'Item level must be a whole number from 1 to 100.';
-    if (state.goals.length < MIN_GOALS || state.goals.length > MAX_GOALS) return `Choose ${MIN_GOALS} to ${MAX_GOALS} affixes. There are ${state.goals.length} now.`;
+  function applyPreset(p){
+    state.slot=p.slot;state.base=p.base;state.ilvl=p.ilvl;state.goals=p.goals.map(g=>({...g}));
+    renderHead();renderGoals();
+  }
+  function checkObjective(){
+    if(!state.catalog)return 'Loading available items…';
+    if(state.goals.length && state.goals.every(g=>g.optional))return 'Keep at least one modifier required.';
+    if(state.goals.length<3)return 'Choose at least three modifiers to see a plan.';
+    if(state.goals.some(g=>g.level>state.ilvl))return 'Change the highlighted tiers or increase the item level.';
     return '';
+  }
+  let refresh;
+  function changed(){
+    touch('design','replan');
+    if(state.mode==='design')updateDesign();
+  }
+  function updateDesign(){
+    clearTimeout(refresh);
+    const out=outs.design;
+    ++out.seq;out.has=false;out.stale.hidden=true;
+    const message=checkObjective();
+    clear(out.body).append(h('p',{class:'empty'},message||'Updating your plan…'));
+    if(!message)refresh=setTimeout(()=>runPlan('design'),100);
   }
 
   const planNote = h('div', { class: 'pl-note' });
@@ -473,7 +469,7 @@ export function mountPlanner(root, ctx) {
     if (!state.catalog) return;
     const i = state.catalog.presets.findIndex(p => p.slot === 'Quivers' && p.ilvl === 65);
     if (i < 0) return;
-    presetSel.value = String(i);
+
     applyPreset(state.catalog.presets[i]);
     currentText.value = [
       ...(lines.length ? ['Rarity: Rare', 'Practice quiver'] : ['Rarity: Magic']),
@@ -487,7 +483,7 @@ export function mountPlanner(root, ctx) {
     h('label', { for: uid + '-current' }, 'Current item'),
     currentText,
     h('div', { class: 'actions' },
-      h('button', { type: 'button', onclick: () => { if (!state.catalog) return; presetSel.value='0'; applyPreset(state.catalog.presets[0]); currentText.value = SAMPLE_CURRENT; touch('replan'); } }, 'Load four-affix bow scenario'),
+      h('button', { type: 'button', onclick: () => { if (!state.catalog) return; applyPreset(state.catalog.presets[0]); currentText.value = SAMPLE_CURRENT; touch('replan'); } }, 'Load four-affix bow scenario'),
       h('button', { type: 'button', class: 'ghost', onclick: () => { currentText.value = ''; touch('replan'); currentText.focus(); } }, 'Clear')),
     h('details', {class:'pl-analysis'},
       h('summary', null, 'Try a quiver before and after a Regal'),
@@ -514,8 +510,7 @@ export function mountPlanner(root, ctx) {
     run(mode, planGo, mode === 'replan' ? 'Replanning…' : 'Planning…', mode === 'replan' ? 'Replan' : 'Plan', () => ctx.api.plan(payload));
   }
 
-  const planForm = h('form', { class: 'card pl-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); runPlan(state.mode === 'replan' ? 'replan' : 'design'); } },
-    planTitle,
+  const planForm = h('form', { class: 'pl-form editor-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); runPlan(state.mode === 'replan' ? 'replan' : 'design'); } },
     currentBlock,
     loadBox,
     editor,
@@ -537,13 +532,10 @@ export function mountPlanner(root, ctx) {
       return;
     }
     const cat = state.catalog;
-    clear(presetSel).append(...(cat.presets.length
-      ? cat.presets.map((p, i) => h('option', { value: i }, p.label))
-      : [h('option', { value: '' }, 'No presets available')]));
     const isBow = (p) => /bow/i.test(p.slot) && !/cross/i.test(p.slot);
     const pick = cat.presets.find((p) => isBow(p) && arr(p.goals).length === 4) || cat.presets.find(isBow) || cat.presets[0];
     if (pick) {
-      presetSel.value = String(cat.presets.indexOf(pick));
+
       applyPreset(pick);
     } else {
       state.slot = cat.slots[0].slot;
@@ -553,7 +545,7 @@ export function mountPlanner(root, ctx) {
     loadBox.hidden = true;
     editor.hidden = false;
     planGo.disabled = false;
-    if (pick && !checkObjective()) runPlan('design');
+    if (pick && state.mode==='design') updateDesign();
   }
 
   // ----- reverse -----
@@ -561,7 +553,7 @@ export function mountPlanner(root, ctx) {
     placeholder: 'Paste English Path of Building item text with Item Level and Implicits. Keep source tags when available.',
     oninput: () => touch('reverse') });
   const revNote = h('div', { class: 'pl-note' });
-  const revGo = h('button', { type: 'submit', class: 'primary' }, 'Reverse item');
+  const revGo = h('button', { type: 'submit', class: 'primary' }, 'Find recipes');
   const revForm = h('form', { class: 'card pl-form', hidden: true, novalidate: true, onsubmit: (e) => {
     e.preventDefault();
     clear(revNote);
@@ -569,7 +561,7 @@ export function mountPlanner(root, ctx) {
     if (!text) { revNote.append(notice('Paste one finished item first, or load the sample.', 'block')); return; }
     run('reverse', revGo, 'Reversing…', 'Reverse', () => ctx.api.reverse({ text }));
   } },
-  h('h2', null, 'Reverse a finished item'),
+
   h('label', { for: uid + '-rev' }, 'Finished item'),
   revText,
   revNote,
@@ -581,7 +573,7 @@ export function mountPlanner(root, ctx) {
 
   // ----- SSF upgrade -----
   const upText = h('textarea', { id: uid + '-up', rows: 10, spellcheck: 'false', maxlength: MAX_TEXT,
-    placeholder: 'Paste the bow you use now: Ctrl+C in game, or the item text from Path of Building.',
+    placeholder: 'Paste the in-game bow text with damage, attacks per second and item level.',
     oninput: () => touch('upgrade') });
   const numField = (key, label, value, min, max) => {
     const input = h('input', { id: `${uid}-${key}`, type: 'number', min, max, step: 1, value, oninput: () => touch('upgrade') });
@@ -597,7 +589,7 @@ export function mountPlanner(root, ctx) {
     e.preventDefault();
     clear(upNote);
     const current = upText.value.trim();
-    if (!current) { upNote.append(notice('Paste your current bow first, or load the sample.', 'block')); return; }
+    if (!current) { upNote.append(notice('Paste your current bow first, or load the example.', 'block')); return; }
     const values = {};
     for (const [key, f] of [['map_tier', upMap], ['max_ilvl', upIlvl], ['quality', upQual]]) {
       const n = Number(f.input.value);
@@ -610,7 +602,7 @@ export function mountPlanner(root, ctx) {
     }
     run('upgrade', upGo, 'Planning the upgrade…', 'Upgrade', () => ctx.api.progression({ current, ...values, stock: stockObject() }));
   } },
-  h('h2', null, 'SSF upgrade from your bow'),
+
   h('label', { for: uid + '-up' }, 'Current bow'),
   upText,
   h('div', { class: 'pl-fields pl-fields-3' }, upMap.field, upIlvl.field, upQual.field),
@@ -623,32 +615,32 @@ export function mountPlanner(root, ctx) {
   h('p', { class: 'fine' }, 'Map tier sets context. Enter the item level of bases you can actually use. This compares weapon inputs, not character DPS.'));
 
   // ----- workflow switcher -----
-  const modeBtns = MODES.map((m) => h('button', { type: 'button', class: 'pl-mode', 'aria-pressed': 'false', onclick: () => setMode(m.id) },
-    h('span', { class: 'pl-mode-label' }, m.label), h('span', { class: 'pl-mode-hint' }, m.hint)));
-
   function setMode(id) {
+    if(id!=='design')clearTimeout(refresh);
     state.mode = id;
-    MODES.forEach((m, i) => modeBtns[i].setAttribute('aria-pressed', String(m.id === id)));
+
     const planning = id === 'design' || id === 'replan';
     planForm.hidden = !planning;
     revForm.hidden = id !== 'reverse';
     upForm.hidden = id !== 'upgrade';
     currentBlock.hidden = id !== 'replan';
-    planTitle.textContent = id === 'replan' ? 'Replan after a miss' : 'Design an item';
-    planGo.textContent = id === 'replan' ? 'Replan' : 'Plan item';
+    jump.hidden = id!=='design';
+    if(planning)ctx.actions.replaceChildren(preset);
+    planGo.disabled=false;planGo.parentElement.hidden=id==='design';planGo.textContent='Replan';
+    if(id==='design' && state.catalog && (!outs.design.has||!outs.design.stale.hidden))updateDesign();
     clear(planNote);
     if (planning) planStock.append(stockBox);
     else if (id === 'upgrade') upStock.append(stockBox);
     for (const m of MODES) outs[m.id].box.hidden = m.id !== id;
   }
 
-  root.append(h('div', { class: 'planner' },
-    h('div', { class: 'pl-modes', role: 'group', 'aria-label': 'Planner workflow' }, modeBtns),
+  const jump=action('Jump to plan','down',()=>outs[state.mode].box.scrollIntoView({block:'start',behavior:'smooth'}),'mobile-jump');
+  root.append(h('div', { class: 'planner' },jump,
     h('div', { class: 'pl-split' },
       h('div', { class: 'pl-forms' }, planForm, revForm, upForm),
       h('div', { class: 'pl-outs', 'aria-live': 'polite' }, MODES.map((m) => outs[m.id].box)))));
 
   renderStock();
-  setMode('design');
+  ctx.changeMode=setMode;
   loadCatalog();
 }

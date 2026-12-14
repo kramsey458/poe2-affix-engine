@@ -47,3 +47,46 @@ export function notice(text, kind) {
 export const SIDE = { P: 'Prefix', S: 'Suffix', other: 'Other' };
 export const sideName = (side) => SIDE[side] || String(side);
 export const tableName = (slot) => String(slot).replaceAll('_', ' ');
+
+const paths={
+  hammer:'m14 3 7 7-4 4-2-2-9 9-3-3 9-9-2-2 4-4ZM7 5l2-2 4 1m4 7 2 4',
+  rotate:'M3 5v6h6M3 11A9 9 0 1 1 6 19',
+  layers:'m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5',
+  trend:'M3 18 10 11l4 4 7-9m-7 0h7v7',
+  scan:'M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M12 7l4 5-4 5-4-5Z',
+  compare:'M7 3v18M3 7l4-4 4 4m6 14V3m-4 14 4 4 4-4',
+  book:'M12 6C9 4 5 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-3-1-7-1-10 1v14',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.1',
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 16v-5m0-4h.01',
+  arrow:'M4 12h16m-6-6 6 6-6 6', next:'m9 6 6 6-6 6',down:'m6 9 6 6 6-6',
+  close:'M6 6l12 12M6 18 18 6',plus:'M5 12h14M12 5v14',
+  edit:'m15 5 4 4M4 20l5-1 12-12-4-4L5 15Z',check:'m4 12 5 5L20 6',
+  box:'m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7 5l9 5',
+  gem:'m12 2 8 10-8 10L4 12ZM12 6l4 6-4 6-4-6Z',
+  list:'M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1',
+  dice:'m6 3 15 3-3 15-15-3ZM9 8h.3M12 12h.3m2.7 4h.3',
+  swap:'M3 7h17l-4-4M21 17H4l4 4',
+  grid:'M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
+  bookmark:'M6 3h12v18l-6-4-6 4Z'
+};
+export function icon(key){
+  const ns='http:'+'/'+'/www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:'ico'}))svg.setAttribute(k,v);
+  path.setAttribute('d',paths[key]||paths.gem);svg.append(path);return svg;
+}
+export function action(label,symbol,fn,cls='plain'){
+  return h('button',{type:'button',class:cls,onclick:fn},symbol?icon(symbol):null,label);
+}
+let dialogs=0;
+export function popup(title,content,kind=''){
+  const id='sheet-'+(++dialogs);
+  const close=h('button',{type:'button',class:'bare','aria-label':'Close',onclick:()=>d.close()},icon('close'));
+  const d=h('dialog',{class:'sheet '+kind,'aria-labelledby':id},
+    h('header',null,h('h2',{id},title),close),h('div',{class:'sheet-body'},content));
+  d.addEventListener('close',()=>d.remove(),{once:true});
+  d.addEventListener('click',e=>{if(e.target===d){
+    const r=d.getBoundingClientRect(); if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();
+  }});
+  document.body.append(d);d.showModal();return d;
+}
