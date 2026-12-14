@@ -322,24 +322,38 @@ export function mountPlanner(root, ctx) {
   const loadBox = h('div',{class:'empty'},'Loading available items…');
   const editor = h('div',{class:'pl-editor',hidden:true},baseHero,goalList);
   const currentBase=()=>slotData()?.bases.find(b=>b.id===state.base);
+  const baseStats=b=>dict(b.defences).filter(([,v])=>v).map(([k,v])=>v+' '+human(k).toLowerCase()).join(' · ');
+  function variant(b,options){
+    if(!b||!options.some(x=>x.name===b.name&&x.id!==b.id))return '';
+    return baseStats(b)||b.implicit||b.id.split('/').pop();
+  }
   function changeBase(){
     const slot=h('select',{id:uid+'-slot'},state.catalog.slots.map(s=>h('option',{value:s.slot},typeName(s.slot))));
     const base=h('select',{id:uid+'-base'});
     const level=h('input',{type:'number',min:1,max:100,id:uid+'-ilvl',required:true,value:state.ilvl});
-    const note=h('p',{class:'fine'});
+    const note=h('div',{class:'base-facts'});
     const reason=h('div');
     const selected=()=>state.catalog.slots.find(s=>s.slot===slot.value);
     slot.value=state.slot;
     const info=()=>{
       const b=selected().bases.find(b=>b.id===base.value);
-      note.textContent=b?[b.drop?'Ordinary drops from level '+b.drop:'',b.implicit||'',!b.verified?'Base not verified':''].filter(Boolean).join(' · '):'';
+      clear(note);
+      if(b){
+        const requirements=[b.base_level?'Level '+b.base_level:'',...dict(b.attributes).map(([key,val])=>val+' '+key.toUpperCase())].filter(Boolean);
+        const fact=(label,value)=>note.append(h('div',null,h('span',null,label),h('strong',null,value)));
+        if(b.drop)fact('Drop level',b.drop);
+        if(requirements.length)fact('Base requirements',requirements.join(' · '));
+        if(baseStats(b))fact('Base defences',baseStats(b));
+        if(b.implicit)fact('Built-in modifier',b.implicit.split('\n')[0]);
+        if(!b.verified)note.append(notice('Unverified base. Comparison only.','warn'));
+      }
       clear(reason);
       if(slot.value!==state.slot)reason.append(notice('Changing item type clears your current modifiers. You can pick new ones after saving.','warn'));
       if(b?.drop>Number(level.value))reason.append(notice('Choose item level '+b.drop+' or higher for this base.','block'));
     };
     function populate(){
       const options=selected().bases;
-      clear(base).append(...options.map(b=>h('option',{value:b.id},b.name+(b.drop?' · '+b.drop+'+':'')+(b.verified?'':' · comparison only'))));
+      clear(base).append(...options.map(b=>h('option',{value:b.id},[b.name,variant(b,options),b.drop?'Drop '+b.drop:'',b.verified?'':'Comparison only'].filter(Boolean).join(' · '))));
       base.value=slot.value===state.slot?state.base:(options.find(b=>b.verified&&b.drop<=Number(level.value))||options[0])?.id||'';
       info();
     }
@@ -352,7 +366,7 @@ export function mountPlanner(root, ctx) {
       state.slot=slot.value;state.base=base.value;state.ilvl=Number(level.value);
       renderHead();renderGoals();d.close();changed();
     }},field('Item type',slot),field('Base',base),field('Item level',level),
-       h('p',{class:'fine'},'Use the actual item level printed on the item. Character level is separate.'),note,reason,
+       h('p',{class:'fine'},'Enter the item level on your gear. Modifiers may raise the character level required to equip it.'),note,reason,
        h('button',{class:'primary full',type:'submit'},'Use this base',icon('check')));
     const d=popup('Choose your base',form);
   }
@@ -362,6 +376,7 @@ export function mountPlanner(root, ctx) {
       h('div',{class:'hero-copy'},h('div',{class:'eyebrow'},'Base item'),
         h('h2',null,b?.name||'Choose a base'),
         h('p',null,typeName(state.slot),h('span',{class:'dot'},'·'),'Item level '+state.ilvl),
+        variant(b,slotData().bases)?h('p',{class:'variant'},variant(b,slotData().bases)):null,
         action('Change base','swap',changeBase,'glass')));
   }
 

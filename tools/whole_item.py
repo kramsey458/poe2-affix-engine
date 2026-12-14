@@ -25,13 +25,18 @@ def catalogue(c):
     if extra.exists():
         data=json.loads(extra.read_text(encoding='utf-8-sig'))
         if data['patch']=='1.0.0b':audit={x['base_id']:x for x in data['rows']}
-    for b in c.execute("""SELECT b.*,a.db_drop_level,a.db_implicit,a.status FROM base_records b
+    for b in c.execute("""SELECT b.*,a.db_drop_level,a.db_implicit,a.status,a.db_req_level FROM base_records b
             LEFT JOIN base_audit a USING(base_id) ORDER BY name"""):
         slot=equipment_slot(b)
         check=audit.get(b['base_id'],{})
         if slot not in by_slot or b['status'] not in (None,'ordinary') or check.get('status') in ('special','disabled','hidden'): continue
         drop=b['db_drop_level'] or check.get('drop_level')
+        req=check.get('req') or json.loads(b['requirements'] or '{}')
+        base_level=b['db_req_level'] if b['status']=='ordinary' else req.get('level')
         by_slot[slot]['bases'].append(dict(id=b['base_id'],name=b['name'],drop=int(drop) if drop else None,
+              base_level=int(float(base_level)) if base_level else None,
+              defences=check.get('defences') or {},
+              attributes={k:int(req[k]) for k in ('str','dex','int') if req.get(k)},
               implicit=b['db_implicit'] or b['implicit'] or '',verified=(b['status'] or check.get('status'))=='ordinary'))
     presets=[]
     for label,slot,name,ilvl,goals in json.loads((ROOT/'data/target-profiles.json').read_text(encoding='utf-8-sig')):
@@ -366,7 +371,7 @@ def exchange_routes(c,base,ilvl,slot,goals,stock,current=None):
                 links=[url(m) for m in costs])
 
 def read_start(c,text,base,ilvl,slot,goals):
-    item=inspect(c,text)
+    item=inspect(c,text,base['id'])
     if item['base']['base_id']!=base['id'] or item['ilvl']!=ilvl:raise ValueError('Match the selected base and item level to the pasted item.')
     if item['flags'] or item['rarity'] not in ('magic','rare') or not item['explicit_boundary']:
         raise ValueError('Recovery needs a modifiable magic or rare item with the correct PoB Implicits count.')
