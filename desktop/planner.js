@@ -57,6 +57,7 @@ function routeText(r, n) {
   const short = dict(r.shortfall).map(([k, v]) => `  ${v} x ${k}`);
   return [
     `Route ${n}${r.title ? ': ' + r.title : ''}`,
+    r.grade || 'Research candidate',
     r.start ? `Start: ${r.start}` : null,
     ...arr(r.steps).map((s, i) => `${i + 1}. ${s}`),
     mats.length ? 'Materials:' : null, ...mats,
@@ -94,6 +95,7 @@ function routeCard(r, n, many) {
   return h('article', { class: 'card pl-route', tabindex: -1 },
     h('div', { class: 'card-head' },
       many ? chip(`Route ${n}`, 'ice') : null,
+      chip(r.grade || 'Research candidate', 'warn'),
       h('h3', { class: 'pl-route-title' }, r.title ? String(r.title) : many ? 'Alternative route' : 'Route'),
       chip(plural(steps.length, 'step'), 'quiet'),
       mats.length ? chip(`${total(mats)} materials`, 'quiet') : null,
@@ -160,8 +162,14 @@ function renderResult(data, title, onMaterials) {
   const routes = arr(data.routes).filter((r) => r && typeof r === 'object');
   const warnings = [...new Set(arr(data.warnings).map(String).filter(Boolean))];
   const many = routes.length > 1;
-  const cards = routes.map((r, i) => routeCard(r, i + 1, many));
-  const names = [...new Set(routes.flatMap((r) => [...dict(r.materials), ...dict(r.shortfall)].map(([k]) => k)))];
+  const cards = routes.map((r, i) => {
+    const card = routeCard(r, i + 1, many);
+    if (!String(r.grade || '').startsWith('Experiment')) return card;
+    return h('details', {class:'card pl-analysis', tabindex:-1},
+      h('summary', null, 'Held experiment · ' + r.title),
+      h('p', {class:'pl-risk'}, r.risk), card);
+  });
+  const names = [...new Set(routes.filter(r => !String(r.grade || '').startsWith('Experiment')).flatMap((r) => [...dict(r.materials), ...dict(r.shortfall)].map(([k]) => k)))];
   const jump = (i) => { cards[i].scrollIntoView({ block: 'start' }); cards[i].focus({ preventScroll: true }); };
 
   return h('div', { class: 'results' },
@@ -173,7 +181,7 @@ function renderResult(data, title, onMaterials) {
       warnings.length ? h('ul', { class: 'blockers' }, warnings.map((w) =>
         h('li', { class: 'blocker blocker-check' }, h('span', { class: 'tag' }, 'Check'), h('span', null, w)))) : null,
       !routes.length ? h('p', { class: 'muted' }, 'No route was returned. Nothing here should be read as a recipe.') : null,
-      h('p', { class: 'fine' }, 'No odds are shown. The planner returns none, and none are estimated here.'),
+      h('p', { class: 'fine' }, 'Paths are hypotheses. Materials assume no misses. Ordering is not expected cost or likelihood of success.'),
       names.length ? h('div', { class: 'actions' },
         h('button', { type: 'button', onclick: () => onMaterials(names, true) }, 'Add these materials to my stock list')) : null),
     basePanel(data.bases),
@@ -459,15 +467,38 @@ export function mountPlanner(root, ctx) {
   const planNote = h('div', { class: 'pl-note' });
   const planGo = h('button', { type: 'submit', class: 'primary', disabled: true }, 'Plan item');
   const currentText = h('textarea', { id: uid + '-current', rows: 8, spellcheck: 'false', maxlength: MAX_TEXT,
-    placeholder: 'Optional. Paste the item as it is now: Ctrl+C in game, or the item text from Path of Building.',
+    placeholder: 'Paste complete English Path of Building text with the correct Implicits count.',
     oninput: () => touch('replan') });
+  function loadQuiver(lines) {
+    if (!state.catalog) return;
+    const i = state.catalog.presets.findIndex(p => p.slot === 'Quivers' && p.ilvl === 65);
+    if (i < 0) return;
+    presetSel.value = String(i);
+    applyPreset(state.catalog.presets[i]);
+    currentText.value = [
+      ...(lines.length ? ['Rarity: Rare', 'Practice quiver'] : ['Rarity: Magic']),
+      'Primed Quiver', 'Item Level: 65', 'Implicits: 1', '7% increased Attack Speed',
+      'Adds 1 to 3 Physical Damage to Attacks', '+1 to Level of all Projectile Skills', ...lines,
+    ].join('\n');
+    touch('replan');
+    runPlan('replan');
+  }
   const currentBlock = h('div', { class: 'pl-current', hidden: true },
-    h('label', { for: uid + '-current' }, 'Current item ', h('span', { class: 'muted' }, '(optional)')),
+    h('label', { for: uid + '-current' }, 'Current item'),
     currentText,
     h('div', { class: 'actions' },
       h('button', { type: 'button', onclick: () => { if (!state.catalog) return; presetSel.value='0'; applyPreset(state.catalog.presets[0]); currentText.value = SAMPLE_CURRENT; touch('replan'); } }, 'Load four-affix bow scenario'),
       h('button', { type: 'button', class: 'ghost', onclick: () => { currentText.value = ''; touch('replan'); currentText.focus(); } }, 'Clear')),
-    h('p', { class: 'fine' }, 'The sample loads the first preset with three targets preserved and an unwanted mana suffix. For your own item, paste its PoB text with the Implicits count and select its base and level.'));
+    h('details', {class:'pl-analysis'},
+      h('summary', null, 'Try a quiver before and after a Regal'),
+      h('p', {class:'fine'}, 'Synthetic examples. Each loads the same four targets and replans. Compare the two Regal outcomes before spending anything.'),
+      h('div', {class:'actions'}, [
+        ['Magic start', []],
+        ['Regal hit · attack speed', ['12% increased Attack Speed']],
+        ['Regal miss · accuracy', ['+200 to Accuracy Rating']],
+        ['Three target suffixes', ['12% increased Attack Speed','27% increased Critical Hit Chance for Attacks']],
+      ].map(([label, lines]) => h('button', {type:'button', onclick:() => loadQuiver(lines)}, label)))),
+    h('p', { class: 'fine' }, 'For your own item, paste its English PoB text with the Implicits count. Match its base and item level below.'));
   const planStock = h('div', { class: 'pl-stock-slot' });
 
   function runPlan(mode) {

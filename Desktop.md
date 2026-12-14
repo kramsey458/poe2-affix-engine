@@ -28,7 +28,7 @@ The header shows the research status at all times: internal candidate, patch, sn
 ### Planner
 
 - **Design an item** accepts three to six ordinary affix families and minimum tiers. Test a lower tier or mark an affix optional to see a fallback. The starting lines must exist together. Side control leaves the family, tier and roll uncertain.
-- **Replan after a miss** reuses the objective. Match the base and actual item level and paste complete English PoB item text with an accurate Implicits count. Use the sample to see the impact of an unwanted suffix. Ambiguous tiers, special items and many unusual tags can stop the planner.
+- **Replan after a miss** reuses the objective. Match the base and actual item level and paste complete English PoB item text with an accurate Implicits count. Use the bow sample to see the impact of an unwanted suffix. Expand **Try a quiver before and after a Regal** and switch between the hit and miss to see why preserving a sole removable prefix changes the next decision. These are synthetic states. Ambiguous tiers, special items and many unusual tags can stop the planner.
 - **Reverse a finished item** uses English PoB text. Preserve the crafted tag when available. Partial reconstructions leave specific lines outstanding. A tier substitute may have a different source or roll.
 - **SSF upgrade** accepts the displayed bow damage and attack speed. Set the actual item level available separately from the map tier. Comparisons cover the modeled weapon contribution only. Stock is optional. A route can require materials you do not own.
 
@@ -36,7 +36,7 @@ Expand **Compare bases and item levels** to see which requirement sets the ordin
 
 **When can you skip side control?** Suppose the remaining goals fill every open prefix and suffix. Every available side contains a needed slot. Each successful addition consumes one slot and one target on the same side, so the equality survives. A plain addition can never land on an entirely unwanted side along that path. An unwanted family or too-low tier still breaks the full target. In contrast, at two prefixes and two suffixes with just one suffix desired, an unwanted prefix remains possible. The planner handles these states differently. This deduction concerns slot eligibility only. It does not compare family odds or establish an optimal strategy.
 
-The first route can have fewer random additions but a much harder starting item. No drop rate, expected spend or market value is inferred. The prototype omits many mechanics, including automated Forgemark sequences. Check the [scope](FIRST_RELEASE.md) for the full release criteria.
+**Projected path** includes steps outside the pinned action model. **Held experiment** hides an irreversible hypothesis behind a separate disclosure. Neither is an instruction to spend currency. The first route can have fewer random additions but a much harder starting item. No drop rate, expected spend or market value is inferred. The prototype omits many mechanics, including automated Forgemark sequences. Check the [scope](FIRST_RELEASE.md) for the full release criteria.
 
 ### Compare bows
 

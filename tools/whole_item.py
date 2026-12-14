@@ -193,7 +193,7 @@ def plan(c,payload):
     if base['drop'] and base['drop']>level:raise ValueError(f"Ordinary {base['name']} starts at item level {base['drop']}. Change the base or level.")
     if not base['verified'] or re.search(r'Modifiers? allowed',base['implicit'],re.I):
         return dict(summary='Base comparison only',routes=[],warnings=['This base has an unconfirmed ordinary drop gate or nonstandard affix limits. Use an audited alternative before planning a craft.'])
-    if text.strip():current=read_start(c,text,base,level,slot)
+    if text.strip():current=read_start(c,text,base,level,slot,all_goals)
     def solve(goals):
         if not goals:return [],'No mandatory target selected.'
         essences=essence_map(c,slot,level,goals)
@@ -212,8 +212,12 @@ def plan(c,payload):
             for e in options:
                 r=complete(base,level,goals,held,used,rarity,e,stock,current is not None)
                 if r:candidates.append(r)
-        if not current or (current[0]=='rare' and '{crafted}' not in text.lower()):
-            candidates.extend(exchange_routes(c,base,level,slot,goals,stock,current))
+        if not current or '{crafted}' not in text.lower():
+            exchanges=list(exchange_routes(c,base,level,slot,goals,stock,current))
+            # Preserve a live replacement precursor. A clean add-only finish is a different objective path.
+            if current and exchanges:
+                return exchanges,'Reserved removal side. No add-only route is shown for this item.'
+            candidates.extend(exchanges)
         candidates.sort(key=lambda r:(r['randoms'],sum(r['shortfall'].values()),sum(r['materials'].values())))
         seen=set();routes=[]
         for r in candidates:
@@ -259,6 +263,18 @@ def plan(c,payload):
         warnings.append('Restart alternatives always require a separate base. Keep your equipped item until a replacement wins.')
     if not current:warnings.append('Starting affixes must be found together. Acquisition cost and likelihood are unknown. Routes compare finishing costs, not the rarity of the starts.')
     warnings.append('Research model for ordinary gear. No probabilities assumed. Side selection never guarantees a specific modifier.')
+    for r in routes:
+        spends=r['materials']
+        experimental=any('Crystallisation' in m or 'Annulment' in m for m in spends)
+        unpinned=any('Exalt' in m or 'Annulment' in m for m in spends)
+        r['grade']='Stop' if not spends else 'Experiment · irreversible' if experimental else 'Projected path' if unpinned else 'Research candidate'
+        if unpinned:
+            r['risk']='Exaltation or annulment steps are outside the pinned replay rules. '+r['risk']
+        if r['randoms']>=2:
+            r['risk']=f"Requires {r['randoms']} consecutive target hits. Reach unknown. Materials cover only a no-miss path, never a budget estimate. "+r['risk']
+        if experimental:
+            r['risk']='Held for review. Do not spend on a keeper. '+r['risk']
+    routes.sort(key=lambda r:r['grade'].startswith('Experiment'))
     return dict(summary=f"{base['name']} · item level {level} · {len(all_goals)} target affixes. "+('Compare starting requirements and random steps.' if routes else 'No complete add-only path under these constraints.'),routes=routes,warnings=warnings)
 
 
@@ -277,7 +293,11 @@ def exchange_routes(c,base,ilvl,slot,goals,stock,current=None):
         for omen,(side,name) in rules.OMENS.items():
             if any(g['side']==side for g in keep.values()):continue
             held=current[1] if current else {}
-            if current and (len(held)!=len(keep)+1 or any(held.get(k,-1)<g['level'] for k,g in keep.items())):continue
+            if current and line.family in held:continue
+            if current and any(held[k]<g['level'] for k,g in keep.items() if k in held):continue
+            remaining=[g for k,g in keep.items() if k not in held]
+            bridge=len(keep)==3 and side==line.side
+            if current and remaining and not bridge:continue
             junk=next((x for x in snap.pool(line.slot,side,ilvl) if x.family not in goals and x.effect
                        and (not current or held.get(x.family)==x.level)),None)
             if not junk:continue
@@ -299,25 +319,45 @@ def exchange_routes(c,base,ilvl,slot,goals,stock,current=None):
               materials=costs,shortfall={m:1 for m in costs if stock and stock.get(m.casefold(),0)<1},
               links=[url(name),url(line.material)])
 
-            if current:
+            if current and bridge and current[2][side]>1:
+                yield dict(title='Stop · replacement condition lost',start=f"Your item now has {current[2][side]} {SIDE[side]}es.",
+                           steps=['Keep the partial item. Do not use the finishing pair or add more lines for this route.'],
+                           result='The sole disposable line can no longer be selected by side alone. Restart this method on a spare.',
+                           risk='Another line could be removed. This stop applies to the reserved-side strategy.',materials={},shortfall={},randoms=0,links=[url(name)])
+                continue
+            if current and len(held)!=1+len(keep)-len(remaining):continue
+            if current and not remaining:
                 finish['start']=f"Your rare {base['name']} has a single {SIDE[side]} ({junk.name}, {junk.effect}). Only consider sacrificing it if you can lose it."
                 finish['risk']="Irreversible. Verify the item is uncrafted, unmarked and unfractured before spending. "+finish['risk']
-            yield finish
-            if current or len(keep)!=3 or side!=line.side:continue
-            # Build the rare precursor from a magic pair. No random outcome is assumed secure.
+            if not current or not remaining:
+                yield finish
+            if not bridge or (current and not remaining):continue
             other='S' if side=='P' else 'P'
             directed='Omen of '+('Dextral' if other=='S' else 'Sinistral')+' Exaltation'
-            costs={**costs,'Regal Orb':1,'Exalted Orb':1,directed:1}
             one,*rest=keep.values()
-            yield dict(finish,title='Build the precursor · reserve the '+SIDE[side],randoms=2,
-                start=f"Magic {base['name']}, item level {ilvl}. Start with {desc(one)} or better and a disposable {SIDE[side]} such as {junk.name} ({junk.effect}). No crafted lines or marks.",
-                steps=[f"Regal Orb. Continue only on {desc(rest[0])} or {desc(rest[1])} or better. A second {SIDE[side]} spoils targeted removal. A different {SIDE[other]} consumes the space needed for all three targets. Stop on either miss.",
-                       f"At one {SIDE[side]} and two desired {SIDE[other]}es, activate {directed} and apply an Exalted Orb. You need the remaining {SIDE[other]} at its minimum tier or better. If it misses, stop and keep the partial item. Do not spend the finishing pair."]+finish['steps'],
-                risk=f"Two random additions must hit. Delay {line.material} until all three {SIDE[other]}es are secured so a miss costs no finishing pair. This preserves materials, without improving the random draws. The final replacement is a deduction pending game evidence.",
-                materials=costs,shortfall={m:1 for m in costs if stock and stock.get(m.casefold(),0)<1},
+            start=f"Magic {base['name']}, item level {ilvl}. Start with {desc(one)} or better and a disposable {SIDE[side]} such as {junk.name} ({junk.effect}). No crafted lines or marks."
+            magic=True
+            if current:
+                rest=remaining
+                magic=current[0]=='magic'
+                start=f"Your {current[0]} {base['name']} at {current[2]['P']}P / {current[2]['S']}S. Reserve {junk.name} ({junk.effect}) as the sole disposable {SIDE[side]}. Stop if this is a keeper."
+            costs=costs.copy()
+            need=' or '.join(desc(g) for g in rest)
+            before=[]
+            if magic:
+                costs['Regal Orb']=1
+                before.append(f"Regal Orb. Continue only on {need} or better. A second {SIDE[side]} spoils targeted removal. A different {SIDE[other]} consumes required space. Stop on either miss.")
+            count=len(rest)-int(magic)
+            if count:
+                costs['Exalted Orb']=costs[directed]=count
+                before.append(f"Reserve the only {SIDE[side]}. For each outstanding {SIDE[other]} (up to {count}), pair {directed} with an Exalted Orb. Only accept a still-missing target from {need} or better. Stop on a miss and keep the partial item. Do not spend the finishing pair.")
+            yield dict(finish,title='Build the precursor · reserve the '+SIDE[side],randoms=len(rest),
+                start=start,steps=before+finish['steps'],
+                risk=f"Random additions still needed: {len(rest)}. Delay {line.material} until all three {SIDE[other]}es are secured. This preserves materials on a miss. The final replacement is a deduction pending game evidence.",
+                materials=costs,shortfall={m:n-stock.get(m.casefold(),0) for m,n in costs.items() if stock and stock.get(m.casefold(),0)<n},
                 links=[url(m) for m in costs])
 
-def read_start(c,text,base,ilvl,slot):
+def read_start(c,text,base,ilvl,slot,goals):
     item=inspect(c,text)
     if item['base']['base_id']!=base['id'] or item['ilvl']!=ilvl:raise ValueError('Match the selected base and item level to the pasted item.')
     if item['flags'] or item['rarity'] not in ('magic','rare') or not item['explicit_boundary']:
@@ -345,7 +385,16 @@ def read_start(c,text,base,ilvl,slot):
         if len(set(k for k,n,s in lines))!=len(lines):continue
         if max(Counter(s for k,n,s in lines).values())>(1 if item['rarity']=='magic' else 3):continue
         assignments.add(tuple(sorted(lines)))
-    if len(assignments)!=1:raise ValueError('Several tier readings or an invalid source combination remain. Check the item reader before spending.')
+    if len(assignments)>1:
+        # Only collapse uncertainty for target tiers. Never infer a disposable line from a merged reading.
+        def decision(lines):
+            return tuple((k,goals[k]['level'] if k in goals and n>=goals[k]['level'] else n,s) for k,n,s in lines)
+        assignments={decision(lines) for lines in assignments}
+    if len(assignments)>1:
+        levels={k:sorted({n for lines in assignments for f,n,_ in lines if k==f}) for k in goals}
+        conflict=[f"{k} can be modifier levels {', '.join(map(str,ns))}, with a required minimum of {goals[k]['level']}" for k,ns in levels.items() if len(ns)>1]
+        raise ValueError('Tier readings change the plan. '+'. '.join(conflict)+'. Inspect advanced affix names or supply the exact source tag before spending.')
+    if not assignments:raise ValueError('No valid combination of sources and slots. Inspect the item before spending.')
     lines=assignments.pop()
     return item['rarity'],{k:n for k,n,s in lines},Counter(s for k,n,s in lines)
 
@@ -377,6 +426,9 @@ def reverse_item(c,text):
     for r in reported['routes']:
         r['title']='Tagged-source replay' if 'Every pasted explicit line' in r['result'] else 'Partial precursor only'
     routes=reported['routes'][:1]+full+reported['routes'][1:4]
+    for route in routes:
+        if 'grade' not in route:
+            route['grade']='Held source replay'
     return dict(summary=item['base']['name']+' · possible starting states and alternative finishes',
          warnings=reported['warnings']+['Equivalent targets use the same families at the indicated tiers or better, with different rolls or sources. No original crafting history is inferred.'],
          routes=routes)
