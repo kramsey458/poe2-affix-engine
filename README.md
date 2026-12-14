@@ -4,6 +4,10 @@ A research engine for crafting in Path of Exile 2, starting with **Solo Self-Fou
 
 **Research snapshot · Conquerors · 1.0.0b · 14 December 2026.** The catalogue and lookup tools are usable offline. All 14 recipe candidates are on hold. Read the [review ledger](review.md) before spending currency. No full-item success rate or DPS upgrade is certified.
 
+## [First release ? Scope and acceptance criteria](FIRST_RELEASE.md)
+
+The first release must solve complete item goals. A player should be able to reconstruct a finished item, plan three to six affixes together, compare SSF costs and recover after a miss. The same rules must work across builds and produce at least one useful independently derived strategy that survives review.
+
 ## Planned desktop experience
 
 Launch a standalone local app and work in the browser. Paste a target item to trace plausible starting states or enter a current item to compare upgrades. Both views should use the same rules, show why each action is eligible, explain failure branches and list missing materials. Stash counts are optional. The local index and command-line tools below are the current interface.
