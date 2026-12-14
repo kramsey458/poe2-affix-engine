@@ -171,7 +171,9 @@ def recommend(c, payload):
             warnings.append(f"Next tier above '{top['name']}' is '{nxt['name']}' at modifier level {nxt['level']}: needs a base of item level {nxt['level']} or higher.")
 
     cur_run, _, keys = _compare(patch, cur, cur)
-    if keys == ['weapon_total_dps']:
+    total_only = keys == ['weapon_total_dps']
+    metric = 'Total weapon DPS alone' if total_only else 'Modeled Ice Shot weapon input'
+    if total_only:
         warnings.append('The current tooltip has a combined Elemental Damage line, so cold input cannot be separated. Verdicts fall back to weapon total DPS.')
     cur_numbers = _numbers(cur_run, 'current')
 
@@ -185,14 +187,14 @@ def recommend(c, payload):
              + (' Other bases at this item level: ' + '; '.join(_base_text(b) for b in others) + '. Numbers below are for the first base only.' if others else ''),
              f"Start wanted: magic '{name}' = " + ' + '.join(lines) + '. Either find it as a drop, or use Orb of Transmutation on a '
              'normal base and Orb of Augmentation for the second line. Both lines are random and no odds are modelled: '
-             'check the name after each orb and set aside any start that does not read this way.']
+             'compare the affixes to the useful minimum below before setting a start aside.']
         if floor is None:
             s.append(f"Useful minimum: none. Even the top prefix '{phys['name']}' is not a certain upgrade on this route{floor_note}.")
         elif floor['level'] < phys['level']:
-            s.append(f"Useful minimum: prefix '{_line(floor)}' is already a certain upgrade on this route{floor_note}. "
+            s.append(f"Useful minimum: prefix '{_line(floor)}' already clears the modeled comparison on this route{floor_note}. "
                      f"Stronger target: '{_line(phys)}'.")
         else:
-            s.append(f"Useful minimum: only the top prefix '{_line(phys)}' is a certain upgrade on this route{floor_note}.")
+            s.append(f"Useful minimum: only the top prefix '{_line(phys)}' clears the modeled comparison on this route{floor_note}.")
         if quality:
             s.append(f'Quality: bring the bow to {quality}% (the numbers assume it). The whetstone count is not modelled.')
         return s
@@ -205,6 +207,7 @@ def recommend(c, payload):
             return 'Missing from stock: ' + ', '.join(f'{n} x {k}' for k, n in missing.items()) + '.', False
         return 'All materials for one attempt are in stock.', True
 
+    warnings.append('Listed costs include one attempt to roll a starting pair. If you find that pair, skip Transmutation and Augmentation. Finding it can take many attempts. Quality materials are excluded.')
     routes = []
 
     def add(label, start, steps, materials, parts, cand, risk, finisher):
@@ -218,7 +221,7 @@ def recommend(c, payload):
         tag = '' if on_hand is None else ' [finisher on hand]' if on_hand else ' [finisher to gather]'
         routes.append({'start': f'{label}{tag}: {start}', 'steps': steps + [note], 'materials': materials,
                        'result': f"{parts}. Bounded range: {_numbers(r, 'candidate')}. Current: {cur_numbers}. "
-                                 f"Ice Shot weapon input is {WORDS[verdict]}.",
+                                 f"{metric} is {WORDS[verdict]}.",
                        'risk': risk, '_v': verdict, '_ready': on_hand, '_all': ready,
                        '_lo': r['candidate']['metrics'][keys[-1]]['lo'], '_label': label, '_start': start,
                        '_numbers': _numbers(r, 'candidate')})
@@ -314,12 +317,16 @@ def recommend(c, payload):
     else:
         best = (ready or wins)[0]
         summary = head + (f"Worth making: {best['_label']}, from a magic '{best['_start']}'. Its bounded range: {best['_numbers']}, "
-                          'a certain upgrade on Ice Shot weapon input at every roll.')
+                          'higher modeled Ice Shot weapon inputs across the specified rolls.')
         if stock is not None and not ready:
             summary += ' You do not hold its finisher yet: gather it first, and keep the current bow meanwhile.'
         elif ready and (better := [r for r in wins if r['_ready'] is False and r['_lo'] > best['_lo']]):
             summary += f" Stronger target worth gathering: {better[0]['_label']}."
         out = routes + [keep]
+    if total_only:
+        summary = head + 'Only total weapon DPS can be compared. Supply separate elemental damage values before choosing an Ice Shot upgrade. Keep the current bow pending that comparison.'
+        keep['steps'] = ['Retain your bow until you can separate its cold damage from the other elements.']
+        out = [keep] + routes
     summary += ' Weapon-level comparison, not character DPS.'
     return {'summary': ' '.join(summary.split()), 'warnings': list(dict.fromkeys(warnings)),
             'routes': [{k: r[k] for k in ('start', 'steps', 'materials', 'result', 'risk')} for r in out]}

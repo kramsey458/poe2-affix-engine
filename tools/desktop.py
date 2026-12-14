@@ -286,7 +286,14 @@ def api_progression(c, payload):
     try:
         whole_item.validate_stock(payload.get('stock',{}))
         if not payload.get('stock'): payload.pop('stock',None)
-        return progression.recommend(c,payload)
+        result = progression.recommend(c,payload)
+        stock = whole_item.validate_stock(payload.get('stock', {}))
+        for route in result['routes']:
+            route['title'] = route['start'].split(' [finisher')[0].split(':')[0]
+            route['shortfall'] = {name:n-stock.get(name.casefold(), 0)
+                                  for name,n in route['materials'].items()
+                                  if stock and n > stock.get(name.casefold(), 0)}
+        return result
     except ValueError as err:
         raise Refused(422, str(err))
 
