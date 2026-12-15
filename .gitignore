@@ -17,6 +17,7 @@ Thumbs.db
 /research/
 /batches/
 /Affix-index.html
+/_site/
 /data/coe-beta.raw
 /data/coe/*
 !/data/coe/manifest.json

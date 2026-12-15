@@ -4,6 +4,10 @@ A research engine for crafting in Path of Exile 2, starting with **Solo Self-Fou
 
 **Research snapshot · Conquerors · 1.0.0b · 14 December 2026.** The catalogue and lookup tools are usable offline. All 14 recipe candidates are on hold. Read the [review ledger](review.md) before spending currency. No full-item success rate or DPS upgrade is certified.
 
+## Try it online (GitHub Pages)
+
+Open the **[Affix Workbench on GitHub Pages](https://kramsey458.github.io/poe2-affix-engine/)** to run the full Python crafting engine directly in your browser (via Pyodide + SQLite WebAssembly, nothing sent to any server), or browse the instant-load **[Affix Catalogue](https://kramsey458.github.io/poe2-affix-engine/Affix-index.html)**.
+
 ## Try the development workbench
 
 Run `python tools/build.py` and then `python tools/desktop.py`. Open [the local workbench](http://127.0.0.1:8765/).
