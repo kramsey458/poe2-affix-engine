@@ -32,7 +32,7 @@ def matches(c,slot,level,texts,tags,capacity,*,allow_recovery=True):
     return recover(c,slot,level,texts,tags,capacity)
 
 
-def _strict(c,slot,level,texts,tags,capacity):
+def _strict(c,slot,level,texts,tags,capacity,full_replacement=False):
     # A normal tier may also be a Well choice. A source and a tier pool are distinct.
     pools=['normal']
     if 'crafted' in tags:pools=['essence','perfect_essence','liquid']
@@ -45,14 +45,14 @@ def _strict(c,slot,level,texts,tags,capacity):
             if pool=='normal':
                 tiers[r['family'],fit.parse_effect(r['effect'])[0]].add(r['level'])
             if pool=='normal' and r['level']>level and 'fractured' not in tags:continue
-            if pool=='essence' and 'of the Infinite' in r['name']:
-                for stat in ('Strength','Dexterity','Intelligence'):
-                    e=r['effect'].replace('Strength, Dexterity or Intelligence',stat)
-                    tpl,values=fit.parse_effect(e)
-                    rows.append(dict(r,pool=pool,template=tpl,ranges=values,records=1,effect=e))
+            if 'of the Infinite' in r['name'] and r['family'] in ('Strength','Dexterity','Intelligence'):
+                r['effect']=r['effect'].replace('Strength, Dexterity or Intelligence',r['family'])
             if pool=='essence' and 'of Enhancement' in r['name']:
                 defence=slot.split('_')[-1]
-                if slot.endswith('_dex_int'): defence='Evasion and Energy Shield'
+                if slot.endswith('_str_dex_int'):defence=None
+                elif slot.endswith('_dex_int'): defence='Evasion and Energy Shield'
+                elif slot.endswith('_str_int'): defence='Armour and Energy Shield'
+                elif slot.endswith('_str_dex'): defence='Armour and Evasion'
                 else: defence={'dex':'Evasion Rating','str':'Armour','int':'Energy Shield'}.get(defence)
                 if defence:r['effect']=r['effect'].replace('Armour, Evasion and Energy Shield',defence)
             tpl,values=fit.parse_effect(r['effect'])
@@ -67,7 +67,7 @@ def _strict(c,slot,level,texts,tags,capacity):
     solutions,cut=fit._search(families,parsed,capacity,120000,256)
     out=[];seen=set()
     for sol in solutions:
-        if ('crafted' in tags or 'desecrated' in tags) and len(sol)!=1:continue
+        if not full_replacement and ('crafted' in tags or 'desecrated' in tags) and len(sol)!=1:continue
         mods=[]
         for row,assign in sol:
             item={k:row[k] for k in ('side','level','family','name','pool','effect','source')}
@@ -78,6 +78,12 @@ def _strict(c,slot,level,texts,tags,capacity):
         key=tuple((x['family'],x['level'],x['side'],x['name'],x['pool']) for x in mods)
         if key not in seen:out.append(mods);seen.add(key)
     return out,cut
+
+
+@lru_cache(None)
+def conversions():
+    table=json.loads((ROOT/'data/armour-runeforging.json').read_text(encoding='utf8'))
+    return table['rows'] if table.get('patch')=='1.0.0b' else {}
 
 
 def read(c,text,base_id=None):
@@ -99,16 +105,28 @@ def read(c,text,base_id=None):
         tags=tuple(row['tags'])
         groups[tags].append(row['text'])
     candidates=[]
+    all_well=(item['rarity']=='rare' and item['flags']==['corrupted'] and
+              set(groups)=={('desecrated',)} and len(groups[('desecrated',)])>1)
     if not item['explicit_boundary']:warnings.extend(item['warnings'])
+    if item['rarity'] not in ('rare','magic'):warnings.append('Only rare or magic equipment is supported.')
+    if item['rarity']=='magic' and any(groups):warnings.append('A tagged magic line has no established application sequence.')
+    if any(len(tags)>1 for tags in groups):warnings.append('Multiple source tags share a line. Verify the source order.')
+    if any(w.startswith('Built in the Path') for w in item['warnings']):warnings.append('Simulated item. Ordinary acquisition is unconfirmed.')
     if len({tags for tags in groups if 'crafted' in tags})>1 or len({tags for tags in groups if 'desecrated' in tags})>1:
         warnings.append('The item may exceed the ordinary crafted or desecrated limit.')
-    if b['status']!='ordinary':warnings.append('Ordinary availability of the base needs review.')
-    elif not base_boundary(b,item['rows']):warnings.append('The listed implicit does not match the base.')
+    conversion=conversions().get(b['base_id'])
+    if conversion and item['ilvl']<conversion['level']:warnings.append('Below the source armour drop level.')
+    if b['status']!='ordinary' and not conversion:warnings.append('Ordinary availability of the base needs review.')
+    elif not base_boundary(dict(b,status='ordinary') if conversion else b,item['rows']):warnings.append('The listed implicit does not match the base.')
     if b['db_drop_level'] and item['ilvl']<int(b['db_drop_level']):warnings.append('Item below the ordinary drop level.')
     for tags,texts in groups.items():
         if set(tags)-{'crafted','desecrated','fractured'}:
             unresolved.extend(texts);continue
         opts,cut=matches(c,slot,item['ilvl'],texts,tags,limit)
+        if all_well and not opts and not cut:
+            # A full replacement is a single action, not six sequential bones.
+            opts,cut=_strict(c,slot,item['ilvl'],texts,tags,limit,full_replacement=True)
+            opts=[mods for mods in opts if len(mods)>1]
         if cut:warnings.append('The possible tier combinations exceeded the search budget.')
         if not opts:unresolved.extend(texts)
         else:candidates.append(opts)
@@ -128,7 +146,7 @@ def read(c,text,base_id=None):
     if not readings and groups and not unresolved:warnings.append('No joint reading satisfies family and slot limits.')
     if not groups:warnings.append('No explicit modifiers could be identified.')
     return dict(base=b['name'],base_id=b['base_id'],slot=slot,level=item['ilvl'],rarity=item['rarity'],
-                separate=separate,flags=item['flags'],readings=readings,unresolved=unresolved,
+                conversion=conversion,plain=groups.get((),[]) if len(groups)==1 else [],separate=separate,flags=item['flags'],readings=readings,unresolved=unresolved,
                 warnings=warnings,complete=bool(readings and not warnings and not unresolved))
 
 def describe(m):
@@ -150,6 +168,14 @@ def direction(side,kind):
 def route(c,data,mods):
     """Solve a source-preserving order. Return a partial order with explicit gaps if necessary."""
     base,level,slot=data['base'],data['level'],data['slot']
+    conversion=data.get('conversion')
+    if conversion and data['complete']:
+        result=route(c,dict(data,conversion=None),mods)
+        result['start']='Prepare '+conversion['base']+' at item level '+str(level)+' with '+str(conversion['verisium'])+' Verisium at the Runeforging bench. Verify the base, rarity and item level before chasing any modifiers. Required start after conversion · '+result['start']
+        result['materials']['Verisium']=conversion['verisium']
+        result['links'].append(url('Runeforging'))
+        result['risk']='Runeforged armour is a conversion. The listed price covers one base. Obtaining the starting modifiers after conversion is extra. '+result['risk']
+        return result
     ordinary=[m for m in mods if not m['tags']]
     frac=[m for m in mods if 'fractured' in m['tags']]
     well=[m for m in mods if 'desecrated' in m['tags']]
@@ -173,13 +199,55 @@ def route(c,data,mods):
     if set(flags)-{'corrupted'}:stop('End state includes '+', '.join(flags)+'. Plan only the pre-state. Never spend on a locked item.')
     overlevel=any(m['level']>level for m in mods)
     if overlevel and any(m['level']>level and not m['tags'] for m in mods):stop('An ordinary tier is above item level.')
-    if any(m['pool']=='bloodmark' for m in frac):stop('A Bloodmark result requires its own Bloodvial. Do not mix it with ordinary Forgemarks.')
+    blood=[m for m in frac if m['pool']=='bloodmark']
+    vial=None
+    if blood:
+        vials=[name for name,classes in c.execute("SELECT name,classes FROM league_materials WHERE operation='blood'")
+               if mark_class(slot) in classes.split()]
+        if len(frac)!=1 or len(vials)!=1 or blood[0]['side']!='S' or data['rarity']!='rare':
+            stop('No unique Bloodvial sequence established. Do not mix Bloodmarks with ordinary Forgemarks.')
+        else:vial=vials[0]
     if not data['complete']:stop('Only a partial reading is available. Do not use this as a full sequence.')
     if gaps:
         return dict(title='Partial reconstruction',grade='Held experiment',start=f'{base} · item level {level}',
                     steps=['Resolve the item state and source restrictions before spending.'],materials={},shortfall={},
                     links=[],result=' · '.join(describe(m) for m in mods),source_mods=mods,gaps=gaps,risk=' '.join(gaps))
+    if len(well)==len(mods)>1 and flags==['corrupted'] and bone(slot):
+        material=bone(slot)
+        spend('Omen of Putrefaction');spend(material)
+        note('Use only a spare, uncorrupted rare with no prior Desecration or fracture. Every explicit modifier is at risk.')
+        note('Activate Omen of Putrefaction and use '+material+'. It replaces the entire set and corrupts the base. Up to six unrevealed modifiers can result.')
+        odds.add(len(steps),cost,'Number and distribution of unrevealed modifiers are unknown.')
+        note('At the Well of Souls, check the count, families and tiers against the target. Keep only a matching result. A miss requires another base, not an Annulment.')
+        return dict(title='Full Desecration · destructive',grade='Experiment · irreversible',start=f'Spare rare {base} · item level {level}',
+                    steps=steps,materials=dict(cost),shortfall={},links=links+[url('Omen')],result=' · '.join(map(describe,mods)),
+                    source_mods=mods,gaps=[],ledger=odds.report([]),risk='Total replacement. The count, options, values and chance of success are unknown. This explains the combination of tags, not its history.')
     if flags:stop('Rebuild on a different, uncorrupted base. Corruption can change the final modifiers.')
+    if overlevel and frac and all(m['level']<=level or 'fractured' in m['tags'] for m in mods):
+        from level_forge import predecessors,instructions
+        match=predecessors(c,slot,data['base_id'],level,frac)
+        if match and data['rarity']=='rare':
+            lower=ordinary+well+craft+[src for src,dest in match['pairs']]
+            a=route(c,dict(data,flags=[]),lower)
+            if not a['gaps']:
+                a['source_mods']=mods
+                a['title']='Upgrading Forgemark · one tier beyond the base'
+                a['materials'][match['mark']]=len(frac)
+                a['steps'].extend(instructions(match))
+                a['links'].append(match['link'])
+                a['result']=' · '.join(describe(m) for m in mods)
+                a['risk']='A lower tier fits this item level. The proposed one-pass upgrade explains the higher fractured line, but this specific bench result is unverified. '+a['risk']
+                a['ledger']['finish']=None
+                a['ledger']['costs']=None
+                a['ledger']['steps'].append(dict(step=len(a['steps']),chance=None,given_side=None,basis='Upgrading across the item level is a hypothesis.'))
+                if flags:
+                    a['gaps'].extend(gaps)
+                    a['risk']='Corruption is an unresolved final step. '+a['risk']
+                    a['steps'].append('Stop before corruption. Matching pre-corruption stats does not guarantee the corrupted result.')
+                return a
+        return dict(title='No verified upgrade path',grade='Held experiment',start=f'{base} · item level {level}',
+                    steps=['The target fracture is above item level. No safe one-tier precursor was established.'],materials={},shortfall={},
+                    links=[],result=' · '.join(describe(m) for m in mods),source_mods=mods,gaps=['Level exception'],risk='Do not roll the target as an ordinary modifier at this level.')
     if overlevel:stop('Source-specific level exception needed. Check eligibility on a spare first. Do not infer eligibility from the exported item.')
     if data['rarity']=='magic':
         if any(m['tags'] for m in mods):stop('The origin of a special magic modifier is unresolved.')
@@ -193,7 +261,7 @@ def route(c,data,mods):
             note('Augment for the remaining modifier. Check the actual tier and restart on a fresh base on a miss.')
             odds.add(len(steps),cost,'The first roll determines the remaining target.')
     else:
-        batch=len(frac)>1
+        batch=len(frac)>1 or bool(vial)
         # Multiple fractures need a simultaneous source. Allocate replaceable slots,
         # never consume a kept modifier or re-mark a fractured item.
         desired=list(ordinary)+([] if batch else frac)
@@ -235,7 +303,10 @@ def route(c,data,mods):
             spend(omen);spend(essence['name'])
             note('Check for exactly one removable '+NAME[essence['side']]+'. Activate '+omen+' and apply '+essence['name']+' for '+essence['effect']+'. Stop if the reserved line is no longer disposable. Expected state · '+state()+'.')
             odds.hold(essence)
-            odds.add(len(steps),cost,'Conditional on the sole removable line, a free crafted slot, no family conflict and legal currency use. The new tier is fixed.',ONE)
+            if 'of the Infinite' in essence['name']:
+                odds.add(len(steps),cost,'The replacement attribute is random. Stop on a different attribute.')
+            else:
+                odds.add(len(steps),cost,'Conditional on the sole removable line, a free crafted slot, no family conflict and legal currency use. The new tier is fixed.',ONE)
         else:
             for s in ('P','S'):
                 chosen=next((m for m in pending if m['side']==s),None)
@@ -248,7 +319,10 @@ def route(c,data,mods):
                 spend(essence['name']);counts[essence['side']]+=1
                 note('Apply '+essence['name']+' to the magic start. Check for '+essence['effect']+'. The tier does not fix the exact roll. Expected rare · '+state()+'.')
                 odds.hold(essence)
-                odds.add(len(steps),cost,'Fixed tier if the Essence is legal on this magic start.',ONE)
+                if 'of the Infinite' in essence['name']:
+                    odds.add(len(steps),cost,'The Essence picks an attribute. The desired attribute is not assured.')
+                    note('Stop if the wrong attribute is added. The crafted slot is spent.')
+                else:odds.add(len(steps),cost,'Fixed tier if the Essence is legal on this magic start.',ONE)
             elif pending:
                 first=pending.pop(0)
                 spend('Regal Orb');counts[first['side']]+=1
@@ -275,11 +349,17 @@ def route(c,data,mods):
             omen=direction(side,'Necromancy') if counts[other]<3 else None
             if omen:spend(omen)
             spend(material);counts[side]+=1
-            note(('Activate '+omen+' first. ' if omen else 'The opposite side is full. ')+'Use '+material+' for the open '+NAME[side]+'. At the Well of Souls look for '+describe(m)+'. The side is constrained, the choices are random. Stop if absent.')
+            note(('Activate '+omen+' first. ' if omen else 'The opposite side is full. ')+'Use '+material+' for the open '+NAME[side]+'. At the Well of Souls look for '+describe(m)+'. The intended side is constrained. The choices are random. Stop if absent.')
             odds.add(len(steps),cost,'Open side constrained. No validated distribution for the Well choices.')
             note('Optional retry loop. Omen of Abyssal Echoes gives one reroll of reveal options when active before revealing. If no option works, confirm a disposable choice. Omen of Light with an Orb of Annulment targets the desecrated line. Confirm the slot reopened and repeat the bone step. Never use a plain annulment here.')
             links.extend(map(url,['Omen of Abyssal Echoes','Omen of Light','Desecrated Modifiers']))
-        if batch:
+        if vial:
+            spend(vial)
+            note('On the unfractured rare, use '+vial+' on the reserved disposable suffix. Do not add any other mark. Reforge once and check for '+describe(blood[0])+'. The result fractures. A miss requires a fresh base.')
+            odds.add(len(steps),cost,'The Bloodmark outcome distribution is unknown.')
+            if counts['P']!=3:stop('The opposite side is open. Verify the replacement side before spending.')
+            if well:stop('The interaction of a Bloodmark with a desecrated line is unverified.')
+        elif batch:
             links.append(url('Forgemarks'))
             selected=[]
             for m in frac:
@@ -313,3 +393,40 @@ def route(c,data,mods):
                 grade='Held experiment',start=start,steps=steps,materials=dict(cost),shortfall={},
                 links=list(dict.fromkeys(links)),result=result,source_mods=mods,gaps=gaps,ledger=odds.report(gaps),
                 risk=' '.join(gaps+['This is a possible order. Exact rolls, starting-item frequency and special-source odds are unknown. Material counts exclude retries.']))
+
+def nearby(c,data):
+    """A named alternative when exactly one ordinary stat is outside all eligible ranges.
+    Re-fit the entire item after changing that one line. Never accept it as the original."""
+    if data['flags'] or data['warnings'] or data['complete'] or not data.get('plain'):return []
+    texts=data['plain']
+    if not 1<=len(texts)<=9:return []
+    capacity=dict(P=1,S=1) if data['rarity']=='magic' else dict(P=3,S=3)
+    trials=[]
+    for i,line in enumerate(texts):
+        shape,values=fit.parse_line(line)
+        if not values or any(v<0 or int(v)!=v for v in values):continue
+        candidates=[]
+        for r in c.execute("select side,family,level,name,effect from game_data where slot=? and pool='normal' and level<=?",(data['slot'],data['level'])):
+            if tuple(r)[:4] in pools.excludes(data['base_id']):continue
+            template,ranges=fit.parse_effect(r['effect'])
+            if template!=shape or len(values)!=len(ranges):continue
+            nearest=[min(hi,max(lo,v)) for (lo,hi),v in zip(ranges,values)]
+            delta=sum(abs(a-b) for a,b in zip(nearest,values))
+            if any(int(n)!=n for n in nearest):continue
+            candidates.append((delta,nearest))
+        if not candidates or min(candidates)[0]==0:continue
+        for delta,nearest in sorted(candidates)[:2]:
+            if delta>min(candidates)[0]:break
+            it=iter(nearest)
+            replacement=re.sub(r'\d+(?:\.\d+)?',lambda m:str(int(next(it))),line)
+            options,cut=matches(c,data['slot'],data['level'],texts[:i]+[replacement]+texts[i+1:],(),capacity,allow_recovery=False)
+            if cut:continue
+            for mods in options:
+                if any((m['side'],m['family'],m['level'],m['name']) in pools.excludes(data['base_id']) for m in mods):continue
+                if len(mods)!=len(set(m['family'] for m in mods)):continue
+                a=route(c,dict(data,complete=True),mods)
+                msg='Different target. '+line+' does not fit the ordinary tiers here. This substitute uses '+replacement+'.'
+                a.update(title='Nearby tier only',risk=msg+' '+a['risk'],substitution=msg)
+                trials.append(a)
+        if trials:break
+    return trials

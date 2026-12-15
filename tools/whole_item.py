@@ -250,7 +250,12 @@ def plan(c,payload):
         if not goals:return [],'No mandatory target selected.'
         essences=essence_map(c,slot,level,goals)
         reason=limits(goals,level,{},Counter())
-        if reason:return [],reason
+        if reason:
+            if not current and not floors and level<=35:
+                from level_forge import design
+                candidate=design(c,base,slot['slot'],level,goals,stock,complete,starts_for)
+                if candidate:return [candidate],reason+' The bench alternative below is experimental.'
+            return [],reason
         if current:
             rarity,held,used=current
             reason=limits(goals,level,held,used)
@@ -267,7 +272,7 @@ def plan(c,payload):
         if not current or not crafted:
             exchanges=list(exchange_routes(c,base,level,slot,goals,stock,current))
             # Preserve a live replacement precursor. A clean add-only finish is a different objective path.
-            if current and exchanges:
+            if current and exchanges and any(not r['title'].startswith('Stop') for r in exchanges):
                 return exchanges,'Reserved removal side. No add-only route is shown for this item.'
             candidates.extend(exchanges)
         candidates.sort(key=lambda r:(r['randoms'],sum(r['shortfall'].values()),sum(r['materials'].values())))
@@ -322,6 +327,9 @@ def plan(c,payload):
     pool=[row for row in craft_loop.load_pool(c,slot['slot'],level) if row[:4] not in pools.excludes(base['id'])]
     for r in routes:
         inputs=r.pop('_loop_input',None)
+        if inputs and len(inputs['held'])!=sum(inputs['used'].values()):
+            r['risk']='A compound family occupies more than one exclusion group. The roll ledger is withheld. '+r['risk']
+            inputs=None
         if inputs:
             import route_replay
             replay=route_replay.explain(base,level,**{k:v for k,v in inputs.items() if k!='actions'})
@@ -344,7 +352,7 @@ def plan(c,payload):
                 r['roll_notes'].append('Check the exact roll before continuing. Matching the tier alone can miss this target.')
                 r['result']='The sequence below covers tiers only. Exact roll limits must also pass. '+r['result']
         spends=r['materials']
-        experimental=any('Crystallisation' in m or 'Annulment' in m for m in spends)
+        experimental=r['title'].startswith('Experiment') or any('Crystallisation' in m or 'Annulment' in m for m in spends)
         unpinned=any('Exalt' in m or 'Annulment' in m for m in spends)
         r['grade']='Stop' if not spends else 'Experiment · irreversible' if experimental else 'Projected path' if unpinned else 'Research candidate'
         if unpinned:
@@ -473,7 +481,7 @@ def read_start(c,text,base,ilvl,slot,goals,reading=None,actual=None):
         row=pools.equipment().get(base['id'])
         if not row or not base_boundary(dict(status=row['status'],db_implicit=' / '.join(row['implicit_text'])),item['rows']):
             raise ValueError('The implicit stats do not match this base. Check the Implicits count and the original item.')
-    if any(set(row['tags']) & {'fractured','desecrated'} for row in item['rows']):
+    if any(set(row['tags']) & {'fractured','desecrated'} or ('crafted' in row['tags'] and any('/' in m['family'] for m in row['matches'])) for row in item['rows']):
         import source_plan
         source=source_plan.read(c,clipboard_text(text),base['id'])
         if not source['complete'] or item['rarity']!='rare':
@@ -541,7 +549,7 @@ def reverse_item(c,text):
     import source_plan
     from target_import import derive
     import utility_items
-    utility=utility_items.derive(c,text)
+    utility=utility_items.derive(c,text,with_odds=True)
     if utility is not None:
         utility['utility']=True
         return utility
@@ -573,6 +581,16 @@ def reverse_item(c,text):
     if data['flags']:warnings.append('Final state · '+', '.join(data['flags']))
     if len(data['readings'])>1:warnings.append('Multiple tiers fit. Compare the names in your advanced tooltip before choosing an order.')
     routes=[source_plan.route(c,data,mods) for mods in data['readings']]
+    if data['complete'] and data['rarity']=='magic' and not data['flags']:
+        from source_odds import magic_pair
+        for r in routes:
+            r['magic_pair']=magic_pair(c,data['slot'],data['level'],data['base_id'],r['source_mods'])
+            if r['magic_pair']:
+                # The two placements are dependent. The joint ledger covers either order.
+                r.pop('ledger',None)
+    if not routes and data['unresolved']:
+        routes=source_plan.nearby(c,data)
+        if routes:warnings.append(routes[0]['substitution'])
     result=dict(summary=f"{data['base']} · item level {data['level']} · {data['rarity']}",
                 routes=routes,warnings=warnings,reconstruction=data)
     if data['complete'] and not data['flags'] and not any(

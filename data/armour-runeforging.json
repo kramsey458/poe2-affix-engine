@@ -1,0 +1,2209 @@
+{
+  "patch": "1.0.0b",
+  "rows": {
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex10EndgameVerisium": {
+      "base": "Corsair Coat",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex10Endgame",
+      "verisium": 470
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex10Verisium": {
+      "base": "Smuggler Coat",
+      "level": 51,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex10",
+      "verisium": 230
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex11Verisium": {
+      "base": "Strider Vest",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex11",
+      "verisium": 240
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex12Verisium": {
+      "base": "Hardleather Coat",
+      "level": 58,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex12",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex13Verisium": {
+      "base": "Exquisite Vest",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex13",
+      "verisium": 320
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex14Verisium": {
+      "base": "Belted Coat",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex14",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex15Verisium": {
+      "base": "Adorned Coat",
+      "level": 73,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex15",
+      "verisium": 400
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex1Verisium": {
+      "base": "Leather Vest",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex2Verisium": {
+      "base": "Quilted Vest",
+      "level": 4,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex3EndgameVerisium": {
+      "base": "Swiftstalker Coat",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex3Endgame",
+      "verisium": 405
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex3Verisium": {
+      "base": "Pathfinder Coat",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex3",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex4Verisium": {
+      "base": "Shrouded Vest",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex4",
+      "verisium": 45
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex5Verisium": {
+      "base": "Rhoahide Coat",
+      "level": 22,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex5",
+      "verisium": 50
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex6CruelVerisium": {
+      "base": "Layered Vest",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex6Cruel",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex6EndgameVerisium": {
+      "base": "Slipstrike Vest",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex6Endgame",
+      "verisium": 475
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex6Verisium": {
+      "base": "Studded Vest",
+      "level": 26,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex6",
+      "verisium": 70
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex7CruelVerisium": {
+      "base": "Runner Vest",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex7Cruel",
+      "verisium": 300
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex7Verisium": {
+      "base": "Scout's Vest",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex7",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex8CruelVerisium": {
+      "base": "Lizardscale Coat",
+      "level": 62,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex8Cruel",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex8EndgameVerisium": {
+      "base": "Wyrmscale Coat",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex8Endgame",
+      "verisium": 485
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex8Verisium": {
+      "base": "Serpentscale Coat",
+      "level": 36,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex8",
+      "verisium": 120
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDex9Verisium": {
+      "base": "Corsair Vest",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDex9",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt10Verisium": {
+      "base": "Monastic Garb",
+      "level": 58,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt10",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt11Verisium": {
+      "base": "Reckoner Jacket",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt11",
+      "verisium": 320
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt12Verisium": {
+      "base": "Umbral Garb",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt12",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt13Verisium": {
+      "base": "Assassin Garb",
+      "level": 73,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt13",
+      "verisium": 400
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt1Verisium": {
+      "base": "Hermit Garb",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt2EndgameVerisium": {
+      "base": "Sleek Jacket",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt2Endgame",
+      "verisium": 390
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt2Verisium": {
+      "base": "Waxed Jacket",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt3Verisium": {
+      "base": "Marabout Garb",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt3",
+      "verisium": 45
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt4CruelVerisium": {
+      "base": "Itinerant Jacket",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt4Cruel",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt4EndgameVerisium": {
+      "base": "Rambler Jacket",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt4Endgame",
+      "verisium": 470
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt4Verisium": {
+      "base": "Wayfarer Jacket",
+      "level": 28,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt4",
+      "verisium": 80
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt5CruelVerisium": {
+      "base": "Hatungo Garb",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt5Cruel",
+      "verisium": 300
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt5Verisium": {
+      "base": "Anchorite Garb",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt5",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt6CruelVerisium": {
+      "base": "Hawker's Jacket",
+      "level": 62,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt6Cruel",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt6EndgameVerisium": {
+      "base": "Falconer's Jacket",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt6Endgame",
+      "verisium": 475
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt6Verisium": {
+      "base": "Scalper's Jacket",
+      "level": 39,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt6",
+      "verisium": 140
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt7Verisium": {
+      "base": "Scoundrel Jacket",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt7",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8EndgameVerisium": {
+      "base": "Austere Garb",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8Endgame",
+      "verisium": 470
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8Verisium": {
+      "base": "Ascetic Garb",
+      "level": 51,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt8",
+      "verisium": 230
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyDexInt9Verisium": {
+      "base": "Clandestine Jacket",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyDexInt9",
+      "verisium": 240
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt10EndgameVerisium": {
+      "base": "Feathered Raiment",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt10Endgame",
+      "verisium": 480
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt10Verisium": {
+      "base": "Mystic Raiment",
+      "level": 49,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt10",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt11Verisium": {
+      "base": "Imperial Robe",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt11",
+      "verisium": 240
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt12Verisium": {
+      "base": "Scholar's Raiment",
+      "level": 58,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt12",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt13Verisium": {
+      "base": "Havoc Raiment",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt13",
+      "verisium": 320
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt14Verisium": {
+      "base": "Arcane Raiment",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt14",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt15Verisium": {
+      "base": "Enlightened Robe",
+      "level": 73,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt15",
+      "verisium": 400
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt1Verisium": {
+      "base": "Tattered Robe",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt2Verisium": {
+      "base": "Feathered Robe",
+      "level": 5,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt3EndgameVerisium": {
+      "base": "Vile Robe",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt3Endgame",
+      "verisium": 390
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt3Verisium": {
+      "base": "Hexer's Robe",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt3",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt4Verisium": {
+      "base": "Bone Raiment",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt4",
+      "verisium": 45
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt5Verisium": {
+      "base": "Silk Robe",
+      "level": 22,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt5",
+      "verisium": 50
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt6CruelVerisium": {
+      "base": "River Raiment",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt6Cruel",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt6EndgameVerisium": {
+      "base": "Flowing Raiment",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt6Endgame",
+      "verisium": 490
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt6Verisium": {
+      "base": "Keth Raiment",
+      "level": 28,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt6",
+      "verisium": 80
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt7CruelVerisium": {
+      "base": "Adherent's Raiment",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt7Cruel",
+      "verisium": 300
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt7Verisium": {
+      "base": "Votive Raiment",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt7",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt8CruelVerisium": {
+      "base": "Ceremonial Robe",
+      "level": 62,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt8Cruel",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt8EndgameVerisium": {
+      "base": "Sacramental Robe",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt8Endgame",
+      "verisium": 485
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt8Verisium": {
+      "base": "Altar Robe",
+      "level": 40,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt8",
+      "verisium": 145
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt9Verisium": {
+      "base": "Elementalist Robe",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyInt9",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr10EndgameVerisium": {
+      "base": "Warlord Cuirass",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr10Endgame",
+      "verisium": 465
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr10Verisium": {
+      "base": "Chieftain Cuirass",
+      "level": 50,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr10",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr11Verisium": {
+      "base": "Colosseum Plate",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr11",
+      "verisium": 240
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr12Verisium": {
+      "base": "Champion Cuirass",
+      "level": 58,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr12",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr13Verisium": {
+      "base": "Glorious Plate",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr13",
+      "verisium": 320
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr14Verisium": {
+      "base": "Conqueror Plate",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr14",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr15Verisium": {
+      "base": "Abyssal Cuirass",
+      "level": 73,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr15",
+      "verisium": 400
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr1Verisium": {
+      "base": "Rusted Cuirass",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr2Verisium": {
+      "base": "Fur Plate",
+      "level": 4,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr3EndgameVerisium": {
+      "base": "Soldier Cuirass",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr3Endgame",
+      "verisium": 405
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr3Verisium": {
+      "base": "Iron Cuirass",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr3",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr4Verisium": {
+      "base": "Raider Plate",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr4",
+      "verisium": 45
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr5Verisium": {
+      "base": "Maraketh Cuirass",
+      "level": 20,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr5",
+      "verisium": 50
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr6CruelVerisium": {
+      "base": "Elegant Plate",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr6Cruel",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr6EndgameVerisium": {
+      "base": "Ornate Plate",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr6Endgame",
+      "verisium": 480
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr6Verisium": {
+      "base": "Steel Plate",
+      "level": 27,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr6",
+      "verisium": 75
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr7CruelVerisium": {
+      "base": "Heavy Plate",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr7Cruel",
+      "verisium": 300
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr7Verisium": {
+      "base": "Full Plate",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr7",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr8CruelVerisium": {
+      "base": "Stone Cuirass",
+      "level": 62,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr8Cruel",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr8EndgameVerisium": {
+      "base": "Utzaal Cuirass",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr8Endgame",
+      "verisium": 460
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr8Verisium": {
+      "base": "Vaal Cuirass",
+      "level": 37,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr8",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStr9Verisium": {
+      "base": "Juggernaut Plate",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStr9",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex10Verisium": {
+      "base": "Gladiator Armour",
+      "level": 58,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex10",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex11Verisium": {
+      "base": "Heroic Armour",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex11",
+      "verisium": 320
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex12aVerisium": {
+      "base": "Tournament Mail",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex12a",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex12bVerisium": {
+      "base": "Tournament Mail",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex12b",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex12cVerisium": {
+      "base": "Tournament Mail",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex12c",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex13Verisium": {
+      "base": "Overclad Armour",
+      "level": 73,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex13",
+      "verisium": 400
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex1Verisium": {
+      "base": "Chain Mail",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex2EndgameVerisium": {
+      "base": "Dastard Armour",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex2Endgame",
+      "verisium": 390
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex2Verisium": {
+      "base": "Rogue Armour",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex3Verisium": {
+      "base": "Vagabond Armour",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex3",
+      "verisium": 45
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex4CruelVerisium": {
+      "base": "Mantled Mail",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex4Cruel",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex4Verisium": {
+      "base": "Cloaked Mail",
+      "level": 26,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex4",
+      "verisium": 70
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex5CruelVerisium": {
+      "base": "Trailblazer Armour",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex5Cruel",
+      "verisium": 300
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex5Verisium": {
+      "base": "Explorer Armour",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex5",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex6CruelVerisium": {
+      "base": "Golden Mail",
+      "level": 62,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex6Cruel",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex6EndgameVerisium": {
+      "base": "Death Mail",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex6Endgame",
+      "verisium": 485
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex6Verisium": {
+      "base": "Scale Mail",
+      "level": 37,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex6",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex7Verisium": {
+      "base": "Knight Armour",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex7",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex8EndgameVerisium": {
+      "base": "Thane Mail",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex8Endgame",
+      "verisium": 475
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex8Verisium": {
+      "base": "Ancestral Mail",
+      "level": 50,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex8",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrDex9Verisium": {
+      "base": "Lamellar Mail",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrDex9",
+      "verisium": 240
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt10Verisium": {
+      "base": "Venerated Mantle",
+      "level": 57,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt10",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt11Verisium": {
+      "base": "Revered Vestments",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt11",
+      "verisium": 320
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt12Verisium": {
+      "base": "Corvus Mantle",
+      "level": 67,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt12",
+      "verisium": 360
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt13Verisium": {
+      "base": "Zenith Vestments",
+      "level": 73,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt13",
+      "verisium": 400
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt1Verisium": {
+      "base": "Pilgrim Vestments",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt2EndgameVerisium": {
+      "base": "Wolfskin Mantle",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt2Endgame",
+      "verisium": 390
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt2Verisium": {
+      "base": "Pelt Mantle",
+      "level": 10,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt3Verisium": {
+      "base": "Mail Vestments",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt3",
+      "verisium": 45
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt4CruelVerisium": {
+      "base": "Occultist Mantle",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt4Cruel",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt4EndgameVerisium": {
+      "base": "Conjurer Mantle",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt4Endgame",
+      "verisium": 475
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt4Verisium": {
+      "base": "Shaman Mantle",
+      "level": 28,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt4",
+      "verisium": 80
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt5CruelVerisium": {
+      "base": "Plated Vestments",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt5Cruel",
+      "verisium": 300
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt5Verisium": {
+      "base": "Ironclad Vestments",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt5",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt6CruelVerisium": {
+      "base": "Heartcarver Mantle",
+      "level": 62,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt6Cruel",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt6EndgameVerisium": {
+      "base": "Death Mantle",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt6Endgame",
+      "verisium": 465
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt6Verisium": {
+      "base": "Sacrificial Mantle",
+      "level": 36,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt6",
+      "verisium": 120
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt7Verisium": {
+      "base": "Cleric Vestments",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt7",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt8EndgameVerisium": {
+      "base": "Seastorm Mantle",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt8Endgame",
+      "verisium": 470
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt8Verisium": {
+      "base": "Tideseer Mantle",
+      "level": 51,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt8",
+      "verisium": 230
+    },
+    "Metadata/Items/Armours/BodyArmours/FourBodyStrInt9Verisium": {
+      "base": "Gilded Vestments",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/BodyArmours/FourBodyStrInt9",
+      "verisium": 240
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex1Verisium": {
+      "base": "Rawhide Boots",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex2EndgameVerisium": {
+      "base": "Cinched Boots",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex2Endgame",
+      "verisium": 270
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex2Verisium": {
+      "base": "Laced Boots",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex3Verisium": {
+      "base": "Embossed Boots",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex3",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex4EndgameVerisium": {
+      "base": "Cavalry Boots",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex4Endgame",
+      "verisium": 335
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex5CruelVerisium": {
+      "base": "Serpentscale Boots",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex5Cruel",
+      "verisium": 200
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex5EndgameVerisium": {
+      "base": "Dragonscale Boots",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex5Endgame",
+      "verisium": 375
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex5Verisium": {
+      "base": "Lizardscale Boots",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex5",
+      "verisium": 70
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex6EndgameVerisium": {
+      "base": "Drakeskin Boots",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex6Endgame",
+      "verisium": 415
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex6Verisium": {
+      "base": "Flared Boots",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex6",
+      "verisium": 125
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex7Verisium": {
+      "base": "Leatherplate Boots",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex7",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDex8Verisium": {
+      "base": "Embroidered Boots",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDex8",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt1EndgameVerisium": {
+      "base": "Wanderer Shoes",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt1Endgame",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt1Verisium": {
+      "base": "Frayed Shoes",
+      "level": 5,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt2EndgameVerisium": {
+      "base": "Charmed Shoes",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt2Endgame",
+      "verisium": 325
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt2Verisium": {
+      "base": "Threaded Shoes",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt3CruelVerisium": {
+      "base": "Treerunner Shoes",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt3Cruel",
+      "verisium": 205
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt3EndgameVerisium": {
+      "base": "Quickslip Shoes",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt3Endgame",
+      "verisium": 365
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt3Verisium": {
+      "base": "Hunting Shoes",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt3",
+      "verisium": 70
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt4EndgameVerisium": {
+      "base": "Daggerfoot Shoes",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt4Endgame",
+      "verisium": 435
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt4Verisium": {
+      "base": "Steelpoint Shoes",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt4",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt5Verisium": {
+      "base": "Velour Shoes",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt5",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Boots/FourBootsDexInt6Verisium": {
+      "base": "Bladed Shoes",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsDexInt6",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt1Verisium": {
+      "base": "Straw Sandals",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt2EndgameVerisium": {
+      "base": "Bound Sandals",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt2Endgame",
+      "verisium": 265
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt2Verisium": {
+      "base": "Wrapped Sandals",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt3Verisium": {
+      "base": "Lattice Sandals",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt3",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt4CruelVerisium": {
+      "base": "Elegant Slippers",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt4Cruel",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt4EndgameVerisium": {
+      "base": "Luxurious Slippers",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt4Endgame",
+      "verisium": 325
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt4Verisium": {
+      "base": "Silk Slippers",
+      "level": 27,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt4",
+      "verisium": 50
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt5CruelVerisium": {
+      "base": "Dunerunner Sandals",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt5Cruel",
+      "verisium": 210
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt5EndgameVerisium": {
+      "base": "Sandsworn Sandals",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt5Endgame",
+      "verisium": 390
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt5Verisium": {
+      "base": "Feathered Sandals",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt5",
+      "verisium": 75
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt6EndgameVerisium": {
+      "base": "Sekhema Sandals",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt6Endgame",
+      "verisium": 430
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt6Verisium": {
+      "base": "Flax Sandals",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt6",
+      "verisium": 125
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt7Verisium": {
+      "base": "Studded Sandals",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt7",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Boots/FourBootsInt8Verisium": {
+      "base": "Elaborate Sandals",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsInt8",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr1Verisium": {
+      "base": "Rough Greaves",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr2EndgameVerisium": {
+      "base": "Bulwark Greaves",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr2Endgame",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr2Verisium": {
+      "base": "Iron Greaves",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr3Verisium": {
+      "base": "Bronze Greaves",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr3",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr4CruelVerisium": {
+      "base": "Elegant Greaves",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr4Cruel",
+      "verisium": 170
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr4EndgameVerisium": {
+      "base": "Ornate Greaves",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr4Endgame",
+      "verisium": 325
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr4Verisium": {
+      "base": "Trimmed Greaves",
+      "level": 27,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr4",
+      "verisium": 50
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr5CruelVerisium": {
+      "base": "Carved Greaves",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr5Cruel",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr5EndgameVerisium": {
+      "base": "Vaal Greaves",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr5Endgame",
+      "verisium": 365
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr5Verisium": {
+      "base": "Stone Greaves",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr5",
+      "verisium": 70
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr6EndgameVerisium": {
+      "base": "Tasalian Greaves",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr6Endgame",
+      "verisium": 430
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr6Verisium": {
+      "base": "Reefsteel Greaves",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr6",
+      "verisium": 135
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr7Verisium": {
+      "base": "Monument Greaves",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr7",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStr8Verisium": {
+      "base": "Totemic Greaves",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStr8",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex1EndgameVerisium": {
+      "base": "Veteran Sabatons",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex1Endgame",
+      "verisium": 265
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex1Verisium": {
+      "base": "Mail Sabatons",
+      "level": 6,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex2EndgameVerisium": {
+      "base": "Noble Sabatons",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex2Endgame",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex2Verisium": {
+      "base": "Braced Sabatons",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex3CruelVerisium": {
+      "base": "Bastion Sabatons",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex3Cruel",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex3EndgameVerisium": {
+      "base": "Fortress Sabatons",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex3Endgame",
+      "verisium": 370
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex3Verisium": {
+      "base": "Stacked Sabatons",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex3",
+      "verisium": 70
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex4EndgameVerisium": {
+      "base": "Blacksteel Sabatons",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex4Endgame",
+      "verisium": 405
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex4Verisium": {
+      "base": "Covered Sabatons",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex4",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex5Verisium": {
+      "base": "Flexile Sabatons",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex5",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrDex6Verisium": {
+      "base": "Bold Sabatons",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrDex6",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt1EndgameVerisium": {
+      "base": "Faithful Leggings",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt1Endgame",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt1Verisium": {
+      "base": "Padded Leggings",
+      "level": 5,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt2EndgameVerisium": {
+      "base": "Apostle Leggings",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt2Endgame",
+      "verisium": 315
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt2Verisium": {
+      "base": "Secured Leggings",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt3CruelVerisium": {
+      "base": "Shamanistic Leggings",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt3Cruel",
+      "verisium": 200
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt3EndgameVerisium": {
+      "base": "Warlock Leggings",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt3Endgame",
+      "verisium": 385
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt3Verisium": {
+      "base": "Pelt Leggings",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt3",
+      "verisium": 75
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt4EndgameVerisium": {
+      "base": "Cryptic Leggings",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt4Endgame",
+      "verisium": 405
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt4Verisium": {
+      "base": "Weaver Leggings",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt4",
+      "verisium": 125
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt5Verisium": {
+      "base": "Gilt Leggings",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt5",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Boots/FourBootsStrInt6Verisium": {
+      "base": "Pious Leggings",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Boots/FourBootsStrInt6",
+      "verisium": 180
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex1Verisium": {
+      "base": "Suede Bracers",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex1",
+      "verisium": 10
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex2EndgameVerisium": {
+      "base": "Stalking Bracers",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex2Endgame",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex2Verisium": {
+      "base": "Firm Bracers",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex2",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex3Verisium": {
+      "base": "Bound Bracers",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex3",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex4CruelVerisium": {
+      "base": "Refined Bracers",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex4Cruel",
+      "verisium": 145
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex4EndgameVerisium": {
+      "base": "Grand Bracers",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex4Endgame",
+      "verisium": 275
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex4Verisium": {
+      "base": "Sectioned Bracers",
+      "level": 28,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex4",
+      "verisium": 40
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex5CruelVerisium": {
+      "base": "Spiked Bracers",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex5Cruel",
+      "verisium": 155
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex5EndgameVerisium": {
+      "base": "Barbed Bracers",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex5Endgame",
+      "verisium": 295
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex5Verisium": {
+      "base": "Spined Bracers",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex5",
+      "verisium": 60
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex6EndgameVerisium": {
+      "base": "Polished Bracers",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex6Endgame",
+      "verisium": 335
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex6Verisium": {
+      "base": "Fine Bracers",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex6",
+      "verisium": 95
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex7Verisium": {
+      "base": "Hardened Bracers",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex7",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDex8Verisium": {
+      "base": "Engraved Bracers",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDex8",
+      "verisium": 165
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt1EndgameVerisium": {
+      "base": "War Wraps",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt1Endgame",
+      "verisium": 210
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt1Verisium": {
+      "base": "Gauze Wraps",
+      "level": 4,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt2EndgameVerisium": {
+      "base": "Elegant Wraps",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt2Endgame",
+      "verisium": 275
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt2Verisium": {
+      "base": "Linen Wraps",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt3CruelVerisium": {
+      "base": "Adorned Wraps",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt3Cruel",
+      "verisium": 160
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt3EndgameVerisium": {
+      "base": "Vaal Wraps",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt3Endgame",
+      "verisium": 310
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt3Verisium": {
+      "base": "Spiral Wraps",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt3",
+      "verisium": 60
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt4EndgameVerisium": {
+      "base": "Secured Wraps",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt4Endgame",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt4Verisium": {
+      "base": "Buckled Wraps",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt4",
+      "verisium": 95
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt5Verisium": {
+      "base": "Furtive Wraps",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt5",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesDexInt6Verisium": {
+      "base": "Utility Wraps",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesDexInt6",
+      "verisium": 165
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt1Verisium": {
+      "base": "Torn Gloves",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt1",
+      "verisium": 10
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt2EndgameVerisium": {
+      "base": "Grim Gloves",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt2Endgame",
+      "verisium": 225
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt2Verisium": {
+      "base": "Sombre Gloves",
+      "level": 12,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt2",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt3Verisium": {
+      "base": "Stitched Gloves",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt3",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt4CruelVerisium": {
+      "base": "Baroque Gloves",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt4Cruel",
+      "verisium": 135
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt4EndgameVerisium": {
+      "base": "Opulent Gloves",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt4Endgame",
+      "verisium": 265
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt4Verisium": {
+      "base": "Jewelled Gloves",
+      "level": 26,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt4",
+      "verisium": 40
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt5CruelVerisium": {
+      "base": "Gold Gloves",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt5Cruel",
+      "verisium": 165
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt5EndgameVerisium": {
+      "base": "Vaal Gloves",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt5Endgame",
+      "verisium": 305
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt5Verisium": {
+      "base": "Intricate Gloves",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt5",
+      "verisium": 60
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt6EndgameVerisium": {
+      "base": "Sirenscale Gloves",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt6Endgame",
+      "verisium": 335
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt6Verisium": {
+      "base": "Pauascale Gloves",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt6",
+      "verisium": 95
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt7Verisium": {
+      "base": "Embroidered Gloves",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt7",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesInt8Verisium": {
+      "base": "Adorned Gloves",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesInt8",
+      "verisium": 165
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr1Verisium": {
+      "base": "Stocky Mitts",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr1",
+      "verisium": 10
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr2EndgameVerisium": {
+      "base": "Knightly Mitts",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr2Endgame",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr2Verisium": {
+      "base": "Riveted Mitts",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr2",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr3Verisium": {
+      "base": "Tempered Mitts",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr3",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr4CruelVerisium": {
+      "base": "Ancient Mitts",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr4Cruel",
+      "verisium": 140
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr4EndgameVerisium": {
+      "base": "Ornate Mitts",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr4Endgame",
+      "verisium": 250
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr4Verisium": {
+      "base": "Bolstered Mitts",
+      "level": 27,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr4",
+      "verisium": 40
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr5CruelVerisium": {
+      "base": "Feathered Mitts",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr5Cruel",
+      "verisium": 170
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr5EndgameVerisium": {
+      "base": "Vaal Mitts",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr5Endgame",
+      "verisium": 290
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr5Verisium": {
+      "base": "Moulded Mitts",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr5",
+      "verisium": 55
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr6EndgameVerisium": {
+      "base": "Massive Mitts",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr6Endgame",
+      "verisium": 330
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr6Verisium": {
+      "base": "Detailed Mitts",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr6",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr7Verisium": {
+      "base": "Titan Mitts",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr7",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStr8Verisium": {
+      "base": "Destroyer Mitts",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStr8",
+      "verisium": 165
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex1EndgameVerisium": {
+      "base": "Steelmail Gauntlets",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex1Endgame",
+      "verisium": 205
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex1Verisium": {
+      "base": "Ringmail Gauntlets",
+      "level": 6,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex2EndgameVerisium": {
+      "base": "Commander Gauntlets",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex2Endgame",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex2Verisium": {
+      "base": "Layered Gauntlets",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex3CruelVerisium": {
+      "base": "Zealot Gauntlets",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex3Cruel",
+      "verisium": 160
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex3EndgameVerisium": {
+      "base": "Cultist Gauntlets",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex3Endgame",
+      "verisium": 295
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex3Verisium": {
+      "base": "Doubled Gauntlets",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex3",
+      "verisium": 55
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex4EndgameVerisium": {
+      "base": "Blacksteel Gauntlets",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex4Endgame",
+      "verisium": 355
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex4Verisium": {
+      "base": "Plate Gauntlets",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex4",
+      "verisium": 100
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex5Verisium": {
+      "base": "Burnished Gauntlets",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex5",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrDex6Verisium": {
+      "base": "Ornate Gauntlets",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrDex6",
+      "verisium": 165
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt1EndgameVerisium": {
+      "base": "Bound Cuffs",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt1Endgame",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt1Verisium": {
+      "base": "Rope Cuffs",
+      "level": 5,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt2EndgameVerisium": {
+      "base": "Ancient Cuffs",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt2Endgame",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt2Verisium": {
+      "base": "Aged Cuffs",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt2",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt3CruelVerisium": {
+      "base": "Ornate Cuffs",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt3Cruel",
+      "verisium": 160
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt3EndgameVerisium": {
+      "base": "Gleaming Cuffs",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt3Endgame",
+      "verisium": 295
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt3Verisium": {
+      "base": "Goldcast Cuffs",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt3",
+      "verisium": 55
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt4EndgameVerisium": {
+      "base": "Adherent Cuffs",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt4Endgame",
+      "verisium": 350
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt4Verisium": {
+      "base": "Kalguuran Cuffs",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt4",
+      "verisium": 105
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt5Verisium": {
+      "base": "Righteous Cuffs",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt5",
+      "verisium": 130
+    },
+    "Metadata/Items/Armours/Gloves/FourGlovesStrInt6Verisium": {
+      "base": "Signet Cuffs",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Gloves/FourGlovesStrInt6",
+      "verisium": 165
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex10Verisium": {
+      "base": "Covert Hood",
+      "level": 57,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex10",
+      "verisium": 250
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex11Verisium": {
+      "base": "Plumed Cap",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex11",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex1Verisium": {
+      "base": "Shabby Hood",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex2EndgameVerisium": {
+      "base": "Woven Cap",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex2Endgame",
+      "verisium": 290
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex2Verisium": {
+      "base": "Felt Cap",
+      "level": 10,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex3Verisium": {
+      "base": "Lace Hood",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex3",
+      "verisium": 35
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex4CruelVerisium": {
+      "base": "Wrapped Cap",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex4Cruel",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex4EndgameVerisium": {
+      "base": "Desert Cap",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex4Endgame",
+      "verisium": 375
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex4Verisium": {
+      "base": "Swathed Cap",
+      "level": 26,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex4",
+      "verisium": 60
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex5CruelVerisium": {
+      "base": "Deerstalker Hood",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex5Cruel",
+      "verisium": 260
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex5EndgameVerisium": {
+      "base": "Trapper Hood",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex5Endgame",
+      "verisium": 410
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex5Verisium": {
+      "base": "Hunter Hood",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex5",
+      "verisium": 90
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex6Verisium": {
+      "base": "Viper Cap",
+      "level": 38,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex6",
+      "verisium": 115
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex7EndgameVerisium": {
+      "base": "Freebooter Cap",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex7Endgame",
+      "verisium": 470
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex7Verisium": {
+      "base": "Corsair Cap",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex7",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex8Verisium": {
+      "base": "Leatherbound Hood",
+      "level": 50,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex8",
+      "verisium": 185
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDex9Verisium": {
+      "base": "Velvet Cap",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDex9",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt1Verisium": {
+      "base": "Hewn Mask",
+      "level": 5,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt2EndgameVerisium": {
+      "base": "Brigand Mask",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt2Endgame",
+      "verisium": 305
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt2Verisium": {
+      "base": "Face Mask",
+      "level": 10,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt3Verisium": {
+      "base": "Hooded Mask",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt3",
+      "verisium": 35
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt4CruelVerisium": {
+      "base": "Pariah Mask",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt4Cruel",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt4EndgameVerisium": {
+      "base": "Faridun Mask",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt4Endgame",
+      "verisium": 380
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt4Verisium": {
+      "base": "Veiled Mask",
+      "level": 28,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt4",
+      "verisium": 65
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt5CruelVerisium": {
+      "base": "Avian Mask",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt5Cruel",
+      "verisium": 245
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt5EndgameVerisium": {
+      "base": "Soaring Mask",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt5Endgame",
+      "verisium": 425
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt5Verisium": {
+      "base": "Tribal Mask",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt5",
+      "verisium": 90
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt6EndgameVerisium": {
+      "base": "Grinning Mask",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt6Endgame",
+      "verisium": 480
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt6Verisium": {
+      "base": "Solid Mask",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt6",
+      "verisium": 160
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt7Verisium": {
+      "base": "Shaded Mask",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt7",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetDexInt8Verisium": {
+      "base": "Death Mask",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetDexInt8",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt10Verisium": {
+      "base": "Twilight Tiara",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt10",
+      "verisium": 250
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt11Verisium": {
+      "base": "Magus Tiara",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt11",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt1Verisium": {
+      "base": "Twig Circlet",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt2EndgameVerisium": {
+      "base": "Skycrown Tiara",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt2Endgame",
+      "verisium": 300
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt2Verisium": {
+      "base": "Wicker Tiara",
+      "level": 10,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt3Verisium": {
+      "base": "Beaded Circlet",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt3",
+      "verisium": 35
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt4CruelVerisium": {
+      "base": "Sandsworn Tiara",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt4Cruel",
+      "verisium": 215
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt4EndgameVerisium": {
+      "base": "Sorcerous Tiara",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt4Endgame",
+      "verisium": 375
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt4Verisium": {
+      "base": "Chain Tiara",
+      "level": 26,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt4",
+      "verisium": 55
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt5CruelVerisium": {
+      "base": "Jungle Tiara",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt5Cruel",
+      "verisium": 250
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt5EndgameVerisium": {
+      "base": "Kamasan Tiara",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt5Endgame",
+      "verisium": 410
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt5Verisium": {
+      "base": "Feathered Tiara",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt5",
+      "verisium": 90
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt6Verisium": {
+      "base": "Gold Circlet",
+      "level": 40,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt6",
+      "verisium": 125
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt7Verisium": {
+      "base": "Vermeil Circlet",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt7",
+      "verisium": 155
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt8EndgameVerisium": {
+      "base": "Ancestral Tiara",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt8Endgame",
+      "verisium": 495
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt8Verisium": {
+      "base": "Jade Tiara",
+      "level": 50,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt8",
+      "verisium": 190
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetInt9Verisium": {
+      "base": "Noble Circlet",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetInt9",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr10Verisium": {
+      "base": "Goliath Greathelm",
+      "level": 58,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr10",
+      "verisium": 250
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr11Verisium": {
+      "base": "Guardian Greathelm",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr11",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr1Verisium": {
+      "base": "Rusted Greathelm",
+      "level": 1,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr1",
+      "verisium": 15
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr2EndgameVerisium": {
+      "base": "Warmonger Greathelm",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr2Endgame",
+      "verisium": 315
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr2Verisium": {
+      "base": "Soldier Greathelm",
+      "level": 12,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr3Verisium": {
+      "base": "Wrapped Greathelm",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr3",
+      "verisium": 35
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr4CruelVerisium": {
+      "base": "Elegant Greathelm",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr4Cruel",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr4EndgameVerisium": {
+      "base": "Masked Greathelm",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr4Endgame",
+      "verisium": 380
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr4Verisium": {
+      "base": "Spired Greathelm",
+      "level": 27,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr4",
+      "verisium": 65
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr5CruelVerisium": {
+      "base": "Noble Greathelm",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr5Cruel",
+      "verisium": 245
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr5EndgameVerisium": {
+      "base": "Paragon Greathelm",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr5Endgame",
+      "verisium": 420
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr5Verisium": {
+      "base": "Elite Greathelm",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr5",
+      "verisium": 90
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr6Verisium": {
+      "base": "Warrior Greathelm",
+      "level": 36,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr6",
+      "verisium": 100
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr7EndgameVerisium": {
+      "base": "Imperial Greathelm",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr7Endgame",
+      "verisium": 460
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr7Verisium": {
+      "base": "Commander Greathelm",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr7",
+      "verisium": 150
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr8Verisium": {
+      "base": "Fierce Greathelm",
+      "level": 51,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr8",
+      "verisium": 195
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStr9Verisium": {
+      "base": "Sentinel Greathelm",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStr9",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex1Verisium": {
+      "base": "Brimmed Helm",
+      "level": 5,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex1",
+      "verisium": 25
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex2EndgameVerisium": {
+      "base": "Warded Helm",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex2Endgame",
+      "verisium": 295
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex2Verisium": {
+      "base": "Guarded Helm",
+      "level": 11,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex3Verisium": {
+      "base": "Visored Helm",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex3",
+      "verisium": 35
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex4CruelVerisium": {
+      "base": "Cabalist Helm",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex4Cruel",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex4EndgameVerisium": {
+      "base": "Cryptic Helm",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex4Endgame",
+      "verisium": 365
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex4Verisium": {
+      "base": "Cowled Helm",
+      "level": 26,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex4",
+      "verisium": 60
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex5EndgameVerisium": {
+      "base": "Champion Helm",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex5Endgame",
+      "verisium": 415
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex5Verisium": {
+      "base": "Shielded Helm",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex5",
+      "verisium": 90
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex6EndgameVerisium": {
+      "base": "Gladiatorial Helm",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex6Endgame",
+      "verisium": 470
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex6Verisium": {
+      "base": "Closed Helm",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex6",
+      "verisium": 155
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex7Verisium": {
+      "base": "Decorated Helm",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex7",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrDex8Verisium": {
+      "base": "Gallant Helm",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrDex8",
+      "verisium": 280
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt1Verisium": {
+      "base": "Iron Crown",
+      "level": 5,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt1",
+      "verisium": 20
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt2EndgameVerisium": {
+      "base": "Druidic Crown",
+      "level": 65,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt2Endgame",
+      "verisium": 295
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt2Verisium": {
+      "base": "Horned Crown",
+      "level": 10,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt2",
+      "verisium": 30
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt3Verisium": {
+      "base": "Cultist Crown",
+      "level": 16,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt3",
+      "verisium": 35
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt4CruelVerisium": {
+      "base": "Hallowed Crown",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt4Cruel",
+      "verisium": 205
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt4EndgameVerisium": {
+      "base": "Saintly Crown",
+      "level": 70,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt4Endgame",
+      "verisium": 380
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt4Verisium": {
+      "base": "Martyr Crown",
+      "level": 28,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt4",
+      "verisium": 65
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt5CruelVerisium": {
+      "base": "Inquisitor Crown",
+      "level": 59,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt5Cruel",
+      "verisium": 255
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt5EndgameVerisium": {
+      "base": "Divine Crown",
+      "level": 75,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt5Endgame",
+      "verisium": 415
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt5Verisium": {
+      "base": "Heavy Crown",
+      "level": 33,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt5",
+      "verisium": 85
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt6EndgameVerisium": {
+      "base": "Cryptic Crown",
+      "level": 80,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt6Endgame",
+      "verisium": 465
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt6Verisium": {
+      "base": "Spiritbone Crown",
+      "level": 45,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt6",
+      "verisium": 160
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt7Verisium": {
+      "base": "Lavish Crown",
+      "level": 54,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt7",
+      "verisium": 220
+    },
+    "Metadata/Items/Armours/Helmets/FourHelmetStrInt8Verisium": {
+      "base": "Archon Crown",
+      "level": 61,
+      "source_id": "Metadata/Items/Armours/Helmets/FourHelmetStrInt8",
+      "verisium": 280
+    }
+  },
+  "sha256": "0afb25b267439e0d901e05a2a9a6ecdef0b4a1340a95229337b0ca5e8d141a44",
+  "source": "https://poe2db.tw/us/Runeforging"
+}

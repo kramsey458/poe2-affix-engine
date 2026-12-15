@@ -81,7 +81,7 @@ def _base(c, name, rarity):
     rows = [dict(r) for r in c.execute('SELECT base_id,name,category,subtype,requirements,implicit,tags,source '
                                        'FROM base_records') if not r['base_id'].endswith('Base')]
     if rarity == 'magic':
-        found = [r for r in rows if re.search(r'(?<!\w)' + re.escape(r['name'].casefold()) + r'(?!\w)', low)]
+        found = [r for r in rows if f" {' '.join(r['name'].casefold().split())} " in f' {low} ']   # whole words only
         longest = max((len(r['name']) for r in found), default=0)
         found = [r for r in found if len(r['name']) == longest]
     else:
@@ -105,8 +105,13 @@ def read(c, text):
     sep = lambda s: bool(re.fullmatch('-{4,}', s))
     mark = lambda s: s.lower() in FLAGS or s.lower() in BANNERS
     levels = [i for i, s in enumerate(lines) if s.lower().startswith('item level:')]
-    cut = next((i for i, s in enumerate(lines) if sep(s) or s.lower().startswith('item level:')), len(lines))
-    names = [s for s in lines[:cut] if not HEADER.match(s) and not mark(s)]
+    first = next(i for i, s in enumerate(lines) if s.lower().startswith('rarity:'))
+    names = []
+    for s in lines[first + 1:]:   # the name lines follow the rarity line and end at the first field or separator
+        if sep(s) or HEADER.match(s):
+            break
+        if not mark(s):
+            names.append(s)
     if not names or len(names) > 2:
         return None
     base = _base(c, names[-1], rarity[0])
@@ -688,7 +693,7 @@ def _describe(x, found):
     return notes
 
 
-def _derive(c, item):
+def _derive(c, item, with_odds=False):
     base, kind = item['base'], item['kind']
     if item['problem']:
         return _partial(item, item['problem'])
@@ -738,16 +743,19 @@ def _derive(c, item):
                          'changed its value, or when its source is outside this snapshot.')
         routes = []
         over = [m for m, why in found['illegal'] if why == 'capacity']
-        if not found['unread'] and over and kind == 'jewel' and all(m['source'] == 'ordinary' for m in over[0]):
+        sides = Counter(m['row']['side'] for m in over[0]) if over else Counter()
+        keep = min(sides['P'], 2) + min(sides['S'], 2)
+        if (not found['unread'] and keep >= 2 and kind == 'jewel' and item['rarity'] == 'rare'
+                and all(m['source'] == 'ordinary' for m in over[0])):
             x = Context(c, item, found, over[0])
             notes.extend(_describe(x, found))
             p = Plan('Partial precursor only', f"Normal {base['name']}, {x.level_gate(x.natural)}.")
-            _build(x, p, target=4)
+            _build(x, p, target=keep)
             p.steps.append(f'Stop there. The pasted jewel shows {len(over[0])} lines. No pinned rule or pool row adds a line beyond '
                            'two prefixes and two suffixes. If a corruption outcome did it, that outcome is not documented here.')
             p.grade = 5
-            p.risk.append('This rebuilds four of the lines, never the pasted item.')
-            routes.append(p.done(f'Partial. Four of {len(over[0])} lines at most. The source of the extra line is unknown.'))
+            p.risk.append(f'This rebuilds {keep} of the {len(over[0])} lines at most, never the pasted item.')
+            routes.append(p.done(f'Partial. {keep} of {len(over[0])} lines at most. The source of the extra line is unknown.'))
         out = _partial(item, 'Not every explicit line fits the pinned tables and capacity.', notes)
         out['routes'] = routes
         return out
@@ -766,6 +774,9 @@ def _derive(c, item):
                            'rare item, so no sequence is offered.')
             continue
         got, why = (_magic_routes(x), []) if item['rarity'] == 'magic' else _jewel_routes(x)
+        if with_odds and item['rarity']=='magic' and len(x.natural)==2 and got:
+            from source_odds import magic_pair
+            got[0]['magic_pair']=magic_pair(c,item['slot'],x.ilvl,x.base['base_id'],[m['row'] for m in x.natural])
         for r in got:
             if len(readings) > 1:
                 r['title'] = f'Reading {k} · ' + r['title']
@@ -785,19 +796,19 @@ def _derive(c, item):
     what = f"{item['rarity'].title()} {base['name']} · item level {item['ilvl']}"
     whole = [r for r in routes if r['result'].startswith('Every pasted explicit line')]
     if whole:
-        state = (f'{_plural(len(item["explicit"]), "explicit line")} read. {_plural(len(whole), "sequence")} rebuild every line' +
+        state = (f'{_plural(len(item["explicit"]), "explicit line")} read. {_plural(len(whole), "sequence")} rebuild{"s" if len(whole) == 1 else ""} every line' +
                  (' and the corrupted state' if 'corrupted' in item['flags'] else '') + '. Compare starts, hits and stop rules.')
     else:
         state = 'Partial result, no recipe. The lines are read, but no modelled sequence reproduces the whole item.'
     return dict(summary=f'{what} · {state}', warnings=notes, routes=routes)
 
 
-def derive(c, text):
+def derive(c, text, *, with_odds=False):
     """Routes for one flask, charm or basic jewel. None when the text is some other item."""
     item = read(c, text)
     if item is None:
         return None
-    out = _derive(c, item)
+    out = _derive(c, item, with_odds)
     notes = item['warnings'] + out['warnings']
     try:
         from starts import snapshot
@@ -818,7 +829,7 @@ def derive(c, text):
                      'routes are projections, not released recipes.')
     notes.append("The base's ordinary drop level is not audited in this snapshot. Level requirements come from Path of "
                  'Building base data.')
-    out['warnings'] = list(dict.fromkeys(notes + list(STANDING)))
+    out['warnings'] = list(dict.fromkeys(notes + list(STANDING[1:] if with_odds else STANDING)))
     return out
 
 

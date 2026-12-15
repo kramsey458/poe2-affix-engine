@@ -50,3 +50,33 @@ class Ledger:
     def report(self,gaps):
         return dict(steps=self.lines,finish=None if gaps else bounds(self.prob),
                     costs=estimate(self.prob,self.spending) if not gaps and self.prob[0] else None)
+
+
+def magic_pair(c,slot,level,base_id,mods):
+    """Accept either order. First-side selection cancels out of the pair probability."""
+    if len(mods)!=2 or {m['side'] for m in mods}!={'P','S'}:return
+    eligible=[r for r in load_pool(c,slot,level) if r[:4] not in excludes(base_id)]
+    parts={}
+    for m in mods:
+        target=tuple(m[k] for k in ('side','family','level','name','effect'))
+        if not any(r[:5]==target for r in eligible):return
+        parts[m['side']]=combine([(r[:5]==target,r[-1]) for r in eligible if r[0]==m['side']],{True:ONE})
+    pair=scale(parts['P'],parts['S'])
+    reach=(min(p[0] for p in parts.values()),max(p[1] for p in parts.values()))
+    if pair==UNKNOWN:
+        # No defensible point odds. An equal-row calculation is a separate sensitivity check.
+        sample={}
+        for m in mods:
+            pool=[r for r in eligible if r[0]==m['side']]
+            if any(r[-1] is not None for r in pool):return
+            target=tuple(m[k] for k in ('side','family','level','name','effect'))
+            sample[m['side']]=Q(sum(r[:5]==target for r in pool),len(pool))
+        return dict(uniform=True,parts={s:bounds((v,v)) for s,v in sample.items()},
+                    chance=None,rows={s:int(1/v) for s,v in sample.items()},
+                    example=float(sample['P']*sample['S']))
+    costs=estimate(pair,{'Orb of Transmutation':ONE,'Orb of Augmentation':reach})
+    if costs:
+        # The Augmentation is used only after a successful first roll.
+        # Mean spend is between the two reciprocal conditional chances.
+        costs['expected']['Orb of Augmentation']=estimate(reach,{})['attempts']
+    return dict(parts={s:bounds(v) for s,v in parts.items()},chance=bounds(pair),reach=bounds(reach),costs=costs)

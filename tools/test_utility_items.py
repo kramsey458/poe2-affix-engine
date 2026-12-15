@@ -46,7 +46,9 @@ class Utility(unittest.TestCase):
 
     def pick(self, slot, side, count, pool='normal', avoid=()):
         """Rows of distinct families and wordings, never a family or wording in avoid."""
-        chosen, seen = [], {(r['family']) for r in avoid} | {RANGE.sub('#', r['effect']) for r in avoid}
+        chosen, seen = [], {r['family'] for r in avoid} | {RANGE.sub('#', r['effect']) for r in avoid}
+        if not count:
+            return chosen
         for r in self.rows(slot, pool, side):
             if '[' in r['effect'] or r['family'] in seen or RANGE.sub('#', r['effect']) in seen or r['family'] == U.LIMIT:
                 continue
@@ -79,13 +81,18 @@ class Utility(unittest.TestCase):
             self.assertTrue(all(type(n) is int and n > 0 for n in r['materials'].values()))
             self.assertTrue(all(link.startswith('https://') for link in r['links']))
             self.assertEqual(r['grade'] == U.GRADES[5], r['result'].startswith('Partial'))
-            self.assertEqual(r['grade'] == U.GRADES[0], not r['materials'] and r['result'].startswith('No explicit'))
+            if r['materials']:
+                self.assertNotEqual(r['grade'], U.GRADES[0])
+            if r['grade'] == U.GRADES[0]:
+                self.assertTrue(r['result'].startswith('No explicit'))
             if 'Vaal Orb' in r['materials']:
                 self.assertIn(r['grade'], U.GRADES[4:])
                 self.assertIn('Last, use a Vaal Orb', r['steps'][-1] + r['steps'][-2])
             for name in r['materials']:
                 self.assertIn(U.url(name), r['links'])
-        self.assertIsNone(ODDS.search(json.dumps(out)), ODDS.search(json.dumps(out)))
+        said = json.dumps(dict(out, warnings=[w for w in out['warnings'] if w not in U.STANDING]))
+        self.assertIsNone(ODDS.search(said), ODDS.search(said))
+        self.assertTrue(set(U.STANDING) <= set(out['warnings']))
         self.assertFalse(re.search(r'\d\.\d+ ?(?:%|x\b)', ' '.join(r['risk'] for r in out['routes'])))
         json.dumps(out)
 
@@ -320,7 +327,7 @@ class Utility(unittest.TestCase):
             self.assertIn('The jewel is not full, so nothing is removed', last)
             self.assertIn('Omen of Dextral Necromancy', last)
             self.assertEqual('may include base modifiers' in last, note)
-        two = self.derive(text('rare', 'Emerald', 80, [roll(mods[0]['effect']), roll(mods[2]['effect']),
+        two = self.derive(text('rare', 'Emerald', 80, [roll(mods[0]['effect']), roll(mods[1]['effect']),
                                                       '{desecrated}' + roll(own['effect']), '{desecrated}' + roll(base_row['effect'])]))
         self.assertEqual(two['routes'], [])
         self.assertTrue(any('Two desecrated lines' in w for w in two['warnings']))

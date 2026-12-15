@@ -14,12 +14,27 @@ This is an offline research prototype for Conquerors 1.0.0b. A route is a way to
 
 ## Search for better orders
 
-The strategy comparison starts on a rare or immediately after the Essence. It enumerates prefix and suffix orders, separate plain, Greater and Perfect Exalted Orbs on each side, and stopping immediately versus keeping one unrelated result when enough slots remain. It retains orders minimizing Exalted Orbs or directional Omens within each configuration. A blocked target or a miss with no remaining room ends the attempt. It cannot value the relative scarcity of two materials. It does not optimize a full inventory.
+The strategy comparison starts on a rare or immediately after the Essence. It enumerates prefix and suffix orders, separate plain, Greater and Perfect Exalted Orbs on each side, and stopping immediately versus keeping one unrelated result when enough slots remain. It keeps each directed order distinct so a player can compare the cost in each currency separately. The comparison uses the same miss rule and side order for the plain-orb baseline. A blocked target or a miss with no remaining room ends the attempt. It cannot value the relative scarcity of two materials. It does not optimize a full inventory.
 
-**Sensitivity mode.** Only the separate, expandable comparison uses the secondary Craft of Exile beta values for unresolved raw-1 rows on audited bows and quivers, and it names those families. No secondary numbers replace the primary model. A floor that would remove an entire family is evaluated under two interpretations, retaining its highest available tier or all its tiers. Neither behaviour has been confirmed here. Different outcomes are separate scenarios, not confidence intervals.
+**Sensitivity mode.** Only the separate, expandable comparison uses the secondary Craft of Exile beta values for unresolved raw-1 rows. It names those families. The original bow and quiver audit is supplemented by 30 class tables with matching side, family and level counts. The offline builder in [sensitivity.py](tools/sensitivity.py) checks the pinned file hash and rejects unmatched pools. Duplicate keys qualify only when all candidate weights agree. No secondary numbers replace the primary model. A floor that would remove an entire family is evaluated under two interpretations, retaining its highest available tier or all its tiers. Neither behaviour has been confirmed here. Different outcomes are separate scenarios, not confidence intervals.
 
 ### A transferable example
 
 Load the five-affix T3 physical bow. On a magic percentage-physical and attack-speed start, Greater Abrasion fills the second prefix. A Perfect Exalted Orb with prefix control can now target the hybrid physical and accuracy prefix. Only suffixes remain after a hit. A Greater Exalted Orb retains the level-36 projectile tier. A Perfect one would exclude it. An unrelated suffix can be tolerated once if there is still room for the projectile family. Adding a sixth mandatory affix consumes that spare slot.
 
 The reason is the [minimum modifier level rule](https://poe2db.tw/us/Minimum_Modifier_Level), the [bow modifier table](https://poe2db.tw/us/Bows#ModifiersCalc) and the two currency descriptions for [Greater](https://poe2db.tw/us/Greater_Exalted_Orb) and [Perfect](https://poe2db.tw/us/Perfect_Exalted_Orb). This is a rule-derived comparison. Novelty, in-game probabilities and optimality are unproven.
+
+
+## Following a roll
+
+The directed strategy graph records the available target tiers and branch weights after every accepted result. Choosing an unrelated family consumes a spare slot and removes that family from future draws. A low tier in a target family still stops the attempt. Costs include attempts that stop early. The optional double-Exalt scenario assumes sequential draws without replacement. Its joint distribution is unverified.
+
+The normal-base scenario Transmutes first and Augments only when the first modifier qualifies. With one desired tier on each side, the chance of the pair in either order is the product of the two side-conditional chances under the independent-side assumption. The number of Augmentations depends on which side rolls first. The simulator reports the range across side selections. Equal-row illustrations for utility items with no usable weights are separate from estimates.
+
+## Character replay
+
+In a saved sample of [100 level-sorted SSF Deadeyes](https://poe.ninja/poe2/builds/conquerorsofwraeclastssf?class=Deadeye&sort=level), the engine examined 1,009 rares and 414 magic items including swaps. It returned a reading marked complete for 1,399 and at least one candidate order with no recorded gap or substitution for 1,357. Utility items count only when the route accounts for all explicit lines and has no partial or stop grade. The remaining 66 have incomplete readings or orders. These figures measure coverage on this sample. They do not measure accuracy or confirm a crafting history.
+
+The [Runeforging list](https://poe2db.tw/us/Runeforging) supplies 367 armour conversions matched by source ID, output ID, class, name and a single unambiguous Verisium price. The model treats conversion as preparation and requires confirmation of the actual starting state. Full desecration via [Omen of Putrefaction](https://poe2db.tw/us/Omen_of_Putrefaction) is a separate destructive branch on a spare. Repeated normal Desecration cannot explain that outcome.
+
+Open questions include which replacement results actually survive a bench reveal, when to fracture relative to late additions, whether a tagged stat merges different sources, and the availability of special bases. An order may still be inefficient or fail in game. There is no claim of globally optimal currency spend.

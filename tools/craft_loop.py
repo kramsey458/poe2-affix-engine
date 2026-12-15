@@ -163,7 +163,13 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
     report=dict(slot=slot,ilvl=level,patch='1.0.0b',capacity=cap,acquired=acquired,start=start,
                 opening=opening,root=root,nodes=nodes,setup=setup if not restricted else None,
                 tier_only=restricted,finish=bounds(prob),restarts=estimate(prob,costs) if not restricted and not acquired else None)
-    if setup and not restricted:
+    if report['restarts']:
+        # Every successful run pays the entire fixed no-miss bill at least once.
+        bill=Counter(m for a in actions for m in step_cost(a))
+        if essence:bill[essence['name']]+=1
+        for m,cost_range in report['restarts']['expected'].items():
+            cost_range['lo']=max(cost_range['lo'],bill[m])
+    if setup and not restricted and not any(part['unknown'] for part in setup['parts']):
         report['from_normal']=dict(chance=bounds(scale(pair,prob)),cost=estimate(scale(pair,prob),{}))
     # Counterfactuals start at this same rare state, with exactly this opening.
     # They require side control whenever the wrong side still has room. Each
