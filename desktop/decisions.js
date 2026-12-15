@@ -305,7 +305,7 @@ export function craftingLoop(loop,openingTarget){
   if(loop.opening){
     const e=loop.opening;
     container.append(h('div',{class:'decision-case flow'},h('div',{class:'row'},
-      targetLine(openingTarget||{effect:e.effect,side:e.target.side}),odds('Fixed tier')),currencyLine([e.name]),h('p',{class:'fine'},'Conditional on a legal Essence start. Keep the existing modifiers. The exact values can vary. Confirm the new line before continuing.')));
+      targetLine(openingTarget||{effect:e.effect,side:e.target.side}),odds('Guaranteed')),currencyLine([e.name]),h('p',{class:'fine'},'Conditional on a legal Essence start. Keep the existing modifiers. The exact values can vary. Confirm the new line before continuing.')));
   }
   if(hasDraw){
     const area=h('div',{class:'flow'}),trail=[];

@@ -201,7 +201,7 @@ export function designSteps(r,replan,progress,update){
   if(o.via){
     const t=o.opening_target||loop?.opening?.target;
     const floor=r.minimums?.[loop?.opening?.target.family];
-    road.append(step(number++,t?targetLine(t,{floor}):title(o.added),odds('Fixed tier'),
+    road.append(step(number++,t?targetLine(t,{floor}):title(o.added),odds('Guaranteed'),
       before('Check that the crafted slot is free.'),currencyLine([o.via]),
       hit('Keep the starting lines. Check the new rare item.'),
       rule('Risk','Uses the crafted slot. A low value can miss an exact roll goal.','miss')));
@@ -340,7 +340,7 @@ function sourceAction(r,s,index,firstHit,original,change){
   const price=a.kind==='reforge'?null:entry?.materials||a.materials;
   const pair=r.magic_pair&&['transmute','augment'].includes(a.kind)?r.magic_pair:null;
   const tag=pair?(a.kind==='transmute'?odds(chance(pair.reach),'Either first hit'):null):
-    fixed?odds('Fixed tier'):odds(chance(entry?.chance),a.kind==='well'?'Reveal odds':null);
+    fixed?odds('Guaranteed'):odds(chance(entry?.chance),a.kind==='well'?'Reveal odds':null);
   const priorSide=target?.minimum&&original.ledger?.steps.find(x=>x.step===index+1)?.given_side;
   const detail=entry?h('details',{class:'basis'},
     h('summary',null,entry.given_side?(priorSide?chance(priorSide)+' → ':'')+chance(entry.given_side)+' if '+side+' · side chance unknown':'Chance details'),

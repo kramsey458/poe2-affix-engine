@@ -37,10 +37,10 @@ export function currencyLine(items){
 
 export function odds(value,meaning){
   const unknown=!value||value==='Odds unknown';
-  const fixed=value==='Fixed tier';
+  const fixed=value==='Guaranteed'||value==='Fixed tier';
   return h('div',{class:'step-odds '+(unknown?'uncertain':fixed?'certain':'estimated')},
     h('b',null,icon(unknown?'help':fixed?'check':'dice'),unknown?'Unknown':value),
-    h('span',null,meaning||(unknown?'Hit chance':fixed?'If legal':value.startsWith('≤')?'Upper bound':'Model estimate')));
+    h('span',null,meaning||(unknown?'Hit chance':fixed?'Exact roll varies':value.startsWith('≤')?'Upper bound':'Model estimate')));
 }
 
 export function rule(label,text,kind='check'){

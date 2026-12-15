@@ -140,11 +140,14 @@ function outlook(r,held,stop,change){
   const loop=r.loop,ledger=r.ledger;
   const pair=r.magic_pair;
   const fixed=(r.outline?.via&&!r.outline.random.length)||ledger?.finish?.lo===1;
-  const rate=pair?pair.chance:loop?.root!=null?loop.finish:ledger?.finish;
+  const setupChance=!loop?.acquired&&loop?.setup?.chance?loop.setup.chance:null;
+  const rate=pair?pair.chance:fixed&&setupChance?setupChance:loop?.root!=null?loop.finish:ledger?.finish;
   const cost=ledger?.costs;
   const live=loop?.acquired?loop.nodes[loop.root]:null;
-  const value=stop?'No spend':fixed?'Fixed tier':chance(rate);
-  const explanation=fixed?'The tier is fixed only if the start and Essence are legal. Check the exact roll.':
+  const value=stop?'No spend':fixed?(setupChance?chance(setupChance):loop?.acquired?'Guaranteed':'Guaranteed from start'):chance(rate);
+  const explanation=fixed?(setupChance?'From a normal base (Transmute + Augment for the magic start). Once you have that start, the Essence step is guaranteed.':
+    loop?.acquired?'From your current item. The Essence adds the exact tier (numeric roll inside the tier still varies).':
+    'Once you have the required starting item, the remaining step is guaranteed (numeric roll still varies).'):
     stop?'Check the item state before continuing.':
     changed?(pair?'Both accepted magic tiers, in either order.':'Accepted tiers in this order, from the required start.'):
     pair?'Both named magic tiers, in either order.':
@@ -153,7 +156,7 @@ function outlook(r,held,stop,change){
   return h('section',{class:'shell outlook'},
     h('div',{class:'row'},h('h2',null,stop?'Decision':'Finish chance'),h('span',{class:'review'},icon('info'),held?'Experiment':'Unverified')),
     h('div',{class:'probability'+(value==='Odds unknown'?' unknown':'')},value),
-    changed?h('p',{class:'original-rate'},'Exact route · '+(r.flex.original_finish?.lo===1?'Fixed tier if legal':chance(r.flex.original_finish))):null,
+    changed?h('p',{class:'original-rate'},'Exact route · '+(r.flex.original_finish?.lo===1?'Guaranteed from start':chance(r.flex.original_finish))):null,
     h('p',null,explanation),
     r.flex&&rate&&rate.lo>0&&!fixed?h('p',{class:'ceiling'},'Pool model estimate. Actual odds unverified.'):null,
     rate&&rate.lo===0&&rate.hi<1?h('p',{class:'ceiling'},'Upper bound only. Actual odds unknown.'):null,
