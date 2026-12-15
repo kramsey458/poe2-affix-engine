@@ -22,7 +22,9 @@ def classify(result):
     if not result.get('reconstruction',{}).get('complete'):
         return 'alternative' if any(r.get('substitution') and not r.get('gaps') for r in routes) else 'unresolved'
     usable=[r for r in routes if r.get('source_mods') and not r.get('substitution') and not r.get('gaps')]
-    if any(not r.get('anchor') and not r.get('corruption') for r in usable):return 'source_order'
+    direct=[r for r in usable if not r.get('anchor') and not r.get('corruption')]
+    if any(not r.get('conditions') for r in direct):return 'source_order'
+    if direct:return 'conditional_source'
     if any(r.get('corruption') for r in usable):return 'corruption_survival'
     if any(r.get('anchor') for r in usable):return 'special_start'
     return 'unresolved'

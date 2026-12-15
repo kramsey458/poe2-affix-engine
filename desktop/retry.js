@@ -51,17 +51,26 @@ export function retryPanel(r,index,after,price,first){
   if(Object.keys({...billed,...r.materials}).some(k=>billed[k]!==r.materials[k]))return fine('Retry budget unavailable. Some preparation costs are unresolved.');
   const entries=led.steps.filter(e=>e.step>after).map(e=>first?{...e,chance:r.after_first[first].finish}:e);
   const editable=entries.filter(e=>e.chance.lo!==1);
-  if(!editable.length)return null;
+  const opening=after===-1?r.opening:null;
+  if(!editable.length&&!opening)return null;
+  const basis=opening?h('select',{'aria-label':'Starting point'},
+      h('option',{value:''},'I have the magic start'),
+      h('option',{value:'pool'},'Roll from normal · '+chance(opening.chance)),
+      opening.scenario?h('option',{value:'scenario'},'From normal · what if · '+chance(opening.scenario.chance)):null):null;
   const kind=e=>r.actions?.find(a=>a.step===e.step)?.kind;
   const well=entries.some(e=>kind(e)==='well');
   const rounds=input('Maximum bone uses',{value:'1',min:1,max:100});
   const echoes=h('input',{type:'checkbox'});
   const answer=h('div',{class:'flow retry-result','aria-live':'polite'});
   const fields=[];
+  const budgetCurrencies=[...new Set(entries.flatMap(e=>Object.keys(e.materials||{})))];
+  const budgetInputs=budgetCurrencies.map(m=>[m,input(m+' limit',{placeholder:'No limit'})]);
   let version=0;
   const invalidate=()=>{version++;answer.replaceChildren();};
   const name=e=>'Step '+(e.step+1)+' · '+Object.keys(e.materials).join(' + ');
   const form=h('div',{class:'flow',oninput:invalidate},
+    basis?h('label',null,'Starting point',basis):null,
+    opening?.scenario?fine('Optional opening scenario assumes '+opening.scenario.assumption+'.'):null,
     fine('Starting here, stop at the first failed step. Use the pool estimate, enter real trials, or try a hypothetical percentage.'),
     r.trial_ledger&&after<1?fine('Count either qualifying Transmutation as a hit. Count Augmentations only after a qualifying first hit, with the same mix of first sides.'):null,
     well?h('div',{class:'flow'},
@@ -84,6 +93,9 @@ export function retryPanel(r,index,after,price,first){
       fields.push([e.step,mode,hits,tries,percent]);
       return h('div',{class:'retry-field'},h('label',null,label,mode),values);
     }),
+    budgetInputs.length?h('details',{class:'more'},h('summary',null,'Optional currency budget'),
+      h('div',{class:'flow'},fine('Enter your available stock to estimate finish odds before running out (requires point rates).'),
+        budgetInputs.map(([m,el])=>h('label',null,m,el)))):null,
     fine('Use consecutive attempts with the same item state, tier target and method. Include every miss. Inputs clear when you change the route, tier or checkpoint.'));
   const go=action('Calculate retry costs','dice',async()=>{
     const seq=++version;
@@ -93,18 +105,28 @@ export function retryPanel(r,index,after,price,first){
       if(mode.value==='trials')observations[key]={hits:hits.valueAsNumber,tries:tries.valueAsNumber};
       if(mode.value==='whatif')observations[key]={percent:percent.valueAsNumber};
     }
+    const budgetObj={};
+    for(const [m,el] of budgetInputs){
+      if(el.value!==''&&Number.isInteger(el.valueAsNumber)&&el.valueAsNumber>=0)budgetObj[m]=el.valueAsNumber;
+    }
     answer.replaceChildren(fine('Calculating…'));
     try{
-      const data=await price({route:index,after,first,observations,rounds:rounds.valueAsNumber,echoes:echoes.checked,
+      const data=await price({route:index,after,first,observations,...(basis?.value?{normal:basis.value}:{}),
+        ...(Object.keys(budgetObj).length?{budget:budgetObj}:{}),rounds:rounds.valueAsNumber,echoes:echoes.checked,
         ...(r.flex?{adjust:{reading:r.flex.reading,minimums:r.flex.minimums}}:{})});
       if(seq!==version)return;
       const sample=data.steps.some(e=>e.source==='observed');
-      const hypothetical=data.steps.some(e=>e.source==='scenario');
+      const budget=data.normal||data;
+      const hypothetical=basis?.value==='scenario'||data.steps.some(e=>e.source==='scenario');
       const label=hypothetical?'What-if estimate':sample?'Trial-based estimate':'Pool model';
+      const mc=data.monte_carlo;
       answer.replaceChildren(h('h3',null,label),
-        row('Finish on this item',chance(data.finish)),
-        row('Mean matching starts',quantity(data.starts)),
-        data.finish.lo===0?notice('No upper cost is known. A ≥ value is a lower bound only.','warn'):fine('Assumes each fresh start and each reset reproduces the same conditions.'),
+        row(data.normal?'Finish from one normal base':'Finish on this item',chance(budget.finish)),
+        row(data.normal?'Mean normal bases per finish':'Mean matching starts',quantity(budget.starts)),
+        data.normal?h('div',{class:'retry-field'},row('First roll hits',chance(budget.first)),
+          row('Reach magic start',chance(budget.chance)),row('Finish given that start',chance(data.finish)),
+          fine('Only a qualifying first roll can spend an Augmentation. Remaining steps below are conditional on having the magic start.')):null,
+        budget.finish.lo===0?notice('No upper cost is known. A ≥ value is a lower bound only.','warn'):fine('Assumes each fresh start and each reset reproduces the same conditions.'),
         ...data.steps.map((s,i)=>h('div',{class:'retry-field'},
           h('b',null,name(entries[i])),row('Reach step',chance(s.reach)),
           s.source==='pool'?null:row('Original model',chance(s.reference)),
@@ -112,8 +134,15 @@ export function retryPanel(r,index,after,price,first){
             s.source==='observed'&&s.rate.hi>s.reference.hi?notice('The trial range extends above the model. The cheaper end of this estimate relies on that higher rate.','warn'):null,
           row(s.well?'Hit per round':'Hit this step',chance(s.rate)),
           ...(s.well?[row('Hit within limit',chance(s.success))]:[]))),
-        h('h4',null,'Mean spend on this item'),...list(data.spend),
-        h('h4',null,'Mean per finish with replacement starts'),...list(data.repeat),
+        h('h4',null,'Mean spend on this item'),...list(budget.spend),
+        h('h4',null,'Mean per finish with replacement starts'),...list(budget.repeat),
+        ...(mc?.spend_quantiles?[h('h4',null,'Simulated spend quantiles per finish (p50 / p90 / p95)'),
+          ...Object.entries(mc.spend_quantiles).map(([m,q])=>row(m,q.p50+' / '+q.p90+' / '+q.p95)),
+          fine('Seeded Monte Carlo ('+mc.simulations+' rollouts, seed '+mc.seed+'). Branch-dependent spend on point rates.')]:[]),
+        ...(mc?.budget?[h('h4',null,'Within your currency budget'),
+          row('Success probability',Math.round(mc.budget.success_prob_within_budget*1000)/10+'%'),
+          row('Abandonment risk',Math.round(mc.budget.abandon_prob*1000)/10+'%'),
+          ...Object.entries(mc.budget.expected_spend_before_abandon).map(([m,v])=>row('Expected '+m+' spent',String(Math.round(v*100)/100)))]:[]),
         fine('Earlier costs and finding replacements are excluded. This assumes full charges at each reached step.'),
         ...(sample?[fine('Trial rates replace the pool estimate for those steps. They can be wider. Shown at 95% per step using Wilson intervals. Combined ranges show sensitivity, without a joint confidence guarantee.')]:[]),
         fine('These estimates do not verify game rates or change the route above.'));

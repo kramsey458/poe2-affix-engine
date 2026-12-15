@@ -648,6 +648,12 @@ def _reverse_item(c,text):
             if alt:
                 alt['parent_reading']=index
                 routes.append(alt)
+    from forge_path import equivalent
+    for index,mods in enumerate(data['readings']):
+        alt=equivalent(c,data,mods)
+        if alt:
+            alt['parent_reading']=index
+            routes.append(alt)
     if data['complete'] and data['rarity']=='magic' and not data['flags']:
         from source_odds import magic_pair
         for r in routes:

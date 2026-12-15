@@ -6,7 +6,7 @@ from pathlib import Path
 import json,re
 import base_pools as pools
 import affix_fit as fit
-from item_reader import read_item,base_boundary,implicit_matches
+from item_reader import read_item,base_boundary,base_boundary_granted_skill,implicit_matches
 from floor_audit import mark_class,evidence
 from starts import ROOT
 
@@ -115,10 +115,21 @@ def read(c,text,base_id=None):
     if len({tags for tags in groups if 'crafted' in tags})>1 or len({tags for tags in groups if 'desecrated' in tags})>1:
         warnings.append('The item may exceed the ordinary crafted or desecrated limit.')
     conversion=conversions().get(b['base_id'])
-    if conversion and item['ilvl']<conversion['level']:warnings.append('Below the source armour drop level.')
-    if b['status']!='ordinary' and not conversion:warnings.append('Ordinary availability of the base needs review.')
-    elif not base_boundary(dict(b,status='ordinary') if conversion else b,item['rows']):warnings.append('The listed implicit does not match the base.')
-    if b['db_drop_level'] and item['ilvl']<int(b['db_drop_level']):warnings.append('Item below the ordinary drop level.')
+    base_conditions=[]
+    for w in item['warnings']:
+        if w.startswith(('Exporter rune line matches a pre-1.0.0', 'Confirm the native or triggered Grants Skill')):
+            base_conditions.append(w)
+    if conversion and item['ilvl']<conversion['level']:
+        base_conditions.append(f"Item level {item['ilvl']} is below the source armour drop level ({conversion['level']}). Confirm how to obtain this base at this item level.")
+    if b['status']!='ordinary' and not conversion:
+        if base_boundary(dict(b,status='ordinary'),item['rows']) or base_boundary_granted_skill(b,item['rows']):
+            base_conditions.append(f"Special base ({b['name']}). Ordinary drop availability is unconfirmed; confirm how to acquire this base before crafting.")
+        else:
+            warnings.append('Ordinary availability of the base needs review.')
+    elif not base_boundary(dict(b,status='ordinary') if conversion else b,item['rows']) and not base_boundary_granted_skill(b,item['rows']):
+        warnings.append('The listed implicit does not match the base.')
+    if b['db_drop_level'] and item['ilvl']<int(b['db_drop_level']):
+        base_conditions.append(f"Item level {item['ilvl']} is below the recorded ordinary drop level ({b['db_drop_level']}) for {b['name']}. Confirm how to acquire this base at this item level.")
     for tags,texts in groups.items():
         if set(tags)-{'crafted','desecrated','fractured'}:
             unresolved.extend(texts);continue
@@ -149,7 +160,7 @@ def read(c,text,base_id=None):
                 corruption_effects=[r['text'] for r in item['rows'] if 'enchant' in r['tags'] and 'rune' not in r['tags']
                                     and r['kind']=='separate' and 'corrupted' in item['flags']],
                 resolved_by=b.get('resolved_by'),conversion=conversion,plain=groups.get((),[]) if len(groups)==1 else [],separate=separate,flags=item['flags'],readings=readings,unresolved=unresolved,
-                warnings=warnings,complete=bool(readings and not warnings and not unresolved))
+                warnings=warnings,conditions=base_conditions,complete=bool(readings and not warnings and not unresolved))
 
 def describe(m):
     if m.get('minimum') and m.get('pool')=='normal':
@@ -189,7 +200,8 @@ def route(c,data,mods):
     flags=data['flags']
     from source_odds import Ledger,ONE
     odds=Ledger(c,data)
-    cost=Counter(); steps=[]; gaps=[];links=[]
+    odds.protected={f for m in mods for f in m['family'].split('/')}
+    cost=Counter(); steps=[]; gaps=[];links=[];conditions=list(data.get('conditions') or [])
     def spend(name,count=1):
         cost[name]+=count
         if url(name) not in links:links.append(url(name))
@@ -303,7 +315,16 @@ def route(c,data,mods):
         return dict(title='No verified upgrade path',grade='Held experiment',start=f'{base} · item level {level}',
                     steps=['The target fracture is above item level. No safe one-tier precursor was established.'],materials={},shortfall={},
                     links=[],result=' · '.join(describe(m) for m in mods),source_mods=mods,gaps=['Level exception'],risk='Do not roll the target as an ordinary modifier at this level.')
-    if overlevel:stop('Source-specific level exception needed. Check eligibility on a spare first. Do not infer eligibility from the exported item.')
+    if overlevel:
+        high=[m for m in mods if m['level']>level]
+        if high and all((m['tags']==['crafted'] and m['pool']=='essence') or
+                        (m['tags']==['desecrated'] and m['pool']=='desecrated') for m in high):
+            conditions.append('Check source eligibility first. '+', '.join(
+                m['name']+' (modifier level '+str(m['level'])+')' for m in high)+
+                ' exceeds item level '+str(level)+'. This projection requires the special source to work at this level. '
+                'Confirm on a spare before spending. The export alone cannot establish the rule.')
+        else:
+            stop('Source-specific level exception needed. Check eligibility on a spare first. Do not infer eligibility from the exported item.')
     startmods=[]
     start_rarity="Normal" if data["rarity"]=="magic" else "Magic"
     disposable=None
@@ -319,7 +340,9 @@ def route(c,data,mods):
             note('Augment for the remaining modifier. Check the actual tier and restart on a fresh base on a miss.', 'augment', mods, materials={'Orb of Augmentation':1})
             odds.add(len(steps),cost,'The first roll determines the remaining target.')
     else:
-        batch=len(frac)>1 or bool(vial)
+        from forge_path import batch as bench_plan, compatible_filler
+        marks=bench_plan(c,data,frac) if frac and not vial and (len(frac)>1 or len(ordinary)+len(frac)<4) else None
+        batch=len(frac)>1 or bool(vial) or bool(marks)
         # Multiple fractures need a simultaneous source. Allocate replaceable slots,
         # never consume a kept modifier or re-mark a fractured item.
         desired=list(ordinary)+([] if batch else frac)
@@ -331,9 +354,14 @@ def route(c,data,mods):
         if essence and not (exchange or upgrade):stop('The crafted source has no verified application rule.')
         spare=[]
         if batch:
+            examples={s:compatible_filler(c,data,mods,s) for s in 'PS'}
             for m in frac:
+                example=next(examples[m['side']],None)
+                if not example:stop('No independent filler family is available on this side.')
+                desc='Any distinct family outside the targets'
+                if example:desc+=' · for example '+example[1]+' '+example[2]
                 spare.append(dict(name='Replaceable '+NAME[m['side']],side=m['side'],
-                    effect='a disposable family outside all targets',tags=[],level=0))
+                    effect=desc,tags=[],level=0,filler=True))
         pending=desired+spare
         if exchange:
             disposable=essence['side']
@@ -423,6 +451,7 @@ def route(c,data,mods):
             spend(material);counts[side]+=1
             note(('Activate '+omen+' first. ' if omen else 'The opposite side is full. ')+'Use '+material+' for the open '+NAME[side]+'. At the Well of Souls, optionally activate Omen of Abyssal Echoes before revealing for one reroll (extra cost). Look for '+describe(m)+'. The intended side is constrained. The choices are random. Stop if absent.', 'well', [m], after=state())
             odds.add(len(steps),cost,'Open side constrained. No validated distribution for the Well choices.')
+            if slot=='Rings':odds.ring_window(m)
             note('Optional retry loop. Omen of Abyssal Echoes gives one reroll of reveal options when active before revealing. If no option works, confirm a disposable choice. Omen of Light with an Orb of Annulment targets the desecrated line. Confirm the slot reopened and repeat the bone step. Never use a plain annulment here.', 'retry', [m])
             links.extend(map(url,['Omen of Abyssal Echoes','Omen of Light','Desecrated Modifiers']))
         if vial:
@@ -430,7 +459,25 @@ def route(c,data,mods):
             note('On the unfractured rare, use '+vial+' on the reserved disposable suffix. Do not add any other mark. Reforge once and check for '+describe(blood[0])+'. The result fractures. A miss requires a fresh base.', 'bloodmark', blood)
             odds.add(len(steps),cost,'The Bloodmark outcome distribution is unknown.')
             if counts['P']!=3:stop('The opposite side is open. Verify the replacement side before spending.')
-            if well:stop('The interaction of a Bloodmark with a desecrated line is unverified.')
+            if well:conditions.append('Verify that a Bloodmark can replace the reserved suffix while preserving the desecrated line. This interaction is unverified.')
+        elif marks:
+            from forge_path import LIMIT_SOURCE
+            links.append(url('Forgemarks'))
+            instructions=[]
+            for spec in marks:
+                spend(spec['name'],spec['count'])
+                if not spec['floor']:links.append(LIMIT_SOURCE)
+                instructions.append(str(spec['count'])+' × '+spec['name']+' on disposable '+NAME[spec['side']]+
+                                    ' slots for '+' and '.join(describe(m) for m in spec['targets']))
+            note('On an unfractured spare, apply '+' / '.join(instructions)+
+                 '. Reforge once after placing all marks. Check every target together. A wrong fracture prevents a second pass.',
+                 'mark_batch',frac,marks=marks)
+            conditions.append('Experimental bench order. Confirm all marks fit before committing. It requires every unmarked line to survive and every replacement to land together. A miss can permanently spoil the match.')
+            if any(counts['P' if spec['side']=='S' else 'S']<3 for spec in marks):
+                conditions.append('An opposite-side slot is open during reforge. Whether Forgemarks preserve prefix/suffix side on items with fewer than six modifiers is unverified in 1.0.0b.')
+            if any(not x['floor'] for x in marks):
+                conditions.append('The basic mark uses the reported item-level cap of 64. Confirm the tooltip first.')
+            odds.add(len(steps),cost,'One joint reforge. The mark distribution, side selection and survival of unmarked lines are unmeasured. Count the whole batch as one trial.')
         elif batch:
             links.append(url('Forgemarks'))
             selected=[]; marked=[]
@@ -455,11 +502,12 @@ def route(c,data,mods):
     if flags:note('Corrupted finish. The original pre-corruption stats and outcome are unknown. Stop before risking this item.')
     if data['separate']:note('Check implicits and socket effects separately · '+' / '.join(data['separate'])+'. Their acquisition and activation are outside the affix cost.', 'separate', lines=data['separate'])
     result=' · '.join(describe(m) for m in mods)
-    return dict(title='Source-preserving order' if not gaps else 'Partial reconstruction',
+    title='Partial reconstruction' if gaps else 'Conditional source order' if conditions else 'Source-preserving order'
+    return dict(title=title,conditions=conditions,
                 grade='Held experiment',start=start,steps=steps,materials=dict(cost),shortfall={},
                 start_info=dict(base=base,level=level,rarity=start_rarity,targets=startmods,disposable=disposable),
                 actions=actions,links=list(dict.fromkeys(links)),result=result,source_mods=mods,gaps=gaps,ledger=odds.report(gaps),
-                risk=' '.join(gaps+['This is a possible order. Exact rolls, starting-item frequency and special-source odds are unknown. Material counts exclude retries.']))
+                risk=' '.join(conditions+gaps+['This is a possible order. Exact rolls, starting-item frequency and special-source odds are unknown. Material counts exclude retries.']))
 
 def nearby(c,data):
     """A named alternative when exactly one ordinary stat is outside all eligible ranges.

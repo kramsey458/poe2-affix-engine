@@ -294,6 +294,25 @@ def api_plan(c, payload):
             result['bases'] = base_tradeoffs.compare(c, payload)
             if base['verified'] and whole_item.mark_class(slot['slot']) and slot['slot'] not in whole_item.pools.slots():
                 result['forge'] = forge_compare.compare(c, slot['slot'], level, goals)
+        try:
+            import mdp_planner
+            owned = payload.get('owned') or {}
+            held = tuple(owned.get('families') or ())
+            used = None
+            if owned.get('rarity') == 'rare':
+                used = {'P': sum(1 for g in goals if g['family'] in held and g['side'] == 'P'),
+                        'S': sum(1 for g in goals if g['family'] in held and g['side'] == 'S')}
+            open_targets = [
+                {'side': g['side'], 'family': g['family'], 'level': g['level']}
+                for g in goals if g['family'] not in held
+            ]
+            if open_targets:
+                result['discoveries'] = mdp_planner.discover_strategies(
+                    c, slot['slot'], base.get('id'), level, open_targets,
+                    held=held, used=used, budget=payload.get('stock') or None,
+                )
+        except Exception:
+            pass
         return result
     except ValueError as err:
         raise Refused(422, str(err))
@@ -312,7 +331,7 @@ def api_reverse(c, payload):
 
 def api_retry(c, payload):
     from retry_budget import calculate
-    fields(payload, {'text','adjust','route','after','observations','rounds','echoes','first'})
+    fields(payload, {'text','adjust','route','after','observations','rounds','echoes','first','normal','budget'})
     reverse=api_reverse(c,{k:payload[k] for k in ('text','adjust') if k in payload})
     index=payload.get('route')
     if type(index)!=int or not 0<=index<len(reverse['routes']):
@@ -328,10 +347,58 @@ def api_retry(c, payload):
             raise Refused(422,'Choose the first successful magic modifier.')
     elif after!=-1 and after not in [p['step'] for p in route.get('checkpoints',[])]:
         raise Refused(422,'Choose a confirmed checkpoint.')
+    budget=payload.get('budget')
+    if budget is not None and not isinstance(budget,dict):
+        raise Refused(422,'Budget must be a mapping of currency name to non-negative integer.')
     try:
-        return calculate(route,after,payload.get('observations',{}),payload.get('rounds',1),payload.get('echoes',False))
+        report=calculate(route,after,payload.get('observations',{}),payload.get('rounds',1),payload.get('echoes',False),budget=budget)
+        mode=payload.get('normal')
+        if mode is not None:
+            from starting_cost import from_normal
+            start=route.get('opening')
+            if (after!=-1 or mode not in ('pool','scenario') or not start
+                    or (mode=='scenario' and not start.get('scenario'))):
+                raise ValueError('This route requires its listed starting item.')
+            report['normal']=from_normal(start,report,mode=='scenario')
+        return report
     except (ValueError,OverflowError) as e:
         raise Refused(422,str(e))
+
+
+def api_discover(c, payload):
+    checked_snapshot()
+    fields(payload, {'slot','base_id','ilvl','targets','held','used','rule','floor','budget'})
+    from mdp_planner import discover_strategies
+    slot = text_field(payload, 'slot', 80, required=True)
+    ilvl = payload.get('ilvl')
+    if type(ilvl) is not int or not 1 <= ilvl <= 100:
+        raise Refused(422, 'Item level must be an integer from 1 to 100.')
+    targets = payload.get('targets')
+    if not isinstance(targets, list) or not targets or len(targets) > 6:
+        raise Refused(422, 'Provide 1 to 6 targets.')
+    try:
+        return discover_strategies(
+            c, slot, payload.get('base_id'), ilvl, targets,
+            held=tuple(payload.get('held') or ()),
+            used=payload.get('used'),
+            rule=payload.get('rule', 'highest'),
+            floor=int(payload.get('floor', 0)),
+            budget=payload.get('budget'),
+        )
+    except ValueError as err:
+        raise Refused(422, str(err))
+
+
+def api_observations(c, payload):
+    checked_snapshot()
+    fields(payload, {'kind','hits','tries','windows','known_weights','token_pools','families',
+                     'target_tokens','blocked_tokens','with_reroll','n_bootstrap','seed',
+                     'patch','source','slot','side','conditions'})
+    from observations import evaluate_observation
+    try:
+        return evaluate_observation(payload)
+    except ValueError as err:
+        raise Refused(422, str(err))
 
 
 def api_progression(c, payload):
@@ -354,7 +421,7 @@ def api_progression(c, payload):
 
 
 GET_ROUTES = {'/api/catalog': api_catalog, '/api/status': api_status, '/api/options': api_options}
-POST_ROUTES = {'/api/retry': api_retry, '/api/plan': api_plan, '/api/reverse': api_reverse, '/api/progression': api_progression, '/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
+POST_ROUTES = {'/api/retry': api_retry, '/api/discover': api_discover, '/api/observations': api_observations, '/api/plan': api_plan, '/api/reverse': api_reverse, '/api/progression': api_progression, '/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
 
 
 def run_api(function, payload=None):

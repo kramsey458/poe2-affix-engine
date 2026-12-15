@@ -152,7 +152,7 @@ def _custom_route(c, data, original, pool, reading, minimums):
         raise ValueError('That modifier is not in this reading.')
     positions = {}
     for m in original.get('start_info',{}).get('targets',[]):
-        positions[m['family']] = 0
+        if m.get('family'):positions[m['family']] = 0
     for a in original['actions']:
         for m in a['targets']:
             if m.get('family'):
@@ -185,6 +185,9 @@ def _custom_route(c, data, original, pool, reading, minimums):
             r = _route(c,data,targets)
         if not r or r['gaps']:
             raise ValueError('The adjusted source order could not be established.')
+        if original.get('equivalent'):
+            r.update(equivalent=True,substitution=original['substitution'],parent_reading=original['parent_reading'])
+            r['risk']=r['substitution']+' '+r['risk']
         r['source_mods'] = mods
         r['title'] = 'Finish from an existing rare · adjusted tiers' if r.get('anchor') else 'Adjusted tier targets'
         r['risk'] = ('Selected ordinary minimums accept better tiers. Essence grades and unchanged targets stay fixed. '
@@ -194,7 +197,8 @@ def _custom_route(c, data, original, pool, reading, minimums):
     suggestions = []
     for row,w,m in zip(rows,weights,mods):
         row['after'] = _probability(r,row['step'],m['side'])
-        if w:
+        if w and not any(a.get('kind') in ('mark_batch','well') and a['step']==row['step']
+                         for a in r['actions']):
             gain = _gain(row,w)
             if gain:
                 suggestions.append(gain)

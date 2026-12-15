@@ -167,6 +167,25 @@ def rune_ok(c,slot,text,names=()):
             if all(min(lo,hi)*copies<=v<=max(lo,hi)*copies for (lo,hi),(v,_) in zip(bounds,values)): return True
     return False
 
+HISTORICAL_RUNES = (
+    # Patch 1.0.0 buffed Body, Glacial, Desert, Storm and Mind Runes; PoB/poe.ninja exports may carry pre-1.0 values.
+    ('Mind Rune', r'^Leeches (3|4|5|6)% of Physical Damage as Mana$', None),
+    ('Body Rune', r'^\+(30|45|60|75) to maximum Life$', None),
+    ('Body Rune', r'^Leeches (3|4|5|6)% of Physical Damage as Life$', None),
+    ('Glacial Rune', r'^Gain (6|8|10|12)% of Damage as Extra Cold Damage$', None),
+    ('Desert Rune', r'^Gain (6|8|10|12)% of Damage as Extra Fire Damage$', None),
+    ('Storm Rune', r'^Gain (6|8|10|12)% of Damage as Extra Lightning Damage$', None),
+)
+
+def historical_rune_ok(text, names):
+    """True when an exported rune line matches a documented pre-1.0.0 rune value for a named rune on the item."""
+    if not names or re.match(r'^Bonded:\s*', text, re.I):
+        return False
+    for rune_key, pattern, _ in HISTORICAL_RUNES:
+        if any(rune_key.casefold() in n.casefold() for n in names) and re.fullmatch(pattern, text, re.I):
+            return True
+    return False
+
 def corruption_enchant(c,slot,text):
     """True when the line is a recorded corruption outcome for this class. Says nothing about the item before it."""
     return any(implicit_matches(effect,text) for (effect,) in c.execute(
@@ -208,6 +227,28 @@ def base_boundary(base,rows):
     from itertools import permutations
     return len(expected)==len(actual) and len(actual)<=5 and any(
         all(implicit_matches(t,x) for t,x in zip(expected,order)) for order in permutations(actual))
+
+
+def base_boundary_granted_skill(base, rows):
+    """True when the only implicit mismatch is a native Grants Skill omitted by PoB or an extra Grants Skill from a Trigger explicit."""
+    expected = base['db_implicit'].split(' / ') if base['db_implicit'] else []
+    actual = [r['text'] for r in rows if r['kind'] == 'separate' and 'rune' not in r['tags'] and 'enchant' not in r['tags']]
+    exp_non_skill = [t for t in expected if not t.startswith('Grants Skill: ')]
+    act_non_skill = [x for x in actual if not x.startswith('Grants Skill: ')]
+    if len(exp_non_skill) != len(act_non_skill) or len(act_non_skill) > 5:
+        return False
+    from itertools import permutations
+    if not any(all(implicit_matches(t, x) for t, x in zip(exp_non_skill, order)) for order in permutations(act_non_skill)):
+        return False
+    exp_skills = [t for t in expected if t.startswith('Grants Skill: ')]
+    act_skills = [x for x in actual if x.startswith('Grants Skill: ')]
+    if exp_skills and not act_skills:
+        return True
+    if act_skills and not exp_skills:
+        explicit_texts = [r['text'] for r in rows if r['kind'] != 'separate']
+        if any(re.match(r'^Trigger\b', t, re.I) for t in explicit_texts):
+            return True
+    return False
 
 
 def read_item(c,text,base_id=None):
@@ -302,7 +343,10 @@ def read_item(c,text,base_id=None):
                     warnings.append('Enchant line read as a recorded corruption outcome. The item before the corruption is not known.')
                 else: unsafe.append('Enchant line present. Its origin is not modelled. Structural reconstruction held.')
             elif 'rune' in tags and not rune_ok(c,slot,line,runes):
-                unsafe.append('A rune line matches no socketable effect recorded for this class. Structural reconstruction held.')
+                if historical_rune_ok(line, runes):
+                    warnings.append('Exporter rune line matches a pre-1.0.0 Body/Glacial/Mind/Elemental Rune value (buffed in 1.0.0); explicit affixes are unaffected.')
+                else:
+                    unsafe.append('A rune line matches no socketable effect recorded for this class. Structural reconstruction held.')
             rows.append(dict(text=line,tags=tags,matches=[],kind='separate'))
             continue
         flags|={t for t in tags if t in ('corrupted','scourge')}
@@ -331,8 +375,11 @@ def read_item(c,text,base_id=None):
         warnings.append('Fracture present. Mark checks, when shown, only test possible prior history, not eligibility for a new mark.')
     if remaining: raise ValueError('Fewer implicit lines than declared.')
     if b['status']=='ordinary' and not base_boundary(b,rows):
-        warnings.append('The implicit lines do not match the base. Check the implicit count before planning.')
-        boundary=False
+        if base_boundary_granted_skill(b, rows):
+            warnings.append('Confirm the native or triggered Grants Skill implicit in-game; the export added or omitted a Grants Skill line.')
+        else:
+            warnings.append('The implicit lines do not match the base. Check the implicit count before planning.')
+            boundary=False
     if unsafe:
         boundary=False
         warnings.extend(unsafe)

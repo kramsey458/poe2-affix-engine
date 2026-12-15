@@ -5,17 +5,23 @@ The [agreed minimum](FIRST_RELEASE.md) defines completion. Running the workbench
 
 ## Reconstruction and retry budgets
 
-Recreate can price the remaining steps from a confirmed checkpoint, compare an existing special-source rare with the proposed full order and budget repeated Well attempts. Read [how the inputs and limits work](RetryBudget.md). The saved sample covers 100 SSF Deadeye exports and 1,423 distinct rare and magic item texts. These are projected orders, including unverified outcomes.
+Recreate can price the remaining steps from a confirmed checkpoint, compare an existing special-source rare or an ordinary-tag equivalent with the proposed full order, price opening magic starts from normal bases, budget repeated Well attempts, and evaluate branch-dependent spend quantiles (p50, p90, p95) and finite currency budgets via seeded Monte Carlo. Read [how the inputs and limits work](RetryBudget.md). The saved sample covers 100 SSF Deadeye exports and 1,423 distinct rare and magic item texts. These are projected orders, including unverified outcomes.
 
 | Best available explanation | Distinct items |
 | --- | ---: |
 | Equipment order from its stated start | 916 |
 | Flask, charm or jewel path, including conditional outcomes | 447 |
+| Conditional source order (multi-Forgemark, below-drop-level, special base, historical pre-1.0 rune, or over-level special source) | 33 |
 | Equipment requiring survival through corruption | 19 |
-| Finish only from an existing rare with the special affixes | 25 |
-| Alternative target or additional assumption required | 16 |
+| Alternative target or catalyst quality hypothesis required | 7 |
+| Finish only from an existing rare with the special affixes (mixed Bloodmark + ordinary fracture) | 1 |
 
 Actual server rates for unresolved pools, repeatable acquisition of starting items and universal reconstruction remain open. Explicit-only alternatives and held starts do not count as full reproductions of the pasted item.
+
+## Strategy discovery and empirical observations
+
+- **Strategy discovery (`tools/mdp_planner.py`, `POST /api/discover`)**: Automatically evaluates item-level windows, lower-grade vs higher-grade Exalted Orb dominance (under both `'highest'` and `'all'` floor-exception rules), capacity manipulation (deliberate opposite-side filler to eliminate directional Omens), and single/compound family blocking across any supported equipment slot.
+- **Empirical observation framework (`tools/observations.py`, `POST /api/observations`)**: Evaluates aggregate crafting trials and 3-choice reveal window logs with patch-compatibility provenance, Wilson 95% and Beta credible intervals, Plackett-Luce MM weight inference with bootstrap 95% CIs, uniformity goodness-of-fit diagnostics, and the documented pre-1.0 563-window ring desecration study (explicitly marked uncalibrated for 1.0.0b).
 
 ## Earlier milestone
 

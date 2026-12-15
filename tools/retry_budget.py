@@ -1,6 +1,7 @@
 """Price a fixed sequence from an observed checkpoint. No profile or trial storage."""
 from collections import Counter
 from math import isfinite, sqrt
+import random
 from craft_loop import estimate, Q
 
 ECHO='Omen of Abyssal Echoes'
@@ -44,7 +45,146 @@ def add_cost(amounts,name,low,high):
     amounts[name]=a+low,None if b is None or high is None else b+high
 
 
-def calculate(route, after, observations, rounds=1, echoes=False):
+def _mc_quantiles_and_budget(steps, rounds, echoes, budget=None, n_sims=4000, seed=42):
+    """Seeded Monte Carlo evaluation of branch-dependent spend quantiles (p50, p90, p95)
+    and optional finite-budget success/abandonment metrics.
+    Uses point probabilities when lo==hi; returns None if any step has an unresolved interval.
+    """
+    if not steps or any(abs(s['rate']['hi'] - s['rate']['lo']) > 1e-12 for s in steps):
+        return None
+    if any(s['rate']['hi'] <= 0 for s in steps):
+        return None
+    # Guard against astronomically tiny probabilities that would stall unbounded finish rollouts.
+    joint_p = 1.0
+    for s in steps:
+        joint_p *= s['success']['hi']
+    rng = random.Random(seed)
+    currencies = sorted({m for s in steps for m in s['charges']})
+
+    def one_attempt():
+        spent = Counter()
+        for s in steps:
+            p = s['rate']['hi']
+            lim = rounds if s['well'] else 1
+            base_costs = {k: v for k, v in s['charges'].items() if k not in (LIGHT, ANNUL)}
+            # Recover per-click cost from charges / expected_clicks
+            few = sum((1.0 - p) ** j for j in range(lim))
+            unit_costs = {k: max(1, round(v['hi'] / few)) for k, v in base_costs.items()} if few > 0 else {}
+            hit = False
+            for r in range(lim):
+                for k, amt in unit_costs.items():
+                    spent[k] += amt
+                if rng.random() < p:
+                    hit = True
+                    break
+                if r + 1 < lim:
+                    spent[LIGHT] += 1
+                    spent[ANNUL] += 1
+            if not hit:
+                return False, spent
+        return True, spent
+
+    def pct(vals, q):
+        if not vals:
+            return None
+        s = sorted(vals)
+        idx = min(len(s) - 1, max(0, int(q * (len(s) - 1) + 0.999999)))
+        return s[idx]
+
+    out = {'seed': seed, 'simulations': n_sims}
+    if joint_p >= 1e-4:
+        per_cur = {k: [] for k in currencies}
+        attempts_list = []
+        for _ in range(n_sims):
+            total = Counter()
+            tries = 0
+            while True:
+                tries += 1
+                ok, spent = one_attempt()
+                total.update(spent)
+                if ok:
+                    break
+            attempts_list.append(tries)
+            for k in currencies:
+                per_cur[k].append(total[k])
+        out['attempts_quantiles'] = {
+            'p50': pct(attempts_list, 0.50),
+            'p90': pct(attempts_list, 0.90),
+            'p95': pct(attempts_list, 0.95),
+        }
+        out['spend_quantiles'] = {
+            k: {'p50': pct(per_cur[k], 0.50), 'p90': pct(per_cur[k], 0.90), 'p95': pct(per_cur[k], 0.95)}
+            for k in currencies
+        }
+
+    if budget:
+        clean_budget = {}
+        for k, v in budget.items():
+            if type(v) is not int or v < 0:
+                raise ValueError('Budget quantities must be non-negative integers.')
+            clean_budget[k] = v
+        wins = 0
+        spend_sums = Counter()
+        for _ in range(n_sims):
+            rem = Counter(clean_budget)
+            spent_total = Counter()
+            finished = False
+            while True:
+                # Check if we can even start step 0
+                can_continue = True
+                attempt_ok = True
+                for s in steps:
+                    p = s['rate']['hi']
+                    lim = rounds if s['well'] else 1
+                    few = sum((1.0 - p) ** j for j in range(lim))
+                    base_costs = {k: v for k, v in s['charges'].items() if k not in (LIGHT, ANNUL)}
+                    unit_costs = {k: max(1, round(v['hi'] / few)) for k, v in base_costs.items()} if few > 0 else {}
+                    hit = False
+                    for r in range(lim):
+                        if any(k in clean_budget and rem[k] < amt for k, amt in unit_costs.items()):
+                            can_continue = False
+                            attempt_ok = False
+                            break
+                        for k, amt in unit_costs.items():
+                            if k in clean_budget:
+                                rem[k] -= amt
+                            spent_total[k] += amt
+                        if rng.random() < p:
+                            hit = True
+                            break
+                        if r + 1 < lim:
+                            if ((LIGHT in clean_budget and rem[LIGHT] < 1) or
+                                    (ANNUL in clean_budget and rem[ANNUL] < 1)):
+                                can_continue = False
+                                attempt_ok = False
+                                break
+                            if LIGHT in clean_budget:
+                                rem[LIGHT] -= 1
+                            if ANNUL in clean_budget:
+                                rem[ANNUL] -= 1
+                            spent_total[LIGHT] += 1
+                            spent_total[ANNUL] += 1
+                    if not can_continue or not hit:
+                        attempt_ok = False
+                        break
+                if attempt_ok:
+                    finished = True
+                    break
+                if not can_continue:
+                    break
+            if finished:
+                wins += 1
+            spend_sums.update(spent_total)
+        out['budget'] = {
+            'limits': clean_budget,
+            'success_prob_within_budget': wins / n_sims,
+            'abandon_prob': 1.0 - wins / n_sims,
+            'expected_spend_before_abandon': {k: spend_sums[k] / n_sims for k in sorted(set(currencies) | set(clean_budget))},
+        }
+    return out
+
+
+def calculate(route, after, observations, rounds=1, echoes=False, budget=None):
     """One attempt ends on the first miss except for bounded same-item Well repeats.
     A round includes all offered choices and, when enabled, the Echoes reroll.
     """
@@ -71,6 +211,8 @@ def calculate(route, after, observations, rounds=1, echoes=False):
         limit=rounds if well else 1
         costs=dict(e['materials'])
         if well and echoes:
+            if observations.get(str(i))=={'model':'alternative'} and e['scenario'].get('no_echo'):
+                raise ValueError('The historical ring scenario excludes Echoes. Enter a rate that includes the reroll.')
             if source=='pool':raise ValueError('Enter a rate or sample that includes the extra reveal.')
             costs[ECHO]=1
         if not hi:raise ValueError('No success is possible in the supplied scenario.')
@@ -109,5 +251,9 @@ def calculate(route, after, observations, rounds=1, echoes=False):
     if not all(isfinite(v) for pair in repeat.values() for v in pair if v is not None):
         raise ValueError('Expected costs exceed the supported range.')
     tries=estimate((Q(str(low)),Q(str(high))),{})
-    return dict(steps=steps,finish=span(low,high),starts=tries['attempts'],median=tries['median'],p90=tries['p90'],
+    result=dict(steps=steps,finish=span(low,high),starts=tries['attempts'],median=tries['median'],p90=tries['p90'],p95=tries['p95'],
                 spend={m:span(*v) for m,v in spend.items()},repeat={m:span(*v) for m,v in repeat.items()})
+    mc=_mc_quantiles_and_budget(steps,rounds,echoes,budget=budget)
+    if mc:
+        result['monte_carlo']=mc
+    return result

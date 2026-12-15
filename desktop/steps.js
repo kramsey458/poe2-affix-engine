@@ -299,7 +299,14 @@ function sourceStart(r,change){
   const label=rarity+' '+base+' · item level '+level;
   const checks=disposable?'Exactly one disposable '+sideWord(disposable)+' outside all target families. No prior craft.':
     targets.length>1?'Find these modifiers together.':null;
-  return step(1,targets.length?lines(targets.map(m=>aimedTarget(r,m,1,info.anchor?sourceTarget:ordinaryTarget,change))):title(label),startOdds(),
+  return step(1,targets.length?lines(targets.map(m=>aimedTarget(r,m,1,info.anchor?sourceTarget:ordinaryTarget,change))):title(label),r.opening?odds(chance(r.opening.chance),'From normal'):startOdds(),
+    r.opening?h('details',{class:'basis'},h('summary',null,'Roll this start from a normal base'),
+      currencyLine(['Orb of Transmutation']),
+      rule('Keep',targets.length+(disposable?1:0)===2?'Either required affix. Otherwise restart.':'Only this affix. Otherwise restart.','hit'),
+      ...Object.entries(r.opening.sides).map(([s,p])=>hint(sideWord(s)+' hit given that side · '+chance(p))),
+      Object.keys(r.opening.sides).length===2?h('div',null,currencyLine(['Orb of Augmentation']),
+        rule('Next','Roll the missing side. Restart on a miss.')):null,
+      hint('A fresh normal base is required after a miss. Include this opening in the retry budget.')):null,
     r.title.startsWith('Possible base')?hint(r.title):null,
     info.conversion?hint('At the Runeforging bench, convert '+info.conversion.base+' at item level '+level+'. Verify the result.'):null,
     info.conversion?currencyLine({Verisium:info.conversion.verisium}):null,
@@ -387,6 +394,14 @@ function sourceAction(r,s,index,firstHit,original,change){
       first='Use a spare with at least four confirmed fracturable modifiers.';
       success='Confirm this modifier is locked.';
       failure='Stop if a different line locks.';
+      break;
+    case 'mark_batch':
+      first='Use one unfractured spare. Put every mark on its own disposable affix before reforging.';
+      extra=h('div',null,...(a.marks||[]).map(m=>rule(sideWord(m.side),m.count+' × '+m.name+
+        (m.floor?' · modifier level '+m.floor+' or higher':' · check the item level cap')+
+        (m.alternatives.length?' · other eligible grades include '+m.alternatives.join(', '):''))));
+      success='Reforge once. All listed replacements must hit together and every other target must survive.';
+      failure='A different fracture blocks another pass. Keep the partial result or restart on a spare.';
       break;
     case 'bloodmark':
       first='Unfractured rare, reserved disposable suffix, no other mark. Reforge once.';

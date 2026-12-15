@@ -28,6 +28,7 @@ def combine(pool, values):
 
 
 def envelope(pairs):
+    pairs=list(pairs)
     return (min(p[0] for p in pairs),max(p[1] for p in pairs)) if pairs else UNKNOWN
 
 
@@ -48,6 +49,7 @@ def estimate(chance, spending):
         return dict(lo=float(pair[0]/high),hi=float(pair[1]/low) if low else None)
     return dict(attempts=ratio(ONE), median=[trials(v,.5) for v in (high,low)],
                 p90=[trials(v,.9) for v in (high,low)],
+                p95=[trials(v,.95) for v in (high,low)],
                 expected={k:ratio(pair) for k,pair in spending.items()})
 
 

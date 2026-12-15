@@ -325,13 +325,16 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     }},icon('next'));
     const requiredOnly=routes.findIndex(x=>x.title?.startsWith('Mandatory targets only'));
     const sub=r.title||'';
-    const headingText=r.substitution?r.title:r.anchor?'Finish an existing rare':r.corruption?'Corruption experiment':title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible crafting order':'Crafting plan';
+    const headingText=r.equivalent?'Same tiers, different sources':r.substitution?r.title:r.conditions?.length?'Conditional crafting order':r.anchor?'Finish an existing rare':r.corruption?'Corruption experiment':title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible crafting order':'Crafting plan';
     const header=h('div',{class:'row plan-cap'},h('h2',null,icon('route'),headingText),
       count>1?h('div',{class:'pager'},nav(-1,'Previous route'),
         h('button',{class:'bare',type:'button',onclick:compare,'aria-label':'Choose route '+(i+1)+' of '+count},'Route '+(i+1)+' of '+count),
         nav(1,'Next route')):null);
     const alternative=r.anchor?r.parent_reading:routes.findIndex(v=>v.anchor&&v.parent_reading===i);
+    const sibling=r.equivalent?r.parent_reading:routes.findIndex(v=>v.equivalent&&v.parent_reading===i);
+    if(sibling>=0)body.append(action(r.equivalent?'Show original source requirements':'Match the stats without these source tags','swap',()=>show(sibling),'subtle full'));
     if(r.substitution)body.append(notice(r.substitution,'warn'));
+    for(const condition of r.conditions||[])body.append(notice(condition,'warn'));
     if(r.anchor)body.append(notice('Requires every tagged line below, including any crafted modifier. Only later additions are priced.','warn'));
     if(alternative>=0)body.append(action(r.anchor?'See how the special lines might be made':'Already have the special lines? Start with that rare','swap',()=>show(alternative),'subtle full'));
     if(title==='Reverse'){
@@ -346,7 +349,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     const generalRisk=r.source_mods&&!r.gaps?.length&&(r.risk?.startsWith('This is a possible order.')||adjusted(r).length);
     if(r.replacement)body.append(notice('Experimental replacement. Use a spare. Save the Essence until all required lines are in place.','warn'));
     else if(r.removal)body.append(notice('Irreversible removal. Use a spare. The replacement may be worse.','warn'));
-    else if(!r.substitution&&(data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
+    else if(!r.substitution&&!r.conditions?.length&&(data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
     let ready=false,point=null;
     function update(value){
       point=value;
@@ -390,6 +393,19 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     center.replaceChildren(...[panel,analysis,recipe,other,notes].filter(Boolean));
     wrap.querySelector('.strategies')?.remove();
     if(policies)wrap.append(policies);
+    const disc=data.discoveries;
+    if(disc&&(disc.ilvl_windows?.length||disc.grade_dominance?.length||disc.capacity_manipulation?.dominates_total_omens||disc.family_blocking?.length)){
+      const items=[];
+      for(const w of disc.ilvl_windows||[])items.push(h('p',null,h('strong',null,'Item-level window · '),w.summary));
+      for(const g of (disc.grade_dominance||[]).slice(0,3))items.push(h('p',null,h('strong',null,'Lower-grade advantage · '),g.summary));
+      if(disc.capacity_manipulation?.dominates_total_omens)items.push(h('p',null,h('strong',null,'Capacity manipulation · '),disc.capacity_manipulation.summary));
+      for(const fb of disc.family_blocking||[]){
+        const top=fb.top_blockers?.[0];
+        if(top)items.push(h('p',null,h('strong',null,'Top '+fb.side+' blocker · '),top.family+(top.compound?' (compound)':'')+' removes '+(Math.round(top.weight_share_removed*1000)/10)+'% of pool weight ('+(Math.round(top.relative_gain*100)/100)+'× hit rate).'));
+      }
+      wrap.append(h('details',{class:'shell'},h('summary',null,icon('chart'),'Discovered strategies & levers ('+items.length+')'),
+        h('div',{class:'flow'},...items,h('p',{class:'fine'},'Rule- and pool-derived levers for patch '+disc.patch+'. Sensitivity weights are used only where PoE2DB records raw=1.'))));
+    }
     const supplies=h('section',{class:'shell supplies'},
       h('div',{class:'row'},h('h2',null,icon('box'),'Materials'),h('span',{class:'fine'},'One attempt')),
       mats.map(([name,n])=>h('div',{class:'cost'},emblem(name),h('span',null,name),h('b',null,'× '+n))),

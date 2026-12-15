@@ -74,7 +74,10 @@ def attach(c,result):
     data=result.get('reconstruction')
     if not data:return
     rows=None
+    from starting_cost import opening
     for r in result['routes']:
+        setup=opening(c,data,r)
+        if setup:r['opening']=setup
         pair=r.get('magic_pair')
         if pair and pair.get('parts') and not r.get('gaps') and r.get('flex'):
             # The second hit depends on which side landed first. For an
@@ -117,6 +120,7 @@ def attach(c,result):
                                      chance=before['finish'],restart=before['restart'])
                 break
         if data['rarity']!='rare' or not start.get('targets'):continue
+        if any(m.get('filler') for m in start['targets']):continue
         if rows is None:
             excluded=excludes(data['base_id'])
             rows=[v for v in load_pool(c,data['slot'],data['level']) if v[:4] not in excluded]
@@ -130,6 +134,7 @@ def attach(c,result):
         for i,e in enumerate(entries):
             a=actions[e['step']]
             kind=a['kind']
+            if any(m.get('filler') for m in a['targets']):break
             if kind in ('regal','reserved_regal','exalt'):
                 active=[m for other in entries[i:] for later in [actions[other['step']]]
                         if later['kind'] in ('regal','reserved_regal','exalt','well')
