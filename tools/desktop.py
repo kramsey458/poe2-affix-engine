@@ -35,6 +35,7 @@ ASSETS = {
     '/base-picker.js': ('base-picker.js', 'text/javascript; charset=utf-8'),
     '/base-picker.css': ('base-picker.css', 'text/css; charset=utf-8'),
     '/decisions.js': ('decisions.js', 'text/javascript; charset=utf-8'),
+    '/step-view.js': ('step-view.js', 'text/javascript; charset=utf-8'),
     '/steps.js': ('steps.js', 'text/javascript; charset=utf-8'),
     '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
     '/planner.css': ('planner.css', 'text/css; charset=utf-8'),

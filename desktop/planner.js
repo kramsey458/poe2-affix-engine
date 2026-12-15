@@ -1,4 +1,5 @@
-import { affixGroup, matchedItem, designSteps, sourceSteps, statText } from './steps.js';
+import { affixGroup, matchedItem, designSteps, sourceSteps, recoverySteps } from './steps.js';
+import { statText } from './step-view.js';
 import { pickBase } from './base-picker.js';
 // Planner panel: design or replan an item, reverse a finished item, or plan an SSF upgrade.
 // Everything shown comes from ctx.api. No odds are computed or estimated here.
@@ -209,9 +210,12 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
       body.append(notice(sub.startsWith('Restart')?'Start again on a spare. Keep your current item.':sub.startsWith('Mandatory')?'This plan skips your optional modifiers.':'Alternative source. Tiers can match with different rolls.','warn'));
     for(const n of arr(r.roll_notes))body.append(notice(n,'warn'));
     const generalRisk=r.source_mods&&!r.gaps?.length&&r.risk?.startsWith('This is a possible order.');
-    if((data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
+    if(r.replacement)body.append(notice('Experimental replacement. Use a spare. Save the Essence until all required lines are in place.','warn'));
+    else if(r.removal)body.append(notice('Irreversible removal. Use a spare. The replacement may be worse.','warn'));
+    else if((data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
     if(r.source_mods)body.append(sourceSteps(r));
     else if(o)body.append(designSteps(r,replan));
+    else if(r.replacement||r.removal)body.append(recoverySteps(r,replan));
     else if(r.preview){
       const a=r.preview;
       const word=a.total_only?'Cold damage unknown':({UPGRADE:'Higher Ice Shot damage from the bow',WORSE:'Lower Ice Shot damage from the bow',DEPENDS:'Depends on the rolls'})[a.verdict];
@@ -236,8 +240,8 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
     panel.replaceChildren(header,body,footer);
     const recipe=routeNotes(r);
     const analysis=r.loop?h('details',{class:'pl-analysis analysis'},
-      h('summary',null,'Crafting loop and odds'),craftingLoop(r.loop)):null;
-    const policies=policyPanel(r.loop?.policies);
+      h('summary',null,'Crafting loop and odds'),craftingLoop(r.loop,o?.opening_target)):null;
+    const policies=policyPanel(r.loop?.policies,r.loop?.nodes[0]?.remaining);
     const jumpTo=dest=>{
       dest.open=true;
       dest.firstChild.focus({preventScroll:true});

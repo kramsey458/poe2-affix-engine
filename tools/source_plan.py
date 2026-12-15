@@ -173,6 +173,8 @@ def route(c,data,mods):
         result=route(c,dict(data,conversion=None),mods)
         result['start']='Prepare '+conversion['base']+' at item level '+str(level)+' with '+str(conversion['verisium'])+' Verisium at the Runeforging bench. Verify the base, rarity and item level before chasing any modifiers. Required start after conversion · '+result['start']
         result['materials']['Verisium']=conversion['verisium']
+        if 'start_info' in result:
+            result['start_info']['conversion']=conversion
         result['links'].append(url('Runeforging'))
         result['risk']='Runeforged armour is a conversion. The listed price covers one base. Obtaining the starting modifiers after conversion is extra. '+result['risk']
         return result
@@ -189,8 +191,12 @@ def route(c,data,mods):
         if url(name) not in links:links.append(url(name))
     def state():
         return ' and '.join(str(counts[k])+' '+NAME[k]+('es' if counts[k]!=1 else '') for k in 'PS')
-    def note(msg):
+    # Keep the original recipe for export. Attach the actual targets while they
+    # are known, including lower-tier precursors and disposable placeholders.
+    actions=[]
+    def note(msg, kind='check', targets=(), **details):
         steps.append(msg)
+        actions.append(dict(step=len(steps),kind=kind,targets=list(targets),**details))
     def stop(msg):
         gaps.append(msg)
     counts=Counter()
@@ -216,12 +222,12 @@ def route(c,data,mods):
         material=bone(slot)
         spend('Omen of Putrefaction');spend(material)
         note('Use only a spare, uncorrupted rare with no prior Desecration or fracture. Every explicit modifier is at risk.')
-        note('Activate Omen of Putrefaction and use '+material+'. It replaces the entire set and corrupts the base. Up to six unrevealed modifiers can result.')
+        note('Activate Omen of Putrefaction and use '+material+'. It replaces the entire set and corrupts the base. Up to six unrevealed modifiers can result.', 'replace_all', mods)
         odds.add(len(steps),cost,'Number and distribution of unrevealed modifiers are unknown.')
         note('At the Well of Souls, check the count, families and tiers against the target. Keep only a matching result. A miss requires another base, not an Annulment.')
         return dict(title='Full Desecration · destructive',grade='Experiment · irreversible',start=f'Spare rare {base} · item level {level}',
                     steps=steps,materials=dict(cost),shortfall={},links=links+[url('Omen')],result=' · '.join(map(describe,mods)),
-                    source_mods=mods,gaps=[],ledger=odds.report([]),risk='Total replacement. The count, options, values and chance of success are unknown. This explains the combination of tags, not its history.')
+                    actions=actions,source_mods=mods,gaps=[],ledger=odds.report([]),risk='Total replacement. The count, options, values and chance of success are unknown. This explains the combination of tags, not its history.')
     if flags:stop('Rebuild on a different, uncorrupted base. Corruption can change the final modifiers.')
     if overlevel and frac and all(m['level']<=level or 'fractured' in m['tags'] for m in mods):
         from level_forge import predecessors,instructions
@@ -233,7 +239,11 @@ def route(c,data,mods):
                 a['source_mods']=mods
                 a['title']='Upgrading Forgemark · one tier beyond the base'
                 a['materials'][match['mark']]=len(frac)
+                for src,dest in match['pairs']:
+                    a['actions'].append(dict(step=len(a['actions'])+1,kind='upgrade_mark',
+                                              targets=[dest],precursor=src,materials={match['mark']:1}))
                 a['steps'].extend(instructions(match))
+                a['actions'].append(dict(step=len(a['steps']),kind='reforge',targets=frac))
                 a['links'].append(match['link'])
                 a['result']=' · '.join(describe(m) for m in mods)
                 a['risk']='A lower tier fits this item level. The proposed one-pass upgrade explains the higher fractured line, but this specific bench result is unverified. '+a['risk']
@@ -249,16 +259,19 @@ def route(c,data,mods):
                     steps=['The target fracture is above item level. No safe one-tier precursor was established.'],materials={},shortfall={},
                     links=[],result=' · '.join(describe(m) for m in mods),source_mods=mods,gaps=['Level exception'],risk='Do not roll the target as an ordinary modifier at this level.')
     if overlevel:stop('Source-specific level exception needed. Check eligibility on a spare first. Do not infer eligibility from the exported item.')
+    startmods=[]
+    start_rarity="Normal" if data["rarity"]=="magic" else "Magic"
+    disposable=None
     if data['rarity']=='magic':
         if any(m['tags'] for m in mods):stop('The origin of a special magic modifier is unresolved.')
         start=f"Normal {base} · item level {level}"
         spend('Orb of Transmutation')
-        note('Transmute. Keep only a hit on '+ ' or '.join(map(describe,mods))+'. Otherwise keep the miss separate and try a fresh base.')
+        note('Transmute. Keep only a hit on '+ ' or '.join(map(describe,mods))+'. Otherwise keep the miss separate and try a fresh base.', 'transmute', mods, materials={'Orb of Transmutation':1})
         if len(mods)==1:odds.roll(len(steps),cost,mods[0],False)
         else:odds.add(len(steps),cost,'Either required modifier can land first.')
         if len(mods)>1:
             spend('Orb of Augmentation')
-            note('Augment for the remaining modifier. Check the actual tier and restart on a fresh base on a miss.')
+            note('Augment for the remaining modifier. Check the actual tier and restart on a fresh base on a miss.', 'augment', mods, materials={'Orb of Augmentation':1})
             odds.add(len(steps),cost,'The first roll determines the remaining target.')
     else:
         batch=len(frac)>1 or bool(vial)
@@ -276,8 +289,8 @@ def route(c,data,mods):
                 spare.append(dict(name='Replaceable '+NAME[m['side']],side=m['side'],
                     effect='a disposable family outside all targets',tags=[],level=0))
         pending=desired+spare
-        startmods=[]
         if exchange:
+            disposable=essence['side']
             # Build a rare with exactly one disposable line on the removal side.
             opp='P' if essence['side']=='S' else 'S'
             keep=[m for m in pending if m['side']==opp]
@@ -291,17 +304,18 @@ def route(c,data,mods):
             if len(keep)>=2:
                 other=keep[1]
                 spend('Regal Orb')
-                note('Regal for '+describe(other)+'. Stop on any other outcome. A second '+NAME[essence['side']]+' would put the wrong line at risk.')
+                note('Regal for '+describe(other)+'. Stop on any other outcome. A second '+NAME[essence['side']]+' would put the wrong line at risk.', 'reserved_regal', [other], reserved=disposable)
                 counts[opp]+=1
                 pending.remove(other)
                 odds.roll(len(steps),cost,other,False)
             elif keep:
+                start_rarity='Rare'
                 start=start.replace('Magic ','Rare ',1)
                 stop('This branch requires a pre-existing two-line rare. How to obtain it is not resolved.')
             else:stop('No safe opposite-side anchor for the replacement.')
             omen=direction(essence['side'],'Crystallisation')
             spend(omen);spend(essence['name'])
-            note('Check for exactly one removable '+NAME[essence['side']]+'. Activate '+omen+' and apply '+essence['name']+' for '+essence['effect']+'. Stop if the reserved line is no longer disposable. Expected state · '+state()+'.')
+            note('Check for exactly one removable '+NAME[essence['side']]+'. Activate '+omen+' and apply '+essence['name']+' for '+essence['effect']+'. Stop if the reserved line is no longer disposable. Expected state · '+state()+'.', 'exchange', [essence], after=state(), reserved=disposable)
             odds.hold(essence)
             if 'of the Infinite' in essence['name']:
                 odds.add(len(steps),cost,'The replacement attribute is random. Stop on a different attribute.')
@@ -317,7 +331,7 @@ def route(c,data,mods):
             if not startmods:stop('Starting magic state is not established.')
             if upgrade:
                 spend(essence['name']);counts[essence['side']]+=1
-                note('Apply '+essence['name']+' to the magic start. Check for '+essence['effect']+'. The tier does not fix the exact roll. Expected rare · '+state()+'.')
+                note('Apply '+essence['name']+' to the magic start. Check for '+essence['effect']+'. The tier does not fix the exact roll. Expected rare · '+state()+'.', 'essence', [essence], after=state())
                 odds.hold(essence)
                 if 'of the Infinite' in essence['name']:
                     odds.add(len(steps),cost,'The Essence picks an attribute. The desired attribute is not assured.')
@@ -326,9 +340,10 @@ def route(c,data,mods):
             elif pending:
                 first=pending.pop(0)
                 spend('Regal Orb');counts[first['side']]+=1
-                note('Use a Regal Orb. This path needs '+describe(first)+'. If another required tier lands, replan around it. Otherwise stop. Expected rare · '+state()+'.')
+                note('Use a Regal Orb. This path needs '+describe(first)+'. If another required tier lands, replan around it. Otherwise stop. Expected rare · '+state()+'.', 'regal', [first], after=state())
                 odds.roll(len(steps),cost,first,False)
             else:
+                start_rarity='Rare'
                 start=start.replace('Magic ','Rare ',1)
                 stop('Requires an existing rare precursor. The ordinary opening is not established.')
         for m in pending:
@@ -337,7 +352,7 @@ def route(c,data,mods):
             if counts[other]<3:
                 omen=direction(side,'Exaltation');spend(omen);opener='Activate '+omen+' and '
             spend('Exalted Orb');counts[side]+=1
-            note(opener+'use an Exalted Orb for '+describe(m)+'. Expected · '+state()+'. Stop on a miss. An unwanted tier blocks the family.')
+            note(opener+'use an Exalted Orb for '+describe(m)+'. Expected · '+state()+'. Stop on a miss. An unwanted tier blocks the family.', 'exalt', [m], after=state())
             odds.roll(len(steps),cost,m,True)
         for m in well:
             material=bone(slot)
@@ -349,19 +364,19 @@ def route(c,data,mods):
             omen=direction(side,'Necromancy') if counts[other]<3 else None
             if omen:spend(omen)
             spend(material);counts[side]+=1
-            note(('Activate '+omen+' first. ' if omen else 'The opposite side is full. ')+'Use '+material+' for the open '+NAME[side]+'. At the Well of Souls look for '+describe(m)+'. The intended side is constrained. The choices are random. Stop if absent.')
+            note(('Activate '+omen+' first. ' if omen else 'The opposite side is full. ')+'Use '+material+' for the open '+NAME[side]+'. At the Well of Souls, optionally activate Omen of Abyssal Echoes before revealing for one reroll (extra cost). Look for '+describe(m)+'. The intended side is constrained. The choices are random. Stop if absent.', 'well', [m], after=state())
             odds.add(len(steps),cost,'Open side constrained. No validated distribution for the Well choices.')
-            note('Optional retry loop. Omen of Abyssal Echoes gives one reroll of reveal options when active before revealing. If no option works, confirm a disposable choice. Omen of Light with an Orb of Annulment targets the desecrated line. Confirm the slot reopened and repeat the bone step. Never use a plain annulment here.')
+            note('Optional retry loop. Omen of Abyssal Echoes gives one reroll of reveal options when active before revealing. If no option works, confirm a disposable choice. Omen of Light with an Orb of Annulment targets the desecrated line. Confirm the slot reopened and repeat the bone step. Never use a plain annulment here.', 'retry', [m])
             links.extend(map(url,['Omen of Abyssal Echoes','Omen of Light','Desecrated Modifiers']))
         if vial:
             spend(vial)
-            note('On the unfractured rare, use '+vial+' on the reserved disposable suffix. Do not add any other mark. Reforge once and check for '+describe(blood[0])+'. The result fractures. A miss requires a fresh base.')
+            note('On the unfractured rare, use '+vial+' on the reserved disposable suffix. Do not add any other mark. Reforge once and check for '+describe(blood[0])+'. The result fractures. A miss requires a fresh base.', 'bloodmark', blood)
             odds.add(len(steps),cost,'The Bloodmark outcome distribution is unknown.')
             if counts['P']!=3:stop('The opposite side is open. Verify the replacement side before spending.')
             if well:stop('The interaction of a Bloodmark with a desecrated line is unverified.')
         elif batch:
             links.append(url('Forgemarks'))
-            selected=[]
+            selected=[]; marked=[]
             for m in frac:
                 try:checks=evidence(c,slot,level,m['side'],m['family'],m['level'])
                 except (ValueError,AttributeError):checks=[]
@@ -371,27 +386,29 @@ def route(c,data,mods):
                     stop('No eligible replacement mark established for '+describe(m)+'.');continue
                 choice=(ok or conditional)[0]
                 spend(choice['mark'])
+                marked.append(m)
                 suffix='' if ok else ' (below-floor family exception unresolved)'
                 selected.append(choice['mark']+' on one disposable '+NAME[m['side']]+' → '+describe(m)+suffix)
                 if not ok:stop('Family exception needed for '+m['name']+'. The tier and simultaneous reveal are unverified.')
             if selected:
-                note('Research only. On an unfractured spare, the proposed batch is '+' / '.join(selected)+'. Place all marks before a single Reforge. Replacements are random. Verify every retained line. Stop on any miss because the fracture blocks another pass.')
+                note('Research only. On an unfractured spare, the proposed batch is '+' / '.join(selected)+'. Place all marks before a single Reforge. Replacements are random. Verify every retained line. Stop on any miss because the fracture blocks another pass.', 'mark_batch', marked)
                 odds.add(len(steps),cost,'Replacement weights and interactions between marks are unresolved.')
             stop('Multiple marked replacements and safety of unmarked lines need game evidence. No deterministic multi-fracture claim.')
         elif frac:
             links.append(url('Fractured Modifiers'))
             if len(desired)>=4:
                 spend('Fracturing Orb')
-                note('Only if four or more modifiers are confirmed fracturable, consider one Fracturing Orb on a spare. Desired lock · '+describe(frac[0])+'. The selection is random. A different lock ends this source match. Keep a functional item rather than rerolling a locked line.')
+                note('Only if four or more modifiers are confirmed fracturable, consider one Fracturing Orb on a spare. Desired lock · '+describe(frac[0])+'. The selection is random. A different lock ends this source match. Keep a functional item rather than rerolling a locked line.', 'fracture', frac)
                 odds.add(len(steps),cost,'The selection weights among eligible modifiers are unknown.')
             else:stop('Fewer than four clearly fracturable ordinary lines. Source requires a pre-fractured start or an independently checked mark path.')
         if counts!=Counter(m['side'] for m in mods):stop('The projected slot counts do not cover every requested modifier.')
     if flags:note('Corrupted finish. The original pre-corruption stats and outcome are unknown. Stop before risking this item.')
-    if data['separate']:note('Check implicits and socket effects separately · '+' / '.join(data['separate'])+'. Their acquisition and activation are outside the affix cost.')
+    if data['separate']:note('Check implicits and socket effects separately · '+' / '.join(data['separate'])+'. Their acquisition and activation are outside the affix cost.', 'separate', lines=data['separate'])
     result=' · '.join(describe(m) for m in mods)
     return dict(title='Source-preserving order' if not gaps else 'Partial reconstruction',
                 grade='Held experiment',start=start,steps=steps,materials=dict(cost),shortfall={},
-                links=list(dict.fromkeys(links)),result=result,source_mods=mods,gaps=gaps,ledger=odds.report(gaps),
+                start_info=dict(base=base,level=level,rarity=start_rarity,targets=startmods,disposable=disposable),
+                actions=actions,links=list(dict.fromkeys(links)),result=result,source_mods=mods,gaps=gaps,ledger=odds.report(gaps),
                 risk=' '.join(gaps+['This is a possible order. Exact rolls, starting-item frequency and special-source odds are unknown. Material counts exclude retries.']))
 
 def nearby(c,data):

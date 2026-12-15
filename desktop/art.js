@@ -92,7 +92,13 @@ export function emblem(name){
   const orb=/Orb|Bauble|Whetstone/.test(name);
   const omen=/Omen/.test(name);
   const crystal=/Essence/.test(name);
-  const palette=omen?['#f1caff','#995fec','#422084']:orb?['#fff5bf','#eda44e','#723617']:
+  const regal=name==='Regal Orb',bone=/^Preserved /.test(name);
+  const palette=regal?['#ffedb4','#da9144','#563219']:
+    bone?['#fff8d7','#cfbe92','#563f34']:
+    /Crystallisation/.test(name)?['#ecd9ff','#8187ff','#363890']:
+    /Augmentation|Annulment/.test(name)?['#e5faff','#7eb5e7','#264a8c']:
+    /Transmutation/.test(name)?['#f9e5be','#c49868','#664829']:
+    omen?['#f1caff','#995fec','#422084']:orb?['#fff5bf','#eda44e','#723617']:
     crystal?['#c5faff','#38bada','#254aab']:['#e6ffed','#6dd7b9','#296954'];
   const ns='http:/'+'/www.w3.org/2000/svg';
   const make=(tag,attrs,parent)=>{
@@ -109,7 +115,20 @@ export function emblem(name){
   const path=(d,fill,stroke='none',sw=1,transform='')=>make('path',{d,fill,stroke,transform,'stroke-width':sw,'stroke-linejoin':'round'},root);
   const circle=(r,fill,stroke='none',sw=1)=>make('circle',{cx:24,cy:24,r,fill,stroke,'stroke-width':sw},root);
   const [light,mid,dark]=palette;
-  if(orb){
+  if(regal){
+    circle(19,shine,'#ffdb9a',1.3);
+    circle(15,'#312536',dark,1);
+    path('M9 15 17 21 24 10 31 21 39 15 34 30H14Z',shine,light,1.4);
+    path('M15 33H33L30 36H18Z',light,mid);
+    path('M24 17 28 23 24 28 20 23Z','#92e0ff','#fff7e6');
+  }else if(bone&&/Jawbone/.test(name)){
+    path('M5 6 14 9 13 22Q20 31 32 28L44 25 41 34 26 41 13 37 4 25Z',shine,light,1.4);
+    path('M13 23 16 14 20 26 23 20 27 28 32 21 34 27 42 15 41 28 26 32 16 29Z',light,'#ac8e69',1);
+    path('M8 13 8 24 16 34 27 37 37 33','none',dark,2);
+  }else if(bone){
+    path('M5 9Q22 29 43 9L42 19 31 25 29 39 19 39 17 25 6 19Z',shine,light,1.4);
+    path('M10 19 19 23 24 33 29 23 38 19 30 30 24 35 18 30Z',dark);
+  }else if(orb){
     circle(19,shine,'#ffe6b3');circle(16,'none',dark,1.7);
     for(const angle of [0,120,240]){
       const turn='rotate('+angle+' 24 24)';
@@ -122,7 +141,11 @@ export function emblem(name){
     circle(17,shine,'#cc9cff');circle(14,'#2c1b47','#8359b9');
     for(const a of [0,90,180,270])path('M24 1 28 13 24 9 20 13Z',light,mid,1,'rotate('+a+' 24 24)');
     path('M6 24Q24 6 42 24 24 42 6 24Z',shine,light);
-    circle(8,dark,mid);path('M24 15 28 24 24 33 20 24Z',light);
+    circle(8,dark,mid);
+    const sign=/Crystallisation/.test(name)?'M24 14 30 24 24 34 18 24Z':
+      /Exaltation/.test(name)?'M22 17H26V22H31V26H26V31H22V26H17V22H22Z':
+      /Light/.test(name)?'M17 22H31V26H17Z':'M24 15 28 24 24 33 20 24Z';
+    path(sign,light);
   }else{
     for(const a of [-43,43,0]){
       const turn='rotate('+a+' 24 35)';

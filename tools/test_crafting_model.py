@@ -60,6 +60,7 @@ Implicits: 0
 +20 to Intelligence""")['routes'][0]
         self.assertEqual(r['materials']['Verisium'],125)
         self.assertIn('Prepare Flax Sandals',r['start'])
+        self.assertEqual(r['start_info']['conversion']['verisium'],125)
 
     def test_full_replacement_instead_of_chaining_bones(self):
         r=whole_item.reverse_item(self.c,"""Rarity: Rare
@@ -77,6 +78,29 @@ Implicits: 1
 Corrupted""")['routes'][0]
         self.assertEqual(r['materials'],{'Omen of Putrefaction':1,'Preserved Jawbone':1})
         self.assertIsNone(r['ledger']['costs'])
+        self.assertEqual(r['actions'][1]['kind'],'replace_all')
+        self.assertEqual(r['actions'][1]['targets'],r['source_mods'])
+
+    def test_well_prep_precedes_reveal_and_is_optional(self):
+        r=whole_item.reverse_item(self.c,"""Rarity: Rare
+Example
+Ironwood Shortbow
+Item Level: 70
+Implicits: 0
+145% increased Physical Damage
+15% increased Attack Speed
+Adds 20 to 33 Physical Damage
+{desecrated}+20 to Dexterity""")['routes'][0]
+        regal,well,retry=r['actions']
+        self.assertEqual([regal['kind'],well['kind'],retry['kind']],['regal','well','retry'])
+        self.assertEqual(well['targets'],retry['targets'])
+        self.assertEqual(well['targets'][0]['family'],'Dexterity')
+        self.assertIn('Omen of Abyssal Echoes before revealing',r['steps'][well['step']-1])
+        cost=r['ledger']['steps'][1]
+        self.assertEqual(cost['step'],well['step'])
+        self.assertEqual(list(cost['materials']),['Omen of Dextral Necromancy','Preserved Jawbone'])
+        self.assertEqual(cost['chance'],{'lo':0,'hi':1})
+        self.assertEqual(r['materials'],{'Regal Orb':1,**cost['materials']})
 
     def test_magic_pair(self):
         r=whole_item.reverse_item(self.c,"""Rarity: Magic
@@ -86,5 +110,8 @@ Implicits: 0
 145% increased Physical Damage
 15% increased Attack Speed""")['routes'][0]
         pair=r['magic_pair']
+        self.assertEqual([a['kind'] for a in r['actions']],['transmute','augment'])
+        self.assertEqual([a['materials'] for a in r['actions']],
+                         [{'Orb of Transmutation':1},{'Orb of Augmentation':1}])
         self.assertAlmostEqual(pair['chance']['hi'],pair['parts']['P']['hi']*pair['parts']['S']['hi'])
         self.assertIsNone(pair['costs']['attempts']['hi'])

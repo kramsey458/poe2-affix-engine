@@ -116,7 +116,7 @@ class TestAssets(unittest.TestCase):
         self.assertEqual(html.count('<script'), 1)
         scripts = ''.join((desktop.ASSET_DIR / n).read_text(encoding='utf-8') for n, _ in desktop.ASSETS.values() if n.endswith('.js'))
         self.assertEqual(re.findall(r'fetch\(([^,)]+)', scripts), ['PATHS[name]'])
-        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js', './steps.js', './base-picker.js', './decisions.js', './art.js'})
+        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js', './steps.js', './step-view.js', './base-picker.js', './decisions.js', './art.js'})
 
 
 class TestGuards(unittest.TestCase):

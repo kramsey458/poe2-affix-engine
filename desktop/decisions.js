@@ -1,5 +1,6 @@
 // Conditional comparisons are kept separate from the selected recipe and its material list.
 import { action, h, link, notice, popup } from './dom.js';
+import {currencyLine, odds, rule, targetLine} from './step-view.js';
 
 const materials = obj => Object.entries(obj).map(([key,n])=>n+' × '+key).join(' · ');
 const omenCount = n => n+' Omen'+(n===1?'':'s');
@@ -110,15 +111,12 @@ function tier(t){
 function stat(k,v){
   return h('div',{class:'loop-stat'},h('span',null,k),h('strong',null,v));
 }
-function goal(t){
-  return h('div',{class:'loop-goal'},h('b',null,tier(t)),h('span',null,t.effect));
-}
 export function loopSummary(loop){
   if(!loop || loop.root==null)return null;
   return h('div',{class:'loop-summary'},stat('All required tiers · no misses',chance(loop.finish)),
     h('p',{class:'fine'},'From the stated start · '+(loop.tier_only?'Exact roll odds unknown. ':'' )+'Conditional pool model.'));
 }
-function policyWalk(model,x){
+function policyWalk(model,x,targets){
   const panel=h('div',{class:'flow decision-case','aria-live':'polite'});
   const path=[];
   function render(id){
@@ -138,13 +136,21 @@ function policyWalk(model,x){
       h('summary',null,'Used a spare slot? Choose the unrelated modifier · '+rate(row.retry.reduce((a,v)=>a+v.weight,0))),
       h('p',{class:'fine'},'Match the stat, regardless of its tier. Example values identify the family. The next roll excludes that family.'),
       row.retry.map(edge=>action(model.families[edge.family]+' · '+rate(edge.weight),null,()=>advance(edge),'choice'))):null;
+    const choose=edge=>{
+      const pick=action(null,null,()=>advance(edge),'choice hit-target');
+      const target=targets.find(t=>t.family===edge.family&&t.effect===edge.effect);
+      pick.append(targetLine({side:row.side,effect:edge.effect,name:edge.names,rank:target?.rank},{minimum:true}),
+        h('strong',null,rate(edge.weight)+' →'));
+      return pick;
+    };
     panel.replaceChildren(...(undo?[undo]:[]),
-      h('strong',null,'Roll '+(path.length+1)+' · '+[row.omen,x.per_side[row.side]].filter(Boolean).join(' → ')),
-      stat('Hit a target '+row.side,rate(row.keep.reduce((a,v)=>a+v.weight,0))),
-      stat('Finish from this point',fmt(100*row.finish)+'%'),
-      h('p',null,'Choose the result you rolled. Each range shows the lowest qualifying tier.'),
-      ...row.keep.map(edge=>action(edge.names+' · '+edge.effect+' · '+rate(edge.weight)+' →',null,()=>advance(edge),'choice')),
-      ...(retry?[retry]:[]), h('p',{class:'fine'},'Stop and restart · '+rate(row.stop)+'. A lower tier of a required family blocks it. '+(retry?'Only unrelated modifiers can use the spare.':'Any miss ends this attempt.')));
+      h('div',{class:'row'},h('h3',null,'Roll '+(path.length+1)+' · hit a '+row.side),
+        odds(rate(row.keep.reduce((a,v)=>a+v.weight,0)),'Strategy model')),
+      ...row.keep.map(choose),currencyLine([row.omen,x.per_side[row.side]]),
+      rule('Hit','Select your result above. The range shows the lowest qualifying tier.','hit'),
+      rule('Miss',retry?'Only unrelated modifiers can use the spare. A low tier blocks its family.':'Stop. Any miss ends this attempt.','miss'),
+      ...(retry?[retry]:[]),stat('Stop and restart',rate(row.stop)),
+      stat('Finish from this point',fmt(100*row.finish)+'%'));
   }
   render(x.root);
   return panel;
@@ -165,7 +171,7 @@ export function magicPair(pair){
     h('p',{class:'fine'},'Either order counts. The first side is unknown. Assumes independent sides and PoE2DB raw weights. Excludes exact values, quality, socketing and corruption. Server rates are unverified.'));
 }
 
-export function policyPanel(model){
+export function policyPanel(model,targets=[]){
   if(!model)return null;
   const list=model.choices;
   const boundsFor=x=>{
@@ -206,7 +212,7 @@ export function policyPanel(model){
     const walkthrough=h('div',{class:'flow walkthrough'},
       h('p',null,'Roll in this order · '+x.order.map(s=>x.per_side[s]+' for a '+s).join(' → ')+'. If both sides have room, use Sinistral Exaltation for prefixes or Dextral for suffixes. If the other side is full, skip the Omen.'),
       h('p',null,x.spare?'On the first unrelated roll, retry that same side only if every target still fits. A low tier of a needed family ends the attempt. Stop on a second miss.':'Restart on the first miss.'),
-      policyWalk(model,x),
+      policyWalk(model,x,targets),
       h('details',{class:'more'},h('summary',null,'Average reach and hit rate by roll'),
         x.stages.map((row,i)=>h('p',null,'Roll '+(i+1)+' · '+fmt(100*row.reach)+'% of attempts get here. Of those, '+fmt(100*row.hit)+'% hit a target and '+fmt(100*row.retry)+'% use a spare.'))),
     );
@@ -228,10 +234,9 @@ export function policyPanel(model){
 
 }
 
-export function craftingLoop(loop){
+export function craftingLoop(loop,openingTarget){
   if(!loop)return null;
   const container=h('section',{class:'craft-loop flow'});
-  const stepTitle=(k,v)=>h('div',{class:'row'},h('h3',null,k),h('strong',{class:'loop-odds'},v));
   const root=loop.root;
   const hasDraw=root!=null;
   const footnote='PoE2DB · '+loop.patch+' · Item level '+loop.ilvl+'. Estimates assume ordinary rolls weighted by eligible tier, removing occupied families. A ≤ value is an optimistic ceiling in that model. Unresolved weights or unknown side chances prevent a point estimate. These are not verified server rates.';
@@ -254,8 +259,8 @@ export function craftingLoop(loop){
   }
   if(loop.opening){
     const e=loop.opening;
-    container.append(h('div',{class:'decision-case flow'},stepTitle('Use '+e.name,'Fixed tier'),
-      h('p',null,e.effect),h('p',{class:'fine'},'Conditional on a legal Essence start. Keep the existing modifiers. The exact values can vary. Confirm the new line before continuing.')));
+    container.append(h('div',{class:'decision-case flow'},h('div',{class:'row'},
+      targetLine(openingTarget||{effect:e.effect,side:e.target.side}),odds('Fixed tier')),currencyLine([e.name]),h('p',{class:'fine'},'Conditional on a legal Essence start. Keep the existing modifiers. The exact values can vary. Confirm the new line before continuing.')));
   }
   if(hasDraw){
     const area=h('div',{class:'flow'}),trail=[];
@@ -267,21 +272,21 @@ export function craftingLoop(loop){
       }
       const n=loop.nodes[id];
       const occ=n.before;
-      const title='Roll '+n.step+' · '+[...n.materials].reverse().join(' → ');
-      area.append(stepTitle(title,chance(n.hit)),h('p',{class:'fine'},occ.prefix+' prefix'+(occ.prefix===1?'':'es')+' · '+occ.suffix+' suffix'+(occ.suffix===1?'':'es')+' before this roll. '+(n.sides.length>1?'The side can vary. Odds below are conditional on that side.':'The side is fixed. The modifier is random.')),
+      area.append(h('div',{class:'row'},h('h3',null,'Roll '+n.step+' · choose your hit'),odds(chance(n.hit))),h('p',{class:'fine'},occ.prefix+' prefix'+(occ.prefix===1?'':'es')+' · '+occ.suffix+' suffix'+(occ.suffix===1?'':'es')+' before this roll. '+(n.sides.length>1?'The side can vary. Odds below are conditional on that side.':'The side is fixed. The modifier is random.')),
         h('h4',null,'Which modifier did you hit?'));
       for(const s of n.sides){
         area.append(h('div',{class:'loop-side'},s.side+' · '+chance(s.hit)+' to hit a target on this side'));
         if(!s.targets.length)area.append(h('p',null,'No target remains on this side. Stop and check the item.'));
         for(const t of s.targets){
           const jump=action(null,null,()=>{trail.push(id);draw(t.next);area.querySelector('button')?.focus({preventScroll:true});},'choice hit-target');
-          jump.append(goal(t),h('strong',null,chance(t.chance)+' →'));
+          jump.append(targetLine(t,{minimum:true}),h('strong',null,chance(t.chance)+' →'));
           area.append(jump);
         }
         area.append(h('p',{class:'fine'},s.spare>0?
           'Other '+s.side+' family? There is spare room. Paste the result to check whether you can continue.':
           'Other '+s.side+' family? The remaining targets no longer fit by addition alone. Keep this item and compare a fresh start.'));
       }
+      area.append(currencyLine([...n.materials].reverse()));
       area.append(notice('Wrong tier in a needed family? Stop. Another addition cannot overwrite it. Use Continue from my result before spending more.','warn'));
       area.append(h('details',{class:'more'},h('summary',null,'How this roll was calculated'),
         n.sides.map(s=>h('p',null,s.side+' · '+s.pool+' eligible tiers · '+s.hit_weight+' known target weight / '+s.known_weight+' known total weight.'+(s.unknown.length?' Unresolved families · '+s.unknown.join(', '):''))),

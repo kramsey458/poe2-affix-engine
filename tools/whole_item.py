@@ -118,7 +118,7 @@ def essence_map(c,slot,level,goals):
         if k not in goals or goals[k]['side']!=r['side']:continue
         tiers=next(f['tiers'] for f in slot['families'] if f['family']==k)
         match=next((t for t in tiers if goals[k]['level']<=t['level']<=level and t['effect'].casefold()==r['effect'].casefold()),None)
-        if match:out.setdefault(k,r)
+        if match:out.setdefault(k,dict(r,equivalent=match))
     return out
 
 def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
@@ -211,7 +211,9 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
     guaranteed=len(goals)-len(missing)
     result=f"{guaranteed} of {len(goals)} target families accounted for before random additions. "
     result+=('Still need '+', '.join(desc(goals[k]) for k in missing)+'. Costs assume every random addition lands a needed tier.' if missing else 'All requested tiers accounted for in this model. Stop at the target.')
-    outline=dict(base=base['name'],rarity=rarity,owned=acquired,order=order,
+    outline=dict(base=base['name'],ilvl=level,rarity=rarity,owned=acquired,order=order,
+        starting_targets=[goals[k] for k in held if k in goals],
+        opening_target=dict(essence.get('equivalent') or essence,side=essence['side']) if essence else None,
         start=[goals[k]['effect'] for k in held if k in goals],
         added=essence['effect'] if essence else None,
         via=essence['name'] if essence else None,
@@ -305,8 +307,11 @@ def plan(c,payload):
                 omen='Omen of '+('Sinistral' if side=='P' else 'Dextral')+' Annulment'
                 r=complete(base,level,all_goals,stable,after,'rare',None,stock,True)
                 r['start']=f"Your rare {base['name']} at {used['P']}P / {used['S']}S. The only {SIDE[side]} is below target."
-                r.pop('_loop_input',None)
-                r.pop('outline',None)
+                recovery=r.pop('_loop_input')
+                r['removal']=dict(omen=omen,side=side,target=all_goals[key],after=dict(after),
+                                  missing=[g for k,g in all_goals.items() if k not in stable],
+                                  actions=recovery['actions'])
+                r.pop('outline')
                 r.pop('side_choices',None)
                 r['title']='Recovery candidate - remove only the blocked family'
                 r['steps'].insert(0,f"Verify {key} is the sole removable {SIDE[side]}. If it is a line you want to keep, stop. Otherwise activate {omen} and apply an Orb of Annulment. Confirm {after['P']}P / {after['S']}S before continuing.")
@@ -344,6 +349,7 @@ def plan(c,payload):
             r['start']+=' '+' / '.join(actual)
         if checked and not r['title'].startswith('Restart on a spare'):
             skip=r['title'].startswith('Mandatory targets only')
+            r['minimums']={k:v for k,v in floors.items() if not skip or not all_goals[k]['optional']}
             r['roll_notes']=[]
             for k,entry in checked.items():
                 if skip and all_goals[k]['optional']:continue
@@ -395,7 +401,12 @@ def exchange_routes(c,base,ilvl,slot,goals,stock,current=None):
             replay=model.replay(state,[action])
             if replay['status']!='DETERMINATE_COMPLETE' or replay.get('unsupported_steps'):continue
             costs={name:1,line.material:1}
-            finish=dict(title=f'Rare replacement · {line.material}',randoms=0,
+            rank=next((t['rank'] for f in slot['families'] if f['family']==line.family
+                       for t in f['tiers'] if t['level']==line.level and t['effect']==line.effect),None)
+            replacement=dict(kept=list(keep.values()),side=side,omen=name,essence=line.material,
+                             target=dict(side=line.side,effect=line.effect,name=tier.name,rank=rank),
+                             disposable=junk.effect,owned=bool(current),base=base['name'],level=ilvl)
+            finish=dict(replacement=replacement,title=f'Rare replacement · {line.material}',randoms=0,
               start=f"Uncrafted, unfractured rare {base['name']} at item level {ilvl}. Keep "+' + '.join(desc(x) for x in keep.values())+
                  f". Its only {SIDE[side]} must be disposable, e.g. {junk.name} ({junk.effect}). No other lines.",
               steps=[f"Verify there is exactly one removable {SIDE[side]} and no existing {line.family} or crafted modifier.",
@@ -438,7 +449,9 @@ def exchange_routes(c,base,ilvl,slot,goals,stock,current=None):
             if count:
                 costs['Exalted Orb']=costs[directed]=count
                 before.append(f"Reserve the only {SIDE[side]}. For each outstanding {SIDE[other]} (up to {count}), pair {directed} with an Exalted Orb. Only accept a still-missing target from {need} or better. Stop on a miss and keep the partial item. Do not spend the finishing pair.")
-            yield dict(finish,title='Build the precursor · reserve the '+SIDE[side],randoms=len(rest),
+            precursor=dict(replacement,magic=magic,remaining=rest,directed=directed,
+                           kept=[g for g in keep.values() if g not in rest])
+            yield dict(finish,replacement=precursor,title='Build the precursor · reserve the '+SIDE[side],randoms=len(rest),
                 start=start,steps=before+finish['steps'],
                 result=f"{len(keep)-len(rest)} of {len(goals)} targets on the start. Hit {len(rest)} more before the experimental replacement. Stop on the first miss.",
                 risk=f"Random additions still needed: {len(rest)}. Delay {line.material} until all three {SIDE[other]}es are secured. This preserves materials on a miss. The final replacement is a deduction pending game evidence.",
