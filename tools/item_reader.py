@@ -119,7 +119,7 @@ def rune_ok(c,slot,text,names=()):
     for (effect,) in c.execute("select distinct effect from game_data where slot=? and pool in ('socketable','bonded')",(slot,)):
         if bonded:
             # Multi-line bonded records are joined without a space by the original export.
-            pieces=re.split(r'(?<=[a-zA-Z])(?=[+]\d)',effect or '')
+            pieces=re.split(r'(?<=[a-zA-Z])(?=[+]\d|Adds \d)',effect or '')
             if len(pieces)>1 and any(implicit_matches(part,text) or
                     any(implicit_matches(re.sub(r'\d+',lambda m:str(int(m[0])*copies),part),text)
                         for copies in range(2,7)) for part in pieces):return True

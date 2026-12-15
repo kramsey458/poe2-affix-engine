@@ -29,6 +29,18 @@ A suggested change compares the total accepted weight for one additional tier of
 
 The editor covers complete source orders on ordinary equipment and clean magic flasks and charms with identifiable tiers. A Well choice can have adjustable tier requirements even when its reveal odds are unknown. Incomplete readings, locked items, unsupported fracture sequences and special effects without a tier ladder keep their limits. Switching the target never changes the original item text or moves the modifier to a different step.
 
+### Start with the item you own
+
+In **Design**, choose **Lock** beside every ordinary target already present at the selected tier or better, then set **Magic** or **Rare**. A magic start has at most one modifier on each side. For any extra affixes, special sources, or exact values, paste the entire current item in **Continue**. A manual start assumes no other occupied slots. Editing a locked affix or changing the base clears the affected lock.
+
+**Recreate** offers **I have this start** and **Lock through step N** on supported complete orders. Confirm all requirements through that step, including disposable lines and source tags. For a two-line magic item, choose the first actual hit before locking. A failed tier check stops the forecast. Change the roll, change the target or reset progress to continue. Locks belong to one route in this tab. They neither alter the game nor protect an affix.
+
+**From here** removes earlier costs. It separates the no-miss shopping list, average spend before the first miss on this item, and any hypothetical cost over repeated identical starts. If a reveal has no distribution, check the cost of reaching it. Optional removal, retries at the Well, sockets and acquiring replacement bases are extra.
+
+**Bricks this path** means the required additions no longer fit, a family is blocked, or a reserved removal is compromised. It does not establish that the item is worthless. A spare means the target still fits by slot and family. Reassess the actual result. Destructive actions and irreversible locks carry separate warnings.
+
+Under **Optimize & compare strategies**, open **Optimize each roll from the rare item**. Where floor assumptions differ, select one. Follow each hit or unrelated roll that fits a spare slot. This separate experiment changes the Exalt grade and side as the pool changes. See [the model](CraftingModel.md) for limits.
+
 ## What it shows
 
 | View | State | Source |

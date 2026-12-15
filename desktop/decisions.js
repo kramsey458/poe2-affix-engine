@@ -100,7 +100,7 @@ export function chance(p){
   if(!p.lo)return '≤ '+fmt(100*p.hi,4,'ceil')+'%';
   return fmt(100*p.lo,4,'floor')+'–'+fmt(100*p.hi,4,'ceil')+'%';
 }
-function quantity(p){
+export function quantity(p){
   if(!p)return 'Unknown';
   if(p.hi==null)return '≥ '+fmt(p.lo,4,'floor');
   return p.lo===p.hi?fmt(p.lo):fmt(p.lo,4,'floor')+'–'+fmt(p.hi,4,'ceil');
@@ -120,7 +120,7 @@ function policyWalk(model,x,targets){
   const panel=h('div',{class:'flow decision-case','aria-live':'polite'});
   const path=[];
   function render(id){
-    const row=model.nodes[id];
+    const row=(x.nodes||model.nodes)[id];
     const undo=path.length?action('Back one roll','rotate',()=>render(path.pop()),'subtle'):null;
     if(!row){
       panel.replaceChildren(...(undo?[undo]:[]),notice('All target tiers are present. Check the rolled values and stop.'));
@@ -138,22 +138,67 @@ function policyWalk(model,x,targets){
       row.retry.map(edge=>action(model.families[edge.family]+' · '+rate(edge.weight),null,()=>advance(edge),'choice'))):null;
     const choose=edge=>{
       const pick=action(null,null,()=>advance(edge),'choice hit-target');
-      const target=targets.find(t=>t.family===edge.family&&t.effect===edge.effect);
-      pick.append(targetLine({side:row.side,effect:edge.effect,name:edge.names,rank:target?.rank},{minimum:true}),
+      const target=targets.find(t=>t.family===edge.family);
+      const rank=target?.rank?target.rank-(edge.levels_above_min||0):null;
+      pick.append(targetLine({side:row.side,effect:edge.effect,name:edge.names,rank},{minimum:true}),
         h('strong',null,rate(edge.weight)+' →'));
       return pick;
     };
     panel.replaceChildren(...(undo?[undo]:[]),
       h('div',{class:'row'},h('h3',null,'Roll '+(path.length+1)+' · hit a '+row.side),
         odds(rate(row.keep.reduce((a,v)=>a+v.weight,0)),'Strategy model')),
-      ...row.keep.map(choose),currencyLine([row.omen,x.per_side[row.side]]),
+      ...row.keep.map(choose),currencyLine([row.omen,row.orb||x.per_side[row.side]]),
       rule('Hit','Select your result above. The range shows the lowest qualifying tier.','hit'),
       rule('Miss',retry?'Only unrelated modifiers can use the spare. A low tier blocks its family.':'Stop. Any miss ends this attempt.','miss'),
-      ...(retry?[retry]:[]),stat('Stop and restart',rate(row.stop)),
-      stat('Finish from this point',fmt(100*row.finish)+'%'));
+      ...(retry?[retry]:[]),
+      ...(row.brick!=null?[stat('Bricks the add-only target',rate(row.brick))]:
+        [stat('Stop under this strategy',rate(row.stop))]),
+      stat('Finish from this point',fmt(100*row.finish)+'%'),
+      ...(row.spend?[h('details',{class:'more'},h('summary',null,'Cost from this roll'),
+        h('h4',null,'Mean spend on this item'),
+        Object.entries(row.spend).map(([m,n])=>stat(m,fmt(n))),
+        h('h4',null,'Mean per finish with identical replacement starts'),
+        Object.entries(row.repeat).map(([m,n])=>stat(m,fmt(n))),
+        h('p',{class:'fine'},'Earlier costs and obtaining another item at this stage are excluded.'))]:[]));
   }
   render(x.root);
   return panel;
+}
+
+export function adaptivePanel(model,targets,afterHit=false){
+  if(afterHit&&model?.adaptive){
+    const missing=targets.map(t=>t.family).sort();
+    const adaptive=model.adaptive.flatMap(x=>{
+      const state=x.roots.find(s=>s.remaining.length===missing.length&&s.remaining.every((k,i)=>k===missing[i]));
+      return state?[{...x,root:state.root,p:x.nodes[state.root].finish,static_best:null}]:[];
+    });
+    model={...model,adaptive};
+  }
+  if(!model?.adaptive?.length||(model.after_regal&&!afterHit))return null;
+  const options=model.adaptive;
+  const select=h('select',{'aria-label':'Below-floor family rule'},
+    options.map((x,i)=>h('option',{value:String(i)},x.rule==='highest'?'Keep highest available tier':'Keep all eligible tiers')));
+  const walk=h('div',{class:'flow'});
+  function render(){
+    const x=options[Number(select.value)];
+    const summary=stat('Finish from this rare start',fmt(x.p*100)+'%');
+    const baseline=!x.static_best?'Earlier rolls are excluded.':Math.abs(x.p/x.static_best-1)>1e-8?
+      fmt(x.p/x.static_best,4)+'× the best fixed order tested (fixed orders use at most one spare).':'Matches the best fixed order tested.';
+    walk.replaceChildren(summary,h('p',{class:'fine'},baseline+' Lock each hit below to see the next currency and remaining spend.'),
+      policyWalk(model,x,targets));
+  }
+  select.addEventListener('change',render);render();
+  return h('details',{class:'more adaptive-plan'},
+    h('summary',null,'Optimize each roll from the rare item'),
+    h('p',null,(afterHit?'Continue from your last locked hit. ':model.opening_essence?'Start after '+model.opening_essence+'. ':'')+
+      'Choose the actual roll each time. Use every spare that leaves room for all targets.'),
+    notice('Model estimates only. Repeat costs assume identical replacement starts and exclude obtaining them.','warn'),
+    ...(model.losses||[]).filter((_,i)=>targets.some(t=>t.family===model.filtered[i])).map(msg=>notice(msg,'warn')),
+    options.length>1?h('label',null,'If every tier in a family is below the floor',select):null,
+    h('details',{class:'more'},h('summary',null,'Which moves are compared?'),
+      h('p',null,'Maximizes finish chance among single Exalts aimed at a side that still needs a target. Ties favor fewer directional Omens, then fewer Perfect, Greater and plain Exalts. Deliberate filler rolls, other actions and inventory limits are excluded.'),
+      h('p',{class:'fine'},model.assumption+'. '+(options.length>1?'Changing the floor assumption resets this walkthrough.':'')),
+      h('div',{class:'links'},(model.links||[]).map(source))),walk);
 }
 
 export function magicPair(pair){
@@ -230,7 +275,7 @@ export function policyPanel(model,targets=[]){
       h('p',null,'Initial selection maximizes the lower modeled finish rate across the two floor readings · '+fmt(100*low)+(low===high?'':'–'+fmt(100*high))+'%. It may use more scarce materials.'),
       h('p',{class:'fine'},'Greater and Perfect use minimum modifier levels 35 and 50. When every eligible tier of a family is below the floor, compare keeping all tiers versus only its highest. Neither interpretation is confirmed. Each case assumes independent draws from the remaining weighted tiers.'),
       h('div',{class:'links'},model.links.map(source))),
-    select,result);
+    adaptivePanel(model,targets),h('h3',null,'Compare fixed orders'),select,result);
 
 }
 

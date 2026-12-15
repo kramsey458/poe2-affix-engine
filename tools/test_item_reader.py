@@ -17,6 +17,12 @@ class Reader(unittest.TestCase):
     def parse(self, text, **kwargs):
         return inspect(self.db,text,**kwargs)
 
+    def test_split_bonded_flat_damage(self):
+        from item_reader import rune_ok
+        for element in ('Physical','Fire'):
+            self.assertTrue(rune_ok(self.db,'Talismans',f'Bonded: Adds 12 to 20 {element} Damage to Attacks'))
+        self.assertFalse(rune_ok(self.db,'Talismans','Bonded: Adds 12 to 22 Fire Damage to Attacks'))
+
     def test_mana_reveal_boundary(self):
         for level,result in [(55,'family exception unresolved'),(56,'conflict with floor'),(58,'conflict with floor')]:
             r=self.parse(block(level))['iron_checks'][0]

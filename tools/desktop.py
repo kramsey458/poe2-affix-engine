@@ -284,12 +284,12 @@ def api_catalog(c, _):
 
 def api_plan(c, payload):
     checked_snapshot()
-    fields(payload, {'slot','base','ilvl','goals','current','stock','reading'})
+    fields(payload, {'slot','base','ilvl','goals','current','stock','reading','owned'})
     try:
         import base_tradeoffs, forge_compare
         result = whole_item.plan(c, payload)
         base, level, slot, goals = whole_item.choices(c, payload)
-        if not payload.get('current'):
+        if not payload.get('current') and not payload.get('owned'):
             result['bases'] = base_tradeoffs.compare(c, payload)
             if base['verified'] and whole_item.mark_class(slot['slot']) and slot['slot'] not in whole_item.pools.slots():
                 result['forge'] = forge_compare.compare(c, slot['slot'], level, goals)

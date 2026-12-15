@@ -164,7 +164,37 @@ function pickHit(target,r,node,choose){
   return pick;
 }
 
-export function designSteps(r,replan){
+function brickRisk(risk){
+  if(!risk)return null;
+  const label=risk.brick?chance(risk.brick):null;
+  return h('div',{class:'brick-risk'},
+    h('div',{class:'row'},h('strong',null,icon('caution'),risk.head||'Bricks this path'),label?h('b',null,label):null),
+    h('p',null,risk.text),
+    risk.replan?.hi>0?h('p',{class:'spare-odds'},'Spare slot · '+chance(risk.replan)+' for an unrelated roll that still leaves room. Replan.'):null);
+}
+const addRisk=n=>brickRisk({...n,text:'A weak tier blocks its family. A wrong stat in a required slot leaves too little room. Existing affixes stay on the item.'});
+const sourceRisk=(a,e)=>{
+  if(e?.brick)return brickRisk({brick:e.brick,text:a.kind==='reserved_regal'?
+    'Another line on the removal side breaks the forced swap. A wrong tier or a full side can also block this order. Keep the item and reassess.':
+    'A needed family at the wrong tier or a lost slot blocks this order. Another useful hit may allow a different order. Existing lines stay.'});
+  const risks={
+    transmute:['Failed start','A miss costs this attempt. Use another normal base for the same route.'],
+    augment:['Last magic slot','A miss closes that side on this magic item. Reassess before upgrading.'],
+    upgrade_mark:['Line at risk','Confirm the exact line before marking. A wrong fractured result blocks another pass.'],
+    exchange:['Removes an affix','Only proceed with one disposable line on the selected side. Another removable line could cost you a keeper.'],
+    well:['Miss can be recoverable','The reveal can miss. Keep the other affixes out of the removal pool. Retry costs and odds are unknown.'],
+    fracture:['Permanent lock','The wrong fracture ends this source match. Selection odds are unknown.'],
+    reforge:['One reforge','An unwanted fracture can end the craft. Retained lines may be at risk.'],
+    mark_batch:['Permanent changes','A wrong fracture can end the craft. Check all retained lines.'],
+    bloodmark:['Permanent changes','A wrong replacement can lock in a miss.'],
+    replace_all:['Entire item at risk','All explicit lines are replaced and the result is corrupted.'],
+    essence:['Crafted slot used','The starting lines stay. A low value may miss your exact roll goal.']
+  };
+  const pair=risks[a.kind];
+  return pair?brickRisk({head:pair[0],text:pair[1]}):null;
+};
+
+export function designSteps(r,replan,progress,update){
   const {outline:o,loop}=r;
   const road=h('div',{class:'road'},opening(r));
   let number=2;
@@ -173,9 +203,20 @@ export function designSteps(r,replan){
     const floor=r.minimums?.[loop?.opening?.target.family];
     road.append(step(number++,t?targetLine(t,{floor}):title(o.added),odds('Fixed tier'),
       before('Check that the crafted slot is free.'),currencyLine([o.via]),
-      hit('Keep the starting lines. Check the new rare item.'),stop('If the roll falls short.')));
+      hit('Keep the starting lines. Check the new rare item.'),
+      rule('Risk','Uses the crafted slot. A low value can miss an exact roll goal.','miss')));
   }
   if(!o.random.length){
+    if(o.via){
+      const via=road.lastElementChild;
+      const lock=action(null,null,()=>{progress.opened=!progress.opened;refresh();},'subtle lock-step');
+      function refresh(){
+        via.classList.toggle('locked-step',progress.opened);
+        lock.replaceChildren(icon(progress.opened?'rotate':'lock'),progress.opened?'Undo hit':'Lock Essence hit');
+        update(progress.opened?{step:1,bill:{},finish:{lo:1,hi:1}}:null);
+      }
+      via.append(lock);refresh();
+    }
     if(!o.via)road.append(step(number,title('Target reached'),null,keep('Check exact values. No additions needed.')));
     return road;
   }
@@ -185,8 +226,21 @@ export function designSteps(r,replan){
     return road;
   }
   const rolls=h('div',{class:'rolls'});
-  const path=[];
+  const path=progress.path;
+  const via=road.lastElementChild;
   function draw(id,move=false){
+    if(o.via){
+      via.querySelector('.lock-step')?.remove();
+      via.classList.toggle('locked-step',progress.opened);
+      via.append(action(progress.opened?'Undo Essence and later hits':'Lock Essence hit',progress.opened?'rotate':'lock',()=>{
+        path.length=0;progress.opened=!progress.opened;draw(loop.root);
+        via.querySelector('.lock-step').focus({preventScroll:true});
+      },'subtle lock-step'));
+    }
+    const node=loop.nodes[id];
+    const locked=path.length||progress.opened;
+    update(locked?{...(node||{bill:{},finish:{lo:1,hi:1}}),step:path.length+(progress.opened?1:0),tierOnly:loop.tier_only}:null);
+
     const history=path.map(({node,target},i)=>step(number+i,required(target,r),
       action('Change hit','rotate',()=>{path.length=i;draw(node.id,true);},'subtle'),
       currencyLine([...node.materials].reverse()),hit('Recorded. Check the next roll.')));
@@ -195,12 +249,11 @@ export function designSteps(r,replan){
       rolls.append(step(number+path.length,title('All target tiers reached'),null,
         keep('Check exact values before you stop.'),goAgain(replan)));
     }else{
-      const node=loop.nodes[id];
       const targets=node.sides.flatMap(s=>s.targets);
       const split=node.sides.length>1;
       const multi=targets.length>1;
       const next=node.remaining.filter(t=>!targets.some(x=>x.family===t.family));
-      const choose=target=>{path.push({node,target});draw(target.next,true);};
+      const choose=target=>{if(o.via)progress.opened=true;path.push({node,target});draw(target.next,true);};
       const single=!split&&!multi&&targets.length===1;
       const left=node.remaining.length;
       const group=single?required(targets[0],r):title(multi?'Hit any one of these modifiers':'Hit the required modifier');
@@ -208,18 +261,17 @@ export function designSteps(r,replan){
       const basis=multi?'Any target':null;
       const rate=chance(node.hit);
       const meaning=basis?(rate.startsWith('≤')?'Any hit · bound':rate==='Odds unknown'?'Any hit chance':'Any hit · model'):null;
-      const failure=node.sides.some(s=>s.spare>0)?'Stop and replan. A lower tier can block the family.':'Stop. An unwanted modifier leaves too few slots.';
       rolls.append(step(number+path.length,group,odds(rate,meaning),picks,
         split?hint('Either side can roll. Each row shows the chance given that side.'):null,
         currencyLine([...node.materials].reverse()),
-        hit((single?'Check the tier and values.':'Select the modifier you rolled.')+(left>1?' '+(left-1)+' more '+(left===2?'hit':'hits')+' needed.':'')),
-        miss(failure),
+        hit((single?'Check the tier and values.':'Select the modifier you rolled to lock it.')+(left>1?' '+(left-1)+' more '+(left===2?'hit':'hits')+' needed.':'')),
+        addRisk(node),
         next.length?h('div',{class:'later'},hint('Still needed on a later roll'),lines(next.map(t=>required(t,r)))):null,
-        h('div',{class:'branch-actions'},single?action('I hit this tier','check',()=>choose(targets[0]),'roll-choice confirm-hit'):null,goAgain(replan))));
+        h('div',{class:'branch-actions'},single?action('Lock this hit','lock',()=>choose(targets[0]),'roll-choice confirm-hit'):null,goAgain(replan))));
     }
     if(move)focusRoll(rolls);
   }
-  draw(loop.root);
+  draw(path.length?path.at(-1).target.next:loop.root);
   road.append(rolls);
   return road;
 }
@@ -363,7 +415,7 @@ function sourceAction(r,s,index,firstHit,original,change){
   });
   return step(number,lines(goals),tag,
     entry?.given_side?detail:null,before(first),currencyLine(price),extra,hit(success),miss(failure),
-    entry?.given_side?null:detail);
+    sourceRisk(a,entry),entry?.given_side?null:detail);
 }
 
 const passes=(row,tier)=>row.selected==null?tier===row.original:tier<=row.selected;
@@ -399,7 +451,7 @@ function checkRoll(number,rows,roll,record,change,blocked){
   return box;
 }
 
-export function sourceSteps(r,checks,change,original){
+export function sourceSteps(r,checks,change,original,progress,update){
   const road=h('div',{class:'road'});
   const rows=(r.flex?.rows||[]).filter(x=>x.options.length).map(row=>({...row,name:r.source_mods[row.index].name}));
   const pair=!!r.magic_pair;
@@ -407,11 +459,13 @@ export function sourceSteps(r,checks,change,original){
   function draw(focusKey){
     let firstHit=null,highlight=null,failed=false;
     const parts=[];
+    let failedAt=null;
+    const checkpoints=[...(r.checkpoints||[])];
     for(let i=0;i<=r.steps.length;i++){
-      const action=r.actions?.find(a=>a.step===i);
+      const stageAction=r.actions?.find(a=>a.step===i);
       const stage=i?sourceAction(r,r.steps[i-1],i-1,firstHit,original,change):sourceStart(r,change);
-      const transmute=pair&&action?.kind==='transmute';
-      const augment=pair&&action?.kind==='augment';
+      const transmute=pair&&stageAction?.kind==='transmute';
+      const augment=pair&&stageAction?.kind==='augment';
       const relevant=transmute?rows:augment?rows.filter(row=>row.index!==firstHit):rows.filter(row=>row.step===i);
       const changed=relevant.filter(row=>row.selected!=null);
       if(changed.length&&!pair){
@@ -434,6 +488,7 @@ export function sourceSteps(r,checks,change,original){
         if(transmute&&passed)firstHit=row.index;
         const blocked=failed||(augment&&firstHit==null);
         const record=value=>{
+          if(i<=progress.step)progress.step=-1;
           for(const k of checks.keys())if(Number(k.split('-')[0])>i)checks.delete(k);
           if(value)checks.set(key,value);else checks.delete(key);
           draw(key);
@@ -443,19 +498,47 @@ export function sourceSteps(r,checks,change,original){
         stage.append(check);
         if(!blocked&&row&&!passed)failed=true;
       }
-      if(complete&&!failed){
+      if(failed&&failedAt==null)failedAt=i;
+      if(transmute&&firstHit!=null&&r.after_first){
+        const side=r.source_mods[firstHit].side;
+        checkpoints.push({...r.after_first[side],step:i});
+      }
+      if(augment&&firstHit!=null&&r.after_first)checkpoints.push({step:i,bill:{},finish:{lo:1,hi:1}});
+      const pt=checkpoints.find(x=>x.step===i);
+      if(pt){
+        if(failed&&progress.step>=i)progress.step=-1;
+        const active=progress.step===i;
+        stage.classList.toggle('locked-step',progress.step>=i);
+        const label=active?'Unlock progress':i?'Lock through step '+(i+1):'I have this start';
+        const btn=action(label,active?'rotate':'lock',()=>{
+          progress.step=active?-1:i;
+          draw();
+          road.querySelector('[data-lock-step="'+i+'"]')?.focus({preventScroll:true});
+        },'subtle lock-step');
+        btn.dataset.lockStep=i;
+        btn.disabled=failed;
+        btn.title='Confirm this step and every earlier requirement are already on your item. This does not physically protect modifiers.';
+        stage.append(btn);
+      }
+      if(complete&&!failed&&progress.step<0){
         stage.classList.add('checked-step');
         // A successful Well reveal bypasses the optional removal and retry.
         highlight=i+(r.actions?.some(a=>a.step===i+1&&a.kind==='retry')?2:1);
       }
       parts.push(stage);
     }
-    if(!failed&&parts[highlight]){
+    const current=checkpoints.find(x=>x.step===progress.step);
+    if(current){
+      const next=checkpoints.find(x=>x.step>progress.step);
+      if(next&&!failed)parts[next.step].classList.add('next-step');
+    }
+    update(failed?{failedAt}:current||null);
+    if(!current&&!failed&&parts[highlight]){
       parts[highlight].classList.add('next-step');
       const last=parts.findLast(stage=>stage.classList.contains('checked-step'));
-      last.querySelector('.check-roll:last-child .hit span').append(' Next · step '+(highlight+1)+'.');
+      Array.from(last.querySelectorAll('.check-roll .hit span')).at(-1)?.append(' Next · step '+(highlight+1)+'.');
     }
-    if(r.magic_pair)parts.push(magicPair(r.magic_pair));
+    if(r.magic_pair&&!current)parts.push(magicPair(r.magic_pair));
     road.replaceChildren(...parts,announce);
     if(focusKey){
       const el=road.querySelector('[data-roll-key="'+focusKey+'"]');
@@ -485,7 +568,7 @@ export function recoverySteps(r,replan){
       required(y.target,r),before('Only one removable '+side+'. Stop if you want to keep it.'),
       currencyLine([y.omen,'Orb of Annulment']),
       hit('Confirm '+y.after.P+' prefixes and '+y.after.S+' suffixes before rolling.'),
-      stop('If any other line changes.')));
+      brickRisk({head:'Permanent removal',text:'You lose this roll even if the replacement fails. Stop if a keeper is eligible.'})));
   }else{
     const label=(x.magic?'Magic ':'Rare ')+x.base+' · item level '+x.level;
     road.append(step(1,x.kept.length?lines(x.kept.map(m=>required(m,r))):title(label),x.owned?null:startOdds(),
@@ -521,7 +604,7 @@ export function recoverySteps(r,replan){
       rolls.append(step(i+2,targetLine(x.target),odds(null,'Unverified'),
         before('Rare item. Only one removable '+side+', no target family conflict and no crafted line.'),
         currencyLine([x.omen,x.essence]),hit('Check the new roll and all retained lines. Stop here.'),
-        stop('If any other line is at risk.')));
+        brickRisk({head:'Removal risk',text:'Stop if any kept line is on the removal side.'})));
     }else rolls.append(step(i+2,title('All target tiers reached'),null,keep('Check exact values before you stop.')));
     if(move)focusRoll(rolls);
   }

@@ -129,7 +129,7 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
         nodes.append(node)
         suffix_costs=set(m for a in actions[index+1:] for m in step_cost(a))
         allcost={m:[] for m in suffix_costs}
-        chances=[];hits=[]
+        chances=[];hits=[];bricks=[];spares=[]
         for s in sides:
             eligible,unknown=pool_for(s,occupied,missing)
             wanted=[k for k in missing if goals[k]['side']==s]
@@ -145,15 +145,38 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
             for m in suffix_costs:
                 allcost[m].append(combine(eligible,{k:v.get(m,ZERO) for k,v in downstream.items()}))
             spare=cap[s]-counts[s]-len(wanted)
+            # An unrelated family can use a spare. A weak roll of a needed
+            # family blocks the target even when there is still space.
+            outcomes=[]
+            for side,f,ml,n,e,w in rows:
+                groups=set(f.split('/'))
+                if side!=s or groups & occupied:continue
+                if f in wanted and ml>=goals[f]['level']:outcome='hit'
+                elif groups.intersection(missing) or spare<=0:outcome='brick'
+                else:outcome='spare'
+                outcomes.append((outcome,w))
+            bricks.append(combine(outcomes,{'brick':ONE}))
+            spares.append(combine(outcomes,{'spare':ONE}))
             node['sides'].append(dict(side=SIDES[s],after=position(after),targets=choices,spare=spare,
+                    brick=bounds(bricks[-1]),replan=bounds(spares[-1]),
                     hit=bounds(hits[-1]),pool=len(eligible),unknown=unknown,
                     known_weight=sum(w or 0 for _,w in eligible),hit_weight=sum(w or 0 for k,w in eligible if k)))
         node['hit']=bounds(envelope(hits))
+        node['brick']=bounds(envelope(bricks))
+        node['replan']=bounds(envelope(spares))
         chance=envelope(chances)
         node['finish']=bounds(chance)
         costs={m:envelope(v) for m,v in allcost.items()}
         for m in node['materials']:
             costs[m]=tuple(x+1 for x in costs.get(m,ZERO))
+        bill=Counter(m for a in actions[index:] for m in step_cost(a))
+        node['bill']=dict(bill)
+        node['spend']={m:bounds(v) for m,v in costs.items()}
+        if not thresholds and chance[1]:
+            restart=estimate(chance,costs)
+            for m,v in restart['expected'].items():
+                v['lo']=max(v['lo'],bill[m])
+            node['restart']=restart
         return node['id'],chance,costs
 
     root,prob,costs=visit(left)

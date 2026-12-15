@@ -8,8 +8,8 @@ from fractions import Fraction as Q
 from itertools import permutations,product
 from craft_loop import OMENS, trials
 
-def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions):
-    if (rarity!='rare' and not essence) or not actions:return
+def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions,after_regal=False):
+    if (rarity!='rare' and not essence and not after_regal) or not actions:return
     blocked=set(held)
     counts=Counter(used)
     if essence:
@@ -62,12 +62,12 @@ def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions):
     choices=[];nodes=[];families={}
     orbs={0:'Exalted Orb',35:'Greater Exalted Orb',50:'Perfect Exalted Orb'}
     available=[x for x in orbs if x<=level]
-    for fp,fs in product(available if 'P' in sides else [0],available if 'S' in sides else [0]):
+    maximum={f:max(l for _,k,l,w in pool if k==f) for f in {k for s,k,l,w in pool}}
+    for fp,fs in (() if after_regal else product(available if 'P' in sides else [0],available if 'S' in sides else [0])):
         floors={'P':fp,'S':fs}
         orb=' / '.join(orbs[floors[s]]+' ('+labels[s]+')' for s in 'PS' if s in sides)
         classes={orbs[floors[s]] for s in sides}
         if len(classes)==1:orb=next(iter(classes))
-        maximum={f:max(l for _,k,l,w in pool if k==f) for f in {k for s,k,l,w in pool}}
         disputed={k for k in maximum if maximum[k]<floors[next(iter(by_side[k]))] and len({l for _,f,l,w in pool if k==f})>1}
         for interpretation in (('highest','all') if disputed else ('all',)):
             eligible=[(s,f,l,w) for s,f,l,w in pool if l>=floors[s] or
@@ -113,7 +113,8 @@ def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions):
                     edge=dict(family=f,weight=hit[s,f] if f in needed else w,
                               next=graph.get((follow,tuple(sorted((*taken,f))),flag)))
                     if f in needed:
-                        edge.update(names=first[-1]['name'],effect=first[-1]['effect'])
+                        edge.update(names=first[-1]['name'],effect=first[-1]['effect'],
+                                    levels_above_min=len({l for s,k,l,n,e,w in rows if k==f and goals[f]['level']<=l<allowed[0][0]}))
                         node['keep'].append(edge)
                     else:
                         node['retry'].append(edge)
@@ -161,7 +162,7 @@ def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions):
                         exception=interpretation if disputed else None,p=float(p),tries=float(1/p),
                         median=trials(p,.5),p90=trials(p,.9),first=first,
                         spent={k:float(v/p) for k,v in cost.items()}))
-    if not choices:return
+    if not choices and not after_regal:return
     # Present every order. Comparing counts of different grades as one resource
     # would silently impose an exchange rate. Paired rolls are a separate scenario.
     selected=choices
@@ -182,11 +183,25 @@ def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions):
             x['paired']=dict(at=j+1,spent=price)
             break
     links=['https://poe2db.tw/us/'+s for s in ('Greater_Exalted_Orb','Perfect_Exalted_Orb','Minimum_Modifier_Level','Omen_of_Greater_Exaltation')]
-    losses=[]
+    losses=[];filtered=[]
     for k in needed:
         goal=goals[k]
         for f in available[1:]:
             lost=sorted(set(n for s,key,l,n,e,w in rows if key==k and goal['level']<=l<f))
             if lost and maximum.get(k,0)>=f:
+                filtered.append(k)
                 losses.append(orbs[f]+' filters out acceptable '+labels[goal['side']]+' tiers · '+', '.join(lost)+'.')
-    return dict(opening=opening,nodes=nodes,families=families,losses=losses,links=links,assumption=source,uses_beta=bool(unknown),choices=selected,owned=acquired)
+    from adaptive import optimize
+    adaptive=[]
+    disputed=any(maximum[k]<max(available) and l<maximum[k] for _,k,l,w in pool)
+    for rule in (('highest','all') if disputed else ('all',)):
+        policy=optimize(pool,rows,goals,needed,counts,available,rule,after_regal=after_regal)
+        if policy:
+            policy['static_best']=max((x['p'] for x in choices if x['exception'] in (None,rule)),default=None)
+            adaptive.append(policy)
+    if after_regal:families={k:e for s,k,l,n,e,w in rows if k not in blocked}
+    result=dict(adaptive=adaptive,families=families,losses=losses,filtered=filtered,links=links,
+                assumption=source,uses_beta=bool(unknown),owned=acquired,after_regal=after_regal,
+                opening_essence=essence['name'] if essence else None)
+    if not after_regal:result.update(opening=opening,nodes=nodes,choices=selected)
+    return result

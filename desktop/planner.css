@@ -424,3 +424,27 @@ button.remove:hover{color:var(--block);background:var(--block-dim)}
    top:min(14px,calc(100dvh - var(--panel-height,0px) - 14px));
  }
 }
+
+/* In-hand progress and risk before the next spend */
+.own-help,.own-bar,.own-toggle,.brick-risk,.from-here{font-size:13px;line-height:1.5}
+.own-help,.own-bar b,.brick-risk strong{display:flex;align-items:center;gap:7px}
+.own-help{color:var(--muted);margin-top:12px}
+.own-toggle{border:0;border-right:1px solid var(--line-strong);background:transparent;color:var(--muted);flex-direction:column;gap:3px;padding:8px;min-width:58px}
+.own-toggle:hover,.own-toggle[aria-pressed=true],.own-bar{background:var(--mint-dim);color:var(--mint)}
+.mod-row.is-owned,.stage.locked-step{border-color:#367865}
+.own-bar{padding:11px 13px;border-radius:9px;margin-top:14px}
+.own-bar select{width:auto;min-height:36px}
+.own-bar p{margin-top:8px;color:var(--text)}
+.own-bar button.subtle,.stage button.lock-step{padding:6px 0;color:var(--mint);font-size:13px}
+.own-bar .row,.brick-risk .row,.from-here .row{flex-wrap:wrap;gap:6px}
+.stage button.lock-step{margin-top:9px;border-top:1px solid var(--line-strong);border-radius:0;width:100%;justify-content:start}
+.locked-step .bullet{background:var(--mint);color:var(--ink)}
+.brick-risk{padding:10px 13px;border-left:3px solid var(--warn);background:var(--warn-dim);border-radius:6px;color:var(--warn);margin:12px 0 4px}
+.brick-risk p{color:var(--text);margin:4px 0 0}
+.brick-risk .spare-odds,.locked-label{color:var(--mint)}
+.from-here .cost{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.from-here .cost b{margin-left:auto;font-variant-numeric:tabular-nums}
+.from-here .cost span{min-width:0}
+.from-here .cost img,.from-here .cost svg{max-width:28px}
+.from-here h3{margin-top:15px}
+.from-here details{margin-top:12px}

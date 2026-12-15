@@ -12,6 +12,8 @@ Run `python tools/build.py` and then `python tools/desktop.py`. Open [the local 
 * **Design an item** lets you choose a base, level and one to six targets. For an example, load the physical bow with three prefixes and two suffixes. Open **View crafting loop & odds** to step through hits. In **Compare orbs, roll order and recovery**, compare spending on the same starting item.
 * **Continue a craft** checks the item against the current design. Keep the original if a restart is suggested.
 
+Already have part of a craft? In Design, lock the matching modifiers and set your item rarity. In Recreate, lock through a successful step to recalculate remaining odds and currency. See [progress locks and risk](Desktop.md#start-with-the-item-you-own).
+
 Read [how probabilities and experiments work](CraftingModel.md) before using estimates. See [equipment coverage](ExpandedPools.md), [roll limits](RollTargets.md) and [action replay](RouteReplay.md). This is a development branch. A modelled hit, a reading and a verified craft are separate claims.
 
 ## [First release · Scope and acceptance criteria](FIRST_RELEASE.md)

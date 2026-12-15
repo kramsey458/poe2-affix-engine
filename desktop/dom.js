@@ -49,6 +49,8 @@ export const sideName = (side) => SIDE[side] || String(side);
 export const tableName = (slot) => String(slot).replaceAll('_', ' ');
 
 const paths={
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+  unlock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3',
   copy:'M8 8h13v13H8zM16 5V3H3v13h2',
   caution:'M12 3 2 21h20L12 3Zm0 6v5m0 3h.01',
   target:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 12h.01',

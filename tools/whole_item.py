@@ -233,6 +233,27 @@ def plan(c,payload):
     if not base['verified'] or re.search(r'Modifiers? allowed',base['implicit'],re.I):
         return dict(summary='Base comparison only',routes=[],warnings=['This base has an unconfirmed ordinary drop gate or nonstandard affix limits. Use an audited alternative before planning a craft.'])
     crafted=False
+    owned=payload.get('owned')
+    if owned is not None:
+        if text.strip() or not isinstance(owned,dict) or set(owned)!={'rarity','families'}:
+            raise ValueError('Choose either locked modifiers or a pasted item.')
+        rarity=owned['rarity']
+        keys=owned['families']
+        if (rarity not in ('magic','rare') or not isinstance(keys,list) or not keys
+                or any(not isinstance(k,str) or k not in all_goals for k in keys)
+                or len(set(keys))!=len(keys)):
+            raise ValueError('Lock distinct target modifiers that your item already has.')
+        held={k:all_goals[k]['level'] for k in keys}
+        used=Counter(all_goals[k]['side'] for k in keys)
+        if max(used.values())>(1 if rarity=='magic' else 3):
+            raise ValueError('Magic items can have one prefix and one suffix. Check rarity and occupied slots.')
+        if any(n>level for n in held.values()):
+            raise ValueError('A locked tier exceeds this item level. Paste the item in Continue for special sources.')
+        if any(g.get('roll_min') and g['family'] in held for g in payload['goals']):
+            raise ValueError('Use Continue with the actual item to check exact values on locked modifiers.')
+        current=(rarity,held,used)
+        actual=[desc(all_goals[k]) for k in held]
+        warnings.append('Starting from the locked ordinary modifiers only. Paste a full item in Continue if any other lines occupy slots.')
     if text.strip():
         current,crafted=read_start(c,text,base,level,slot,all_goals,payload.get('reading'),actual)
         if isinstance(current,dict):return current
@@ -271,7 +292,7 @@ def plan(c,payload):
             for e in options:
                 r=complete(base,level,goals,held,used,rarity,e,stock,current is not None)
                 if r:candidates.append(r)
-        if not current or not crafted:
+        if owned is None and (not current or not crafted):
             exchanges=list(exchange_routes(c,base,level,slot,goals,stock,current))
             # Preserve a live replacement precursor. A clean add-only finish is a different objective path.
             if current and exchanges and any(not r['title'].startswith('Stop') for r in exchanges):
@@ -286,15 +307,15 @@ def plan(c,payload):
         return routes[:8],''
     routes,reason=solve(all_goals)
     if reason:warnings.append(reason)
-    required={k:g for k,g in all_goals.items() if not g['optional']}
+    required={k:g for k,g in all_goals.items() if not g['optional'] or (current and k in current[1] and current[1][k]>=g['level'])}
     if required and len(required)<len(all_goals):
         backup,why=solve(required)
         if backup:
             backup[0]['title']='Mandatory targets only · '+backup[0]['title']
-            backup[0]['result']+=' Skips '+', '.join(g['effect'] for g in all_goals.values() if g['optional'])+'.'
+            backup[0]['result']+=' Skips '+', '.join(g['effect'] for k,g in all_goals.items() if k not in required)+'.'
             routes.append(backup[0])
         elif why and why!=reason:warnings.append(why)
-    if current and not routes:
+    if current and not routes and owned is None:
         rarity,held,used=current
         bad=[k for k in held if k in all_goals and held[k]<all_goals[k]['level']]
         if not crafted and not floors and slot['slot'] in ('Bows','Quivers') and rarity=='rare' and len(bad)==1 and all(n>=0 for n in held.values()):
@@ -333,17 +354,21 @@ def plan(c,payload):
     for r in routes:
         inputs=r.pop('_loop_input',None)
         if inputs and len(inputs['held'])!=sum(inputs['used'].values()):
-            r['risk']='A compound family occupies more than one exclusion group. The roll ledger is withheld. '+r['risk']
-            inputs=None
+            # A compound item modifier blocks multiple families while using
+            # one slot. The independent text replay uses a one-to-one shape.
+            r['risk']='Compound modifier. Each affected family is blocked, with physical slots counted separately. '+r['risk']
         if inputs:
             import route_replay
             replay=route_replay.explain(base,level,**{k:v for k,v in inputs.items() if k!='actions'})
             r['replay']=route_replay.reconcile(replay,r)
             r['loop']=craft_loop.build(pool,slot['slot'],level,**inputs,
                 thresholds=[g for g in payload['goals'] if g.get('roll_min')])
-            if not floors and not crafted and len(inputs['actions'])<=5:
+            if not floors and len(inputs['actions'])<=5:
                 import strategies
-                r['loop']['policies']=strategies.compare(c,pool,slot['slot'],level,**inputs)
+                if inputs['rarity']=='magic' and not inputs['essence'] and len(inputs['actions'])>1:
+                    r['loop']['post_regal']=strategies.compare(c,pool,slot['slot'],level,**inputs,after_regal=True)
+                else:
+                    r['loop']['policies']=strategies.compare(c,pool,slot['slot'],level,**inputs)
         if r.get('outline',{}).get('owned'):
             r['outline']['start']=actual
             r['start']+=' '+' / '.join(actual)
@@ -501,8 +526,17 @@ def read_start(c,text,base,ilvl,slot,goals,reading=None,actual=None):
             raise ValueError('Resolve the tagged modifiers in Recreate before continuing. '+ ' '.join(source['warnings']+source['unresolved']))
         readings={}
         for mods in source['readings']:
-            held={family:(m['level'] if m['pool']=='normal' else -1)
-                  for m in mods for family in m['family'].split('/')}
+            held={}
+            for m in mods:
+                for family in m['family'].split('/'):
+                    level=m['level'] if m['pool']=='normal' else -1
+                    if level<0 and family==m['family'] and family in goals:
+                        # Only exact whole-tier equivalents count. A shared
+                        # exclusion group alone never satisfies a target.
+                        same=c.execute("SELECT MIN(level) FROM game_data WHERE slot=? AND pool='normal' AND side=? AND family=? AND lower(effect)=lower(?)",
+                            (slot['slot'],m['side'],family,m['effect'])).fetchone()[0]
+                        if same is not None:level=same
+                    held[family]=level
             token=json.dumps(sorted((k,min(v,goals[k]['level']) if k in goals else v) for k,v in held.items()))
             readings[token]=(mods,held)
         if reading is None and len(readings)>1:
@@ -559,7 +593,10 @@ def read_start(c,text,base,ilvl,slot,goals,reading=None,actual=None):
 
 def reverse_item(c,text,adjust=None):
     from reverse_tiers import customize
-    return customize(c,_reverse_item(c,text),adjust)
+    from checkpoints import attach
+    result=customize(c,_reverse_item(c,text),adjust)
+    attach(c,result)
+    return result
 
 
 def _reverse_item(c,text):

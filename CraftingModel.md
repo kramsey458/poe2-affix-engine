@@ -18,6 +18,18 @@ The strategy comparison starts on a rare or immediately after the Essence. It en
 
 **Sensitivity mode.** Only the separate, expandable comparison uses the secondary Craft of Exile beta values for unresolved raw-1 rows. It names those families. The original bow and quiver audit is supplemented by 30 class tables with matching side, family and level counts. The offline builder in [sensitivity.py](tools/sensitivity.py) checks the pinned file hash and rejects unmatched pools. Duplicate keys qualify only when all candidate weights agree. No secondary numbers replace the primary model. A floor that would remove an entire family is evaluated under two interpretations, retaining its highest available tier or all its tiers. Neither behaviour has been confirmed here. Different outcomes are separate scenarios, not confidence intervals.
 
+### Starting after a hit
+
+A manual lock inserts an already occupied ordinary family at the player's tier threshold. A pasted item can block several groups while consuming one physical slot. The conditional graph excludes all these groups. For each eligible ordinary outcome the engine counts a qualifying hit, an unrelated roll with spare space, or a blocked add-only path. It computes these events separately before allowing for unknown side or weight mixtures. Endpoints of separate probability intervals need not sum to one.
+
+On a fixed reconstructed order, the checkpoint multiplies only the remaining conditional rates. A failed check disables the forecast. One-item spending weights each click by its chance of being reached. With identical independent replacement states, the average number of payments for a click per finish is the reciprocal of the product of rates from that click through the end. Cancelling earlier probabilities before bounding avoids charging earlier uncertainty to later currency. If an unknown reveal remains, a separate subtotal stops before it. No recovery or replacement-item cost is silently assumed.
+
+### Adaptive directed Exalts
+
+The scenario optimizer considers every eligible directed plain, Greater or Perfect Exalt on either needed side. It requires a directional Omen while the opposite side is open. After each family hit or unrelated roll that fits, solve the reduced pool again. Each state maximizes the weighted sum of downstream finish chances. Ties minimize expected directional Omens, then Perfect, Greater and plain Exalts in that order. Only the optimal action per state and its reachable children are shown. The search uses every available spare on a needed side. It excludes deliberate filler rolls on the other side, which may save an Omen by filling it. The separate fixed orders use at most one spare.
+
+Compare within the same floor assumption and the same acquired rare state. The fixed comparison keeps one grade per side. The adaptive plan may change grades within a side. This search excludes other actions, multi-additions, inventory limits and obtaining the rare. It uses the same sensitivity weights as the fixed comparison. Two scenarios can disagree about the best next move. Neither is verified server behaviour.
+
 ### A transferable example
 
 Load the five-affix T3 physical bow. On a magic percentage-physical and attack-speed start, Greater Abrasion fills the second prefix. A Perfect Exalted Orb with prefix control can now target the hybrid physical and accuracy prefix. Only suffixes remain after a hit. A Greater Exalted Orb retains the level-36 projectile tier. A Perfect one would exclude it. An unrelated suffix can be tolerated once if there is still room for the projectile family. Adding a sixth mandatory affix consumes that spare slot.

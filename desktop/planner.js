@@ -4,7 +4,7 @@ import { pickBase } from './base-picker.js';
 // Planner panel: design or replan an item, reverse a finished item, or plan an SSF upgrade.
 // Everything shown comes from ctx.api. No odds are computed or estimated here.
 import { h, clear, link, notice, sideName, icon, popup, action } from './dom.js';
-import { chance, policyPanel, sideComparison, importedTarget, replaySteps, loopSummary, craftingLoop, magicPair } from './decisions.js';
+import { chance, quantity, adaptivePanel, policyPanel, sideComparison, importedTarget, replaySteps, loopSummary, craftingLoop, magicPair } from './decisions.js';
 import { illustration, emblem } from './art.js';
 
 const SIDE_LIMIT = 3;
@@ -141,6 +141,7 @@ function outlook(r,held,stop,change){
   const fixed=(r.outline?.via&&!r.outline.random.length)||ledger?.finish?.lo===1;
   const rate=pair?pair.chance:loop?.root!=null?loop.finish:ledger?.finish;
   const cost=ledger?.costs;
+  const live=loop?.acquired?loop.nodes[loop.root]:null;
   const value=stop?'No spend':fixed?'Fixed tier':chance(rate);
   const explanation=fixed?'The tier is fixed only if the start and Essence are legal. Check the exact roll.':
     stop?'Check the item state before continuing.':
@@ -156,10 +157,62 @@ function outlook(r,held,stop,change){
     r.flex&&rate&&rate.lo>0&&!fixed?h('p',{class:'ceiling'},'Pool model estimate. Actual odds unverified.'):null,
     rate&&rate.lo===0&&rate.hi<1?h('p',{class:'ceiling'},'Upper bound only. Actual odds unknown.'):null,
     loop?.tier_only?h('p',{class:'ceiling'},'Exact roll odds are unknown.'):null,
+    live?h('details',{class:'more'},h('summary',null,'Expected spend from this item'),
+      h('p',{class:'fine'},'Until the first miss or completion. No past cost.'),
+      loop.opening?h('p',null,loop.opening.name+' · 1'):null,
+      dict(live.spend).map(([name,v])=>h('p',null,name+' · '+quantity(v))),
+      live.restart&&!(rate.lo===0&&rate.hi===1)?h('div',null,
+        h('h3',null,'Repeating on identical starts'),
+        h('p',{class:'fine'},'Replacement items excluded. ≥ is a lower bound only.'),
+        h('p',null,'Mean starts · '+quantity(live.restart.attempts)),
+        loop.opening?h('p',null,loop.opening.name+' · '+quantity(live.restart.attempts)):null,
+        dict(live.restart.expected).map(([name,v])=>h('p',null,name+' · '+quantity(v)))):null):null,
     cost?h('details',{class:'more'},h('summary',null,'Mean cost until success'),
       dict(cost.expected).map(([name,v])=>h('p',null,name+' · '+v.lo.toPrecision(4)+(v.lo!==v.hi?'–'+v.hi.toPrecision(4):'')))):null,
     ledger&&!cost?h('p',{class:'fine'},'Total cost across retries is unknown.'):null,
     tierSuggestion(r,change));
+}
+
+function checkpointSummary(point,r,reset){
+  const summary=h('section',{class:'shell outlook from-here','aria-live':'polite'},
+    h('div',{class:'row'},h('h2',null,icon('lock'),'From here'),reset));
+  if(point.failedAt!=null){
+    summary.append(notice('Stop at step '+(point.failedAt+1)+'. The recorded tier misses the target. Change the minimum or correct the roll before spending more.','block'));
+    return summary;
+  }
+  const bill=dict(point.bill),done=!bill.length;
+  const label=point.step===0?'Starting item confirmed':'Locked through step '+(point.step+1);
+  const finish=point.finish;
+  const unknown=finish.lo===0&&finish.hi===1;
+  const line=([name,n])=>h('div',{class:'cost'},emblem(name),h('span',null,name),h('b',null,typeof n==='number'?'× '+n:quantity(n)));
+  summary.append(h('p',{class:'locked-label'},label),
+    h('div',{class:'probability'+(unknown?' unknown':'')},done?'Targets reached':chance(finish)),
+    h('p',null,done?'Check the actual rolls, sockets and implicits. No more affix currency needed.':
+      'Chance of finishing from this point with no misses. Earlier hits and costs are excluded.'),
+    h('p',{class:'fine'},'Model only. A lock records progress and gives no in-game protection.'));
+  if(done)return summary;
+  if(point.tierOnly)summary.append(notice('Tier odds only. Check the exact rolls separately.','warn'));
+  if(!finish.lo)summary.append(notice(unknown?'A remaining step has unknown odds.':'Upper bound only. The true rate could be lower.','warn'));
+  if(point.until){
+    const reach=point.until;
+    const next=({well:'the Well',fracture:'the fracture',bloodmark:'the Bloodmark'})[reach.kind]||'step '+(reach.step+1);
+    summary.append(h('details',{class:'more',open:true},h('summary',null,'Reach '+next+' · '+chance(reach.chance)),
+      h('p',{class:'fine'},'The last number before an unknown roll. These costs only get you to that step.'),
+      reach.restart?h('div',null,h('p',null,'Mean spend to get there on identical starts'),
+        dict(reach.restart.expected).map(line)):null));
+  }
+  summary.append(h('h3',null,'Still needed · clean path'),...bill.map(line));
+  if(point.spend)summary.append(h('details',{class:'more'},h('summary',null,'Mean spend on this item'),
+    h('p',{class:'fine'},'Stop at the first miss. Later currency is spent only if you reach that step.'),dict(point.spend).map(line)));
+  if(point.restart&&!unknown&&!point.tierOnly&&!point.until){
+    const repeat=point.restart;
+    summary.append(h('details',{class:'more'},h('summary',null,'If you can replace this exact start'),
+      h('p',null,'Mean matching starts per finish · '+quantity(repeat.attempts)),
+      h('p',{class:'fine'},'Includes failed attempts. Excludes obtaining replacement items. A ≥ figure is a floor with no known upper cost.'),
+      dict(repeat.expected).map(line)));
+  }
+  if(r.flex?.suggestion?.step>point.step)summary.append(h('p',{class:'fine'},'A lower tier on step '+(r.flex.suggestion.step+1)+' accepts more rolls. Adjust “Aim for” on that step.'));
+  return summary;
 }
 
 function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
@@ -172,6 +225,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
   // replaces its own route. Never merge the other response entries into this view.
   const exact=arr(data.routes), routes=exact.slice(), warnings=arr(data.warnings);
   const rolls=routes.map(()=>new Map());
+  const progress=routes.map(()=>({step:-1,path:[],opened:false}));
   let request=0,pending;
   const wrap=h('div',{class:'results'});
   const notes=h('details',{class:'pl-analysis'},h('summary',null,'Assumptions and limits'),
@@ -231,6 +285,8 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
         if(next?.flex?.reading!==flex.reading)throw Error('Could not verify this reading. Try again.');
       }
       routes[i]=next;
+      const point=progress[i];
+      if(key==='reset'||flex.rows.some(row=>row.step<=point.step&&flex.minimums[row.index]!==minimums[row.index]))point.step=-1;
       if(key==='reset')rolls[i].clear();
     }catch(err){
       error=err.message||'Could not update this route.';
@@ -286,8 +342,13 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     if(r.replacement)body.append(notice('Experimental replacement. Use a spare. Save the Essence until all required lines are in place.','warn'));
     else if(r.removal)body.append(notice('Irreversible removal. Use a spare. The replacement may be worse.','warn'));
     else if((data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
-    if(r.source_mods)body.append(sourceSteps(r,rolls[i],change,exact[i]));
-    else if(o)body.append(designSteps(r,replan));
+    let ready=false,point=null;
+    function update(value){
+      point=value;
+      if(ready)refreshSummary();
+    }
+    if(r.source_mods)body.append(sourceSteps(r,rolls[i],change,exact[i],progress[i],update));
+    else if(o)body.append(designSteps(r,replan,progress[i],update));
     else if(r.replacement||r.removal)body.append(recoverySteps(r,replan));
     else if(r.preview){
       const a=r.preview;
@@ -331,12 +392,37 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     const caution=adjusted(r).length?'Exact values and starting odds are unknown. Materials exclude retries. Check the item after each step.':generalRisk?r.risk:held?'Experimental order. Use a spare and verify the steps before spending.':
       stop?'No material spend suggested.':o?.random.length?'Stop at the first miss. Retries and starting items cost extra.':
       'Check the starting conditions and exact rolls before spending.';
-    const cta=action(policies?'Compare strategies':analysis?'View crafting loop & odds':held?'Review route notes':'View full recipe',
-      policies?'chart':analysis?'dice':'book',()=>jumpTo(policies||analysis||recipe),'primary full');
+    const cta=action(policies?'Optimize & compare strategies':analysis?'View crafting loop & odds':held?'Review route notes':'View full recipe',
+      policies?'chart':analysis?'dice':'book',()=>{
+        const adaptive=policies?.querySelector('.adaptive-plan');
+        if(adaptive)adaptive.open=true;
+        jumpTo(policies||analysis||recipe);
+      },'primary full');
     cta.append(icon('arrow'));
-    side.replaceChildren(...[outlook(r,held,stop,change),mats.length?supplies:null,
+    function refreshSummary(){
+      const locked=point!=null;
+      if(analysis)analysis.hidden=locked;
+      if(policies)policies.hidden=locked;
+      recipe.hidden=locked;
+      footer.hidden=locked&&count===1;
+      if(locked){
+        const reset=action('Reset progress','rotate',()=>{
+          progress[i]={step:-1,path:[],opened:false};rolls[i].clear();show(i);
+          panel.querySelector('.stage button')?.focus({preventScroll:true});
+        },'subtle');
+        side.replaceChildren(checkpointSummary(point,r,reset));
+        if(point.remaining?.length){
+          const opt=adaptivePanel(r.loop?.policies||r.loop?.post_regal,point.remaining,progress[i].path.length>0);
+          if(opt)side.append(h('div',{class:'shell'},opt));
+        }
+        return;
+      }
+      side.replaceChildren(...[outlook(r,held,stop,change),mats.length?supplies:null,
       h('div',{class:'route-tools'},h('div',{class:'advice'},icon('caution'),h('span',null,caution)),cta,
         copyButton(r,i+1),o&&!held&&!stop&&!o.random.length?action('Continue from my result','rotate',replan,'subtle'):null)].filter(Boolean));
+    }
+    ready=true;
+    refreshSummary();
   }
   wrap.classList.add('with-plan');
   wrap.append(center,side);
@@ -521,6 +607,7 @@ export function mountPlanner(root, ctx) {
     pickBase({catalog:state.catalog,slot:state.slot,base:state.base,ilvl:state.ilvl,goals:state.goals,
       onSave:({slot,base,ilvl})=>{
         if(slot!==state.slot)state.goals=[];
+        if(base!==state.base||ilvl!==state.ilvl)state.goals.forEach(g=>delete g.locked);
         state.example=false;state.slot=slot;state.base=base;state.ilvl=ilvl;
         renderHead();renderGoals();changed();baseHero.querySelector('button')?.focus({preventScroll:true});
       }});
@@ -601,6 +688,20 @@ export function mountPlanner(root, ctx) {
     }
     if(old)edit(fams.find(f=>f.family===old.family));else choose();
   }
+  const lockedGoals=()=>state.goals.filter(g=>g.locked);
+  function lockBar(){
+    if(state.mode!=='design')return null;
+    const n=lockedGoals().length;
+    if(!n)return h('p',{class:'own-help'},icon('unlock'),'Already have some of these? Lock each one to start there.');
+    const rarity=h('select',{'aria-label':'Rarity of my starting item',onchange:e=>{
+      state.rarity=e.target.value;changed();
+    }},...['magic','rare'].map(v=>h('option',{value:v,selected:v===(state.rarity||'magic')},v==='magic'?'Magic':'Rare')));
+    return h('div',{class:'own-bar'},
+      h('div',{class:'row'},h('b',null,icon('lock'),n+' locked'),rarity,
+        action('Clear locks',null,()=>{state.goals.forEach(g=>delete g.locked);renderGoals();changed();},'subtle')),
+      h('p',null,'Assumes these are the only affixes on your '+(state.rarity||'magic')+' item. Check the rarity. Locks skip past costs and give no in-game protection.'),
+      action('Have other lines? Paste in Continue','arrow',()=>{ctx.go('replan');ctx.focusCurrent();},'subtle'));
+  }
   function renderGoals(){
     const fams=families();
     const groups=['P','S'].map(side=>{
@@ -615,7 +716,18 @@ export function mountPlanner(root, ctx) {
           state.example=false;renderHead();state.goals.splice(i,1);renderGoals();changed();
           goalList.querySelector('.group-'+side+' .add-mod')?.focus({preventScroll:true});
         }},icon('close'));
-        rows.push(h('div',{class:'mod-row'+(bad?' invalid':'')},
+        const lock=state.mode==='design'?h('button',{type:'button',class:'own-toggle','aria-pressed':String(!!g.locked),
+          'aria-label':(g.locked?'Unlock ':'Lock ')+label,title:g.locked?'Remove from my starting item':'Already on my item',
+          onclick:()=>{
+            g.locked=!g.locked;
+            if(g.locked&&lockedGoals().length===1)state.rarity='magic';
+            if(g.locked&&lockedGoals().filter(x=>fams.find(v=>v.family===x.family)?.side===side).length>1)
+              state.rarity='rare';
+            renderGoals();changed();
+            goalList.querySelector('[data-own="'+i+'"]')?.focus({preventScroll:true});
+          },'data-own':i},icon(g.locked?'lock':'unlock'),g.locked?'Locked':'Lock'):null;
+        rows.push(h('div',{class:'mod-row'+(bad?' invalid':'')+(g.locked&&lock?' is-owned':'')},
+          lock,
           h('button',{type:'button',class:'mod-edit',onclick:()=>modifier(side,i),'aria-label':'Edit '+label},
             h('span',{class:'mod-label'},statText(label),t?h('small',{class:'affix-name'},t.name):null,g.roll_min?h('small',null,'Minimum roll · '+g.roll_min.join(' to ')):null,bad?h('small',null,state.ilvl<=35?'Requires a bench check':'Choose a valid tier for this level'):g.optional?h('small',null,'Optional'):null),
             h('span',{class:'tiername'},t?h('b',{class:'tier-tag'},'T'+t.rank):'Edit',icon('down'))),remove));
@@ -625,7 +737,7 @@ export function mountPlanner(root, ctx) {
       return group;
     });
     clear(goalList).append(h('div',{class:'row'},h('h2',null,'Target modifiers'),h('span',{class:'fine'},state.goals.length+' of 6 selected')),
-      ...groups);
+      lockBar(),...groups);
   }
   function applyPreset(p,initial=false){
     clearTimeout(refresh);
@@ -701,6 +813,7 @@ export function mountPlanner(root, ctx) {
       slot: state.slot, base: state.base, ilvl: state.ilvl, reading,
       goals: state.goals.map((g) => ({ family: g.family, level: g.level, optional: !!g.optional, roll_min:g.roll_min })),
       current: mode === 'replan' ? currentText.value.trim() : '',
+      ...(mode==='design'&&lockedGoals().length?{owned:{rarity:state.rarity||'magic',families:lockedGoals().map(g=>g.family)}}:{}),
       stock: stockObject(),
     };
     run(mode, planGo, mode === 'replan' ? 'Replanning…' : 'Planning…', mode === 'replan' ? 'Replan' : 'Plan', () => ctx.api.plan(payload));
@@ -888,6 +1001,7 @@ export function mountPlanner(root, ctx) {
     upForm.hidden = id !== 'upgrade';
     currentBlock.hidden = id !== 'replan';
     jump.hidden = !(planning||id==='reverse'&&outs.reverse.has);
+    if(planning&&state.catalog)renderGoals();
     if(planning)ctx.actions.replaceChildren(preset);
     if(id==='reverse')ctx.actions.replaceChildren(repaste);
     if(planning||id==='reverse')ctx.actions.append(jump);
