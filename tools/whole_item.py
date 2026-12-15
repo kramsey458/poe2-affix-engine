@@ -99,10 +99,8 @@ def desc(g):
     return f"{g['name']} · {g['effect']} ({SIDE[g['side']]}, level {g['level']})"
 
 def starts_for(goals):
-    sides=[[k for k,v in goals.items() if v['side']==s] for s in SIDE]
-    for group in product(*(xs or [None] for xs in sides)):
-        keys=[k for k in group if k]
-        yield {k:goals[k]['level'] for k in keys}
+    for k,v in goals.items():
+        yield {k:v['level']}
 
 def essence_map(c,slot,level,goals):
     # Compare actual tier effects. Matching a raw family or threshold alone is insufficient.
@@ -131,8 +129,24 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
     def position():return f"{p['P']}P / {p['S']}S"
     if acquired:
         start=f"Your {rarity} {base['name']} · item level {level} · {position()}. Keep all existing lines."
+    elif len(held)==1 and next(iter(held)) in goals:
+        only_k=next(iter(held))
+        start=f"Magic {base['name']} · item level {level} with {desc(goals[only_k])}."
     else:
         start=f"Magic {base['name']} · item level {level}. Find these tiers or higher together: "+' + '.join(desc(goals[k]) for k in held)
+    augment_side=None
+    aug_targets=[]
+    if rarity=='magic' and sum(used.values())==1:
+        open_side='S' if used['P']==1 else 'P'
+        aug_targets=[k for k in missing if goals[k]['side']==open_side and (not essence or k!=essence['family'])]
+        if aug_targets:
+            augment_side=open_side
+            actions.append(('Orb of Augmentation',open_side))
+            order.append(f'Orb of Augmentation ({SIDE[open_side]})')
+            cost['Orb of Augmentation']+=1;links.append(url('Orb of Augmentation'));randoms+=1
+            p[open_side]+=1
+            steps.append(f"Use an Orb of Augmentation. A magic item holds at most 1 prefix and 1 suffix, so it rolls the open {SIDE[open_side]} with no Omen needed. Keep a hit on {' / '.join(goals[k]['effect'] for k in aug_targets)}; otherwise stop and try another 1-mod magic base.")
+            risk.append('Augmenting before upgrading protects your Essence or Regal Orb. Stop on a miss before moving to rare.')
     if essence:
         family=essence['family']
         p[essence['side']]+=1
@@ -141,19 +155,24 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
         links.append(url(essence['name']))
         missing.remove(family)
         risk.append('The Essence fixes a tier, not its exact roll. Reserve the crafted slot for this step.')
-    elif rarity=='magic' and missing:
+    # Side schedules are equivalent within each side. Enumerate orders to avoid wasting omens when a side fills.
+    extra=0
+    sides_list=[goals[k]['side'] for k in missing]
+    if augment_side:
+        sides_list.remove(augment_side)
+    sides=tuple(sides_list)
+    regal=rarity=='magic' and not essence and bool(sides)
+    post_aug=[k for k in missing if not (len(aug_targets)==1 and k==aug_targets[0])]
+    if regal:
         actions.append(('Regal Orb',None))
         order.append('Regal Orb (either side)')
         cost['Regal Orb']+=1;links.append(url('Regal Orb'))
-        steps.append('Use a Regal Orb. It adds one random line and makes the item rare. A clean hit is any of these remaining targets at its minimum tier or better: '+' / '.join(goals[k]['effect'] for k in missing)+'.')
+        steps.append('Use a Regal Orb. It adds one random line and makes the item rare. A clean hit is any of these remaining targets at its minimum tier or better: '+' / '.join(goals[k]['effect'] for k in post_aug)+'.')
         risk.append('The Regal result is random. Continue only if each missing family is still available with room on its side.')
         randoms+=1
-    # Side schedules are equivalent within each side. Enumerate orders to avoid wasting omens when a side fills.
-    extra=0
-    sides=tuple(goals[k]['side'] for k in missing)
-    regal=rarity=='magic' and not essence and bool(missing)
     # Compare the two policies at the same rare state, before the first Exalt.
-    comparison = None if regal else compare_sides(p, [goals[k] for k in missing], stock,
+    after_aug_missing=[goals[k] for k in missing if not (augment_side and k==aug_targets[0])]
+    comparison = None if regal else compare_sides(p, after_aug_missing, stock,
                                                   essence['name'] if essence else None)
     fills_all = bool(sides) and all(p[s]+sides.count(s)==3 for s in SIDE)
     if fills_all:
@@ -195,7 +214,7 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
             actions.append(('Exalted Orb',s if direction else None))
             order.append((omen+' + ' if direction else '')+'Exalted Orb for a '+SIDE[s])
             p[s]+=1;left[s]-=1
-            wanted=[goals[k]['effect'] for k in missing if goals[k]['side']==s]
+            wanted=[goals[k]['effect'] for k in post_aug if goals[k]['side']==s]
             steps.append(f"{opener}. At {position()} check the new {SIDE[s]} for "+' or '.join(wanted)+(' (any still missing)' if len(wanted)>1 else '')+'.')
             randoms+=1;cost['Exalted Orb']+=1;links.append(url('Exalted Orb'))
     if missing:
@@ -204,14 +223,24 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
         risk.append('Optional side control while both sides are open costs one Omen of Sinistral Exaltation for a prefix or Dextral Exaltation for a suffix per attempt. These optional omens are outside the listed cost.')
     if not steps:
         steps=['Stop here. Your existing item meets these tier targets.' if acquired else 'Once you find this magic item, the required modifiers are already present. You can stop here.']
-    title=essence['name'] if essence else ('Natural Regal route' if rarity=='magic' and missing else 'Continue from your item')
-    if not cost and not acquired:title='Find the magic base'
-    if missing and essence:
-        title+=' · roll '+', '.join(goals[k]['name'] for k in missing)
+    if augment_side:
+        if essence:
+            title=f"Augment + {essence['name']}"
+            if sides:
+                title+=' · roll '+', '.join(goals[k]['name'] for k in post_aug)
+        elif regal:
+            title='Augment + Regal route'
+        else:
+            title='Augment to 2-mod magic'
+    else:
+        title=essence['name'] if essence else ('Natural Regal route' if rarity=='magic' and missing else 'Continue from your item')
+        if not cost and not acquired:title='Find the magic base'
+        if missing and essence:
+            title+=' · roll '+', '.join(goals[k]['name'] for k in missing)
     guaranteed=len(goals)-len(missing)
     result=f"{guaranteed} of {len(goals)} target families accounted for before random additions. "
     result+=('Still need '+', '.join(desc(goals[k]) for k in missing)+'. Costs assume every random addition lands a needed tier.' if missing else 'All requested tiers accounted for in this model. Stop at the target.')
-    outline=dict(base=base['name'],ilvl=level,rarity=rarity,owned=acquired,order=order,
+    outline=dict(base=base['name'],ilvl=level,rarity=rarity,owned=acquired,order=order,augment_side=augment_side,
         starting_targets=[goals[k] for k in held if k in goals],
         opening_target=dict(essence.get('equivalent') or essence,side=essence['side']) if essence else None,
         start=[goals[k]['effect'] for k in held if k in goals],
@@ -219,7 +248,7 @@ def complete(base,level,goals,held,used,rarity,essence,stock,acquired):
         via=essence['name'] if essence else None,
         random=[goals[k]['effect'] for k in missing])
     loop_input=dict(held=dict(held),used=dict(used),rarity=rarity,essence=dict(essence) if essence else None,
-                    goals=goals,acquired=acquired,actions=actions)
+                    goals=goals,acquired=acquired,actions=actions,augment_side=augment_side)
     return dict(_loop_input=loop_input,side_choices=comparison,outline=outline,title=title,start=start,steps=steps,materials=dict(cost),shortfall={n:v-stock.get(n.casefold(),0) for n,v in cost.items() if v>stock.get(n.casefold(),0)} if stock else {},
         result=result,risk=' '.join(risk) or 'No spend needed.',links=list(dict.fromkeys(links)),randoms=randoms)
 
@@ -347,7 +376,7 @@ def plan(c,payload):
             r['title']='Restart on a spare - '+r['title']
             routes.append(r)
         warnings.append('Restart alternatives always require a separate base. Keep your equipped item until a replacement wins.')
-    if not current:warnings.append('Starting affixes must be found together. Acquisition cost and likelihood are unknown. Routes compare finishing costs, not the rarity of the starts.')
+    if not current:warnings.append('Starts from a 1-mod magic base (finding that single tier is separate from the crafting steps below).')
     warnings.append('Odds use a conditional pool model. Side selection alone does not choose the modifier.')
     import craft_loop
     pool=[row for row in craft_loop.load_pool(c,slot['slot'],level) if row[:4] not in pools.excludes(base['id'])]
@@ -365,7 +394,12 @@ def plan(c,payload):
                 thresholds=[g for g in payload['goals'] if g.get('roll_min')])
             if not floors and len(inputs['actions'])<=5:
                 import strategies
-                if inputs['rarity']=='magic' and not inputs['essence'] and len(inputs['actions'])>1:
+                aug_side=inputs.get('augment_side')
+                aug_n=sum(1 for k in inputs['goals'] if k not in inputs['held']
+                          and inputs['goals'][k]['side']==aug_side
+                          and (not inputs['essence'] or k!=inputs['essence']['family'])) if aug_side else 0
+                post_aug=len(inputs['actions'])-(1 if aug_side else 0)
+                if (inputs['rarity']=='magic' and not inputs['essence'] and post_aug>1) or (aug_side and aug_n>1 and post_aug>=1):
                     r['loop']['post_regal']=strategies.compare(c,pool,slot['slot'],level,**inputs,after_regal=True)
                 else:
                     r['loop']['policies']=strategies.compare(c,pool,slot['slot'],level,**inputs)

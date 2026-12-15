@@ -71,7 +71,7 @@ def load_pool(c,slot,level):
 
 
 def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
-          capacity=None,thresholds=()):
+          capacity=None,thresholds=(),augment_side=None):
     """All hit orders for one specified plan. Stop on first miss and replace the start.
     Decisions depend on the actual state, never a selected item, skill or preset.
     """
@@ -96,9 +96,12 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
         return {SIDES[s]:counts[s] for s in cap}
     def step_cost(action):
         material,direction=action
+        if material=='Orb of Augmentation':
+            return ['Orb of Augmentation']
         return [material]+([OMENS[direction]] if direction else [])
     start=[target(k) for k in held if k in goals]
     setup=None
+    setup_prob=None
     if not acquired and rarity=='magic' and len(start)==2 and len({g['side'] for g in start})==2:
         pair=ONE
         parts=[]
@@ -108,21 +111,37 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
             pair=scale(pair,hit)
             parts.append(dict(target=target(k),chance=bounds(hit),unknown=unknown))
         setup=dict(parts=parts,chance=bounds(pair),attempts=estimate(pair,{}))
+        setup_prob=pair
+    elif not acquired and rarity=='magic' and len(start)==1:
+        only_k=next(k for k in held if k in goals)
+        pool,unknown=pool_for(goals[only_k]['side'],(),(only_k,))
+        hit=combine(pool,{only_k:ONE})
+        transmute=(Q(0),hit[1])
+        setup=dict(single=True,parts=[dict(target=target(only_k),chance=bounds(hit),unknown=unknown)],
+                   chance=bounds(transmute),given_side=bounds(hit),attempts=estimate(transmute,{}))
+        setup_prob=transmute
     opening=None
+    deferred_essence=bool(augment_side and essence)
     if essence:
         k=essence['family']
         left=tuple(x for x in left if x!=k)
-        locked.add(k)
-        initial[essence['side']]+=1
-        opening=dict(name=essence['name'],target=target(k),effect=essence['effect'],after=position(initial))
+        if deferred_essence:
+            opening=dict(name=essence['name'],target=target(k),effect=essence['effect'],
+                         after=position(initial+Counter([augment_side,essence['side']])),
+                         after_augment=True)
+        else:
+            locked.add(k)
+            initial[essence['side']]+=1
+            opening=dict(name=essence['name'],target=target(k),effect=essence['effect'],after=position(initial))
     if len(left)!=len(actions):raise ValueError('Action order does not cover the requested modifiers.')
     @lru_cache(None)
     def visit(missing):
         if not missing:return None,ONE,{}
         index=len(left)-len(missing)
         taken=set(left)-set(missing)
-        occupied=locked|taken
-        counts=initial+Counter(goals[k]['side'] for k in taken)
+        ess_applied=deferred_essence and index>0
+        occupied=locked|taken|({essence['family']} if ess_applied else set())
+        counts=initial+Counter(goals[k]['side'] for k in taken)+(Counter({essence['side']:1}) if ess_applied else Counter())
         material,direction=actions[index]
         sides=[s for s in cap if counts[s]<cap[s] and direction in (s,None)]
         if not sides:raise ValueError('No open slot for the planned addition.')
@@ -130,6 +149,8 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
                   before=position(counts),remaining=[target(k) for k in missing],sides=[])
         nodes.append(node)
         suffix_costs=set(m for a in actions[index+1:] for m in step_cost(a))
+        if deferred_essence and index==0:
+            suffix_costs.add(essence['name'])
         allcost={m:[] for m in suffix_costs}
         chances=[];hits=[];bricks=[];spares=[]
         for s in sides:
@@ -139,6 +160,9 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
             choices=[];future={};downstream={}
             for k in wanted:
                 child,prob,cost=visit(tuple(x for x in missing if x!=k))
+                if deferred_essence and index==0:
+                    cost=dict(cost)
+                    cost[essence['name']]=tuple(x+1 for x in cost.get(essence['name'],ZERO))
                 future[k]=prob
                 downstream[k]=cost
                 choices.append(dict(**target(k),chance=bounds(combine(eligible,{k:ONE})),next=child))
@@ -146,7 +170,9 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
             chances.append(combine(eligible,future))
             for m in suffix_costs:
                 allcost[m].append(combine(eligible,{k:v.get(m,ZERO) for k,v in downstream.items()}))
-            spare=cap[s]-counts[s]-len(wanted)
+            extra_need=1 if (deferred_essence and index==0 and essence['side']==s) else 0
+            spare=cap[s]-counts[s]-len(wanted)-extra_need
+            blocked_if_rolled=set(missing)|({essence['family']} if deferred_essence and index==0 else set())
             # An unrelated family can use a spare. A weak roll of a needed
             # family blocks the target even when there is still space.
             outcomes=[]
@@ -154,7 +180,7 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
                 groups=set(f.split('/'))
                 if side!=s or groups & occupied:continue
                 if f in wanted and ml>=goals[f]['level']:outcome='hit'
-                elif groups.intersection(missing) or spare<=0:outcome='brick'
+                elif groups.intersection(blocked_if_rolled) or spare<=0:outcome='brick'
                 else:outcome='spare'
                 outcomes.append((outcome,w))
             bricks.append(combine(outcomes,{'brick':ONE}))
@@ -172,6 +198,8 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
         for m in node['materials']:
             costs[m]=tuple(x+1 for x in costs.get(m,ZERO))
         bill=Counter(m for a in actions[index:] for m in step_cost(a))
+        if deferred_essence and index==0:
+            bill[essence['name']]+=1
         node['bill']=dict(bill)
         node['spend']={m:bounds(v) for m,v in costs.items()}
         if not thresholds and chance[1]:
@@ -182,7 +210,7 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
         return node['id'],chance,costs
 
     root,prob,costs=visit(left)
-    if essence:costs[essence['name']]=ONE
+    if essence and not deferred_essence:costs[essence['name']]=ONE
     # A threshold inside a tier or an unaudited distribution cannot be promoted to a roll probability.
     restricted=bool(thresholds)
     report=dict(slot=slot,ilvl=level,patch='1.0.0b',capacity=cap,acquired=acquired,start=start,
@@ -194,12 +222,12 @@ def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
         if essence:bill[essence['name']]+=1
         for m,cost_range in report['restarts']['expected'].items():
             cost_range['lo']=max(cost_range['lo'],bill[m])
-    if setup and not restricted and not any(part['unknown'] for part in setup['parts']):
-        report['from_normal']=dict(chance=bounds(scale(pair,prob)),cost=estimate(scale(pair,prob),{}))
+    if setup and setup_prob and not restricted and not any(part['unknown'] for part in setup['parts']):
+        report['from_normal']=dict(chance=bounds(scale(setup_prob,prob)),cost=estimate(scale(setup_prob,prob),{}))
     # Counterfactuals start at this same rare state, with exactly this opening.
     # They require side control whenever the wrong side still has room. Each
     # policy is recomputed from its own occupied families and remaining slots.
-    if left and (rarity=='rare' or essence) and not restricted:
+    if left and (rarity=='rare' or (essence and not augment_side)) and not restricted:
         families={}
         for side,f,*_ in rows:
             families.setdefault(f,set()).add(side)

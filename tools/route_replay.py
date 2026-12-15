@@ -37,7 +37,7 @@ OMEN = {'P': 'Omen of Sinistral Exaltation', 'S': 'Omen of Dextral Exaltation'}
 DB = 'https://poe2db.tw/us/'
 STATUSES = ('stop', 'determinate', 'projection', 'unsupported')
 KEYS = ('action', 'before', 'after', 'requires', 'on_hit', 'on_miss', 'control', 'materials', 'evidence')
-RANDOM = ('Regal Orb', 'Exalted Orb')  # each use adds one line the player does not choose
+RANDOM = ('Orb of Augmentation', 'Regal Orb', 'Exalted Orb')  # each use adds one line the player does not choose
 HELD, UNPINNED, NONE = 'Evidence: held.', 'Evidence: unpinned.', 'Evidence: none needed.'
 
 
@@ -104,10 +104,18 @@ class Spot(NamedTuple):
 
 
 class Click(NamedTuple):
-    kind: str       # essence, regal, exalt
+    kind: str       # augment, essence, regal, exalt
     mode: str       # forced, tight, adaptive, directed
     side: str = ''  # the side the click fixes, when it fixes one
     omen: str = ''
+
+
+def _augment_side(goals, missing, p, rarity, essence):
+    if rarity == 'magic' and sum(p.values()) == 1:
+        open_side = 'S' if p['P'] == 1 else 'P'
+        if any(goals[k]['side'] == open_side and (not essence or k != essence['family']) for k in missing):
+            return open_side
+    return None
 
 
 def _orders(p, sides):
@@ -122,15 +130,23 @@ def _orders(p, sides):
     return out
 
 
-def _clicks(goals, missing, p, rarity, essence):
+def _clicks(goals, missing, p, rarity, essence, augment_side=None):
     """The decisions complete() takes, as data. Returns the clicks and the side orders compared."""
     p, need, clicks, orders = dict(p), list(missing), [], []
+    if augment_side is None:
+        augment_side = _augment_side(goals, need, p, rarity, essence)
+    if augment_side:
+        clicks.append(Click('augment', 'forced', augment_side))
+        p[augment_side] += 1
     if essence:
         clicks.append(Click('essence', 'forced', essence['side']))
         p[essence['side']] += 1
         need.remove(essence['family'])
-    sides = tuple(goals[k]['side'] for k in need)
-    regal = rarity == 'magic' and not essence and bool(need)
+    sides_list = [goals[k]['side'] for k in need]
+    if augment_side:
+        sides_list.remove(augment_side)
+    sides = tuple(sides_list)
+    regal = rarity == 'magic' and not essence and bool(sides)
     tight = bool(sides) and all(p[s] + sides.count(s) == CAP for s in SIDE)
     if regal:
         clicks.append(Click('regal', 'tight' if tight else 'adaptive'))
@@ -198,13 +214,14 @@ def _blockers(base, level, goals, held, used, rarity, essence, acquired):
 
 
 class _Replay:
-    def __init__(self, base, level, goals, held, p, rarity, essence, acquired, pin):
+    def __init__(self, base, level, goals, held, p, rarity, essence, acquired, pin, augment_side=None):
         self.base, self.level, self.goals, self.held = base, level, goals, held
         self.rarity, self.essence, self.acquired, self.pin = rarity, essence, acquired, pin
         self.N = len(goals)
         self.missing = [k for k in goals if k not in held]
         self.first = Spot(p['P'], p['S'], *(sum(goals[k]['side'] == s for k in self.missing) for s in SIDE))
-        self.clicks, self.orders = _clicks(goals, self.missing, p, rarity, essence)
+        self.augment_side = augment_side if augment_side is not None else _augment_side(goals, self.missing, p, rarity, essence)
+        self.clicks, self.orders = _clicks(goals, self.missing, p, rarity, essence, self.augment_side)
         rest = [k for k in self.missing if not essence or k != essence['family']]
         self.by_side = {s: [k for k in rest if goals[k]['side'] == s] for s in SIDE}  # after any forced line
         self.trace = []  # (click, positions before it on the no-miss branch), filled by build()
@@ -228,23 +245,31 @@ class _Replay:
         names = ' or '.join(self.short(k) for k in keys)
         return names if n == len(keys) else names + (', whichever is still missing' if n == 1 else ', any still missing')
 
-    def left(self, sp):
+    def left(self, sp, before_essence=False):
         """Targets still missing at this spot, with the room left on their side."""
         parts = []
         for s in SIDE:
             keys, n = self.by_side[s], sp.need(s)
+            has_ess = before_essence and self.essence and self.essence['side'] == s
+            if has_ess:
+                n = max(0, n - 1)
+            side_parts = []
+            if has_ess:
+                side_parts.append(self.short(self.essence['family']))
             if n:
                 names = [self.short(k) for k in keys]
-                parts.append((' + '.join(names) if n == len(keys) else
-                              f"either {names[0]} or {names[1]}" if len(keys) == 2 else
-                              f"{n} more from: " + ' / '.join(names)) + f" ({SIDE[s]}, {sp.open(s)} open)")
+                side_parts.append(' + '.join(names) if n == len(keys) else
+                                  f"either {names[0]} or {names[1]}" if len(keys) == 2 else
+                                  f"{n} more from: " + ' / '.join(names))
+            if side_parts:
+                parts.append(' + '.join(side_parts) + f" ({SIDE[s]}, {sp.open(s)} open)")
         return ' and '.join(parts) or 'nothing'
 
     def done(self, sp):
         return self.N - sp.missing
 
-    def then(self, sp):
-        return f"all {self.N} targets present" if not sp.missing else 'still missing ' + self.left(sp)
+    def then(self, sp, before_essence=False):
+        return f"all {self.N} targets present" if not sp.missing else 'still missing ' + self.left(sp, before_essence=before_essence)
 
     def start(self):
         b = f"{self.base['name']} · item level {self.level} · {self.first.occ}"
@@ -258,6 +283,8 @@ class _Replay:
                 text += (f" {_count(len(other), 'other line')} kept as found: "
                          + ', '.join(k + (f' (level {self.held[k]})' if self.held[k] >= 0 else ' (special source)')
                                      for k in other) + '.')
+        elif len(have) == 1:
+            text = f"Magic {b}. Found with {self.full(have[0])}. No other explicit lines."
         elif have:
             text = (f"Magic {b}. Found together at these tiers or higher: "
                     + ' + '.join(self.full(k) for k in have) + '. No other explicit lines.')
@@ -357,11 +384,36 @@ class _Replay:
     def before(self, i, spots):
         if i == 0:
             return self.start()
+        still_magic = self.clicks[i - 1].kind == 'augment'
+        rarity = 'Magic' if still_magic else 'Rare'
+        before_ess = still_magic and self.clicks[i].kind == 'essence'
         if len(spots) == 1:
             sp = spots[0]
-            return f"Rare · {sp.occ}. {self.done(sp)} of {self.N} targets present. Still missing: {self.left(sp)}."
-        return (f"Rare with {self.done(spots[0])} of {self.N} targets present, at one of: "
-                + '; '.join(f"{sp.occ}, still missing {self.left(sp)}" for sp in spots) + '.')
+            return f"{rarity} · {sp.occ}. {self.done(sp)} of {self.N} targets present. Still missing: {self.left(sp, before_essence=before_ess)}."
+        return (f"{rarity} with {self.done(spots[0])} of {self.N} targets present, at one of: "
+                + '; '.join(f"{sp.occ}, still missing {self.left(sp, before_essence=before_ess)}" for sp in spots) + '.')
+
+    def augment_step(self, i, sp, click):
+        """Orb of Augmentation on a 1-modifier magic item: magic capacity forces the open side."""
+        s, o = click.side, OTHER[click.side]
+        to = sp.add(s, True)
+        mats = ['Orb of Augmentation']
+        owner = 'Your 1-modifier magic item exactly as read above.' if self.acquired else 'The 1-modifier magic start above.'
+        want = ' or '.join(self.short(k) for k in self.by_side[s])
+        return dict(
+            action='Orb of Augmentation', before=self.before(i, [sp]),
+            after=f"Magic · {to.occ}. Added {SIDE[s]} from the ordinary pool. Existing line kept.",
+            requires=f"{owner} Still magic at {sp.occ} with an open {SIDE[s]} slot. {self.level_note()}",
+            on_hit=f"A {SIDE[s]} hit ({want}) gives {to.occ}, {self.then(to, before_essence=bool(self.essence))}. "
+                   f"{self.HIT} {self.go(i)}",
+            on_miss=self.on_miss([sp], lambda _: [s], 'the Orb of Augmentation is'),
+            control=f"Controls the side by magic capacity with no omen: the {SIDE[o]} slot is occupied and a magic item "
+                    f"holds at most 1 prefix and 1 suffix, so the added line must be a {SIDE[s]}. "
+                    'Family, tier and roll are random. '
+                    + ('Order: Augment while still magic before upgrading to rare, so misses stop without spending the '
+                       'upgrade currency. ' if len(self.clicks) > 1 else '')
+                    + self.standing(click, mats),
+            materials={'Orb of Augmentation': 1}, evidence=self.evidence(click, mats)), [to]
 
     def stop_step(self):
         if self.acquired:
@@ -383,7 +435,14 @@ class _Replay:
         e, s = self.essence, self.essence['side']
         to = sp.add(s, True)
         mats = [e['name']]
-        owner = 'Your magic item exactly as read above.' if self.acquired else 'The magic start above, found with its lines together.'
+        owner = ('The augmented magic item from step 1.' if i else
+                 'Your magic item exactly as read above.' if self.acquired else
+                 'The 1-modifier magic start above.' if len(self.held) == 1 else
+                 'The magic start above, found with its lines together.')
+        order_text = ('Order: apply after Orb of Augmentation hits while the item is still magic, so misses stop without '
+                      'spending the Essence.' if i else
+                      'Order: this is the first click because the essence needs a magic item, and any '
+                      'other addition here would make the item rare first.')
         return dict(
             action=e['name'], before=self.before(i, [sp]),
             after=f"Rare · {to.occ}. New crafted {SIDE[s]}: {e['effect']}. Existing lines kept. "
@@ -395,8 +454,7 @@ class _Replay:
                     'the tier target. A minimum roll you set yourself is not checked here. If the item is not as required '
                     '(already rare, the family present, a crafted line present), do not apply it.',
             control=f"Controls rarity, side, family and tier: the item becomes rare with this exact {SIDE[s]}. Only the "
-                    'numeric roll varies. Order: this is the first click because the essence needs a magic item, and any '
-                    'other addition here would make the item rare first. The line counts as crafted, so no second '
+                    f"numeric roll varies. {order_text} The line counts as crafted, so no second "
                     f"guaranteed line is planned on this item. {self.standing(self.clicks[i], mats)}",
             materials={e['name']: 1}, evidence=self.evidence(self.clicks[i], mats)), [to]
 
@@ -425,7 +483,9 @@ class _Replay:
             sp = spots[0]
             after = (f"Rare with one added random line: {sp.add('P', False).occ} if it is a prefix, "
                      f"{sp.add('S', False).occ} if it is a suffix. Existing lines kept. On a hit, {got} of {self.N} targets present.")
-            requires = (('Your magic item exactly as read above. ' if self.acquired else
+            requires = (('The augmented magic item from step 1. ' if i else
+                         'Your magic item exactly as read above. ' if self.acquired else
+                         'The 1-modifier magic start above. ' if len(self.held) == 1 else
                          'The magic start above, found with its lines together. ')
                         + f"Room for every missing target once rare: prefixes {sp.P} of {CAP} used with {sp.nP} missing, "
                           f"suffixes {sp.S} of {CAP} used with {sp.nS} missing. " + self.level_note())
@@ -435,8 +495,9 @@ class _Replay:
             control += ('Every open slot is needed once rare, so neither side is a wasted side. ' if click.mode == 'tight'
                         else f"No {SIDE[idle[0]]} target is missing, so only a {SIDE[OTHER[idle[0]]]} can be a hit. " if idle
                         else 'Both sides have a missing target and at least one side has spare room. ')
-            if len(self.clicks) > 1:
-                control += 'Order: Regal first, because the later additions in this plan assume a rare item. '
+            if len(self.clicks) > i + 1:
+                control += ('Order: Regal after Orb of Augmentation hits, because the later additions in this plan assume a rare item. '
+                            if i else 'Order: Regal first, because the later additions in this plan assume a rare item. ')
         else:
             after = (f"Rare with one more random line. On a hit: {' or '.join(sp.occ for sp in nxt)}, "
                      f"{got} of {self.N} targets present.")
@@ -533,7 +594,9 @@ class _Replay:
         steps, spots, first = [], [self.first], True
         for i, click in enumerate(self.clicks):
             self.trace.append((click, tuple(spots)))
-            if click.kind == 'essence':
+            if click.kind == 'augment':
+                step, spots = self.augment_step(i, spots[0], click)
+            elif click.kind == 'essence':
                 step, spots = self.essence_step(i, spots[0])
             elif click.mode == 'directed':
                 step, spots = self.directed_step(i, spots[0], click, first)
@@ -545,7 +608,7 @@ class _Replay:
         return dict(status=status, steps=steps, limits=self.limits(steps))
 
 
-def explain(base, level, goals, held, used, rarity, essence, acquired):
+def explain(base, level, goals, held, used, rarity, essence, acquired, augment_side=None):
     """Click-by-click replay for the plan complete() builds from the same arguments. Mutates nothing."""
     try:
         pin = _pinned()
@@ -555,7 +618,7 @@ def explain(base, level, goals, held, used, rarity, essence, acquired):
         why = _blockers(base, level, goals, held, used, rarity, essence, acquired)
         if why:
             return _unsupported(*why)
-        return _Replay(base, level, goals, held, {s: used.get(s, 0) for s in SIDE}, rarity, essence, acquired, pin).build()
+        return _Replay(base, level, goals, held, {s: used.get(s, 0) for s in SIDE}, rarity, essence, acquired, pin, augment_side=augment_side).build()
     except (KeyError, TypeError, AttributeError, ValueError):
         return _unsupported('The arguments do not have the shapes complete() uses.')
 

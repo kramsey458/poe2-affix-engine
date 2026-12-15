@@ -15,13 +15,14 @@ class TestCraftingModel(unittest.TestCase):
 
     def choices(self,count):
         preset=next(p for p in whole_item.catalogue(self.c)['presets'] if '3 prefixes + 2 suffixes' in p['label'])
-        payload=dict(preset,goals=list(preset['goals']))
+        payload=dict(preset,goals=list(preset['goals']),
+                     owned=dict(rarity='magic',families=['LocalPhysicalDamagePercent','IncreasedAttackSpeed']))
         if count==6:
             payload['goals'].append(dict(family='CriticalStrikeMultiplier',level=44))
         route=whole_item.plan(self.c,payload)['routes'][0]
         model=route['loop']['policies']
         self.assertTrue(model['uses_beta'])
-        self.assertAlmostEqual(model['opening']['pair'],model['opening']['prefix']*model['opening']['suffix'])
+        self.assertIsNone(model['opening'])
         for node in model['nodes']:
             edges=node['keep']+node['retry']
             self.assertEqual(node['total'],node['stop']+sum(e['weight'] for e in edges))
@@ -115,3 +116,52 @@ Implicits: 0
                          [{'Orb of Transmutation':1},{'Orb of Augmentation':1}])
         self.assertAlmostEqual(pair['chance']['hi'],pair['parts']['P']['hi']*pair['parts']['S']['hi'])
         self.assertIsNone(pair['costs']['attempts']['hi'])
+
+    def test_unowned_three_affix_bow_augments_first_before_essence(self):
+        cat=whole_item.catalogue(self.c)
+        bow=next(b['id'] for s in cat['slots'] if s['slot']=='Bows' for b in s['bases'] if b['name']=='Warmonger Bow')
+        payload=dict(slot='Bows',base=bow,ilvl=78,goals=[
+            dict(family='LocalPhysicalDamagePercent',level=60,optional=False),
+            dict(family='PhysicalDamage',level=60,optional=False),
+            dict(family='IncreasedAttackSpeed',level=30,optional=False),
+        ])
+        out=whole_item.plan(self.c,payload)
+        self.assertTrue(any('Starts from a 1-mod magic base' in w for w in out['warnings']))
+        aug_routes=[r for r in out['routes'] if r['title']=='Augment + Greater Essence of Abrasion']
+        self.assertEqual(len(aug_routes),2)
+        for r in aug_routes:
+            self.assertEqual(len(r['outline']['starting_targets']),1)
+            self.assertEqual(r['materials'],{'Orb of Augmentation':1,'Greater Essence of Abrasion':1})
+            self.assertEqual(r['randoms'],1)
+            self.assertEqual(r['replay']['status'],'projection')
+            self.assertEqual([s['action'] for s in r['replay']['steps']],
+                             ['Orb of Augmentation','Greater Essence of Abrasion'])
+            loop=r['loop']
+            self.assertTrue(loop['setup']['single'])
+            self.assertTrue(loop['opening']['after_augment'])
+            self.assertEqual(loop['opening']['after'],{'prefix':2,'suffix':1})
+            node0=loop['nodes'][0]
+            self.assertEqual(node0['action'],'Orb of Augmentation')
+            self.assertEqual(node0['materials'],['Orb of Augmentation'])
+            self.assertEqual(node0['spend']['Orb of Augmentation'],{'lo':1.0,'hi':1.0})
+            self.assertEqual(node0['spend']['Greater Essence of Abrasion'],loop['finish'])
+            self.assertEqual(loop['restarts']['expected']['Greater Essence of Abrasion']['lo'],1.0)
+        # On the suffix-held start, Augmentation rolls the audited prefix pool (exact weights): 1.0 Essence per finish.
+        pref_aug=next(r for r in aug_routes if r['outline']['augment_side']=='P')
+        self.assertEqual(pref_aug['loop']['restarts']['expected']['Greater Essence of Abrasion'],{'lo':1.0,'hi':1.0})
+        self.assertAlmostEqual(pref_aug['loop']['finish']['lo'],pref_aug['loop']['finish']['hi'])
+
+    def test_unowned_two_affix_bow_augments_to_magic_without_regal(self):
+        cat=whole_item.catalogue(self.c)
+        bow=next(b['id'] for s in cat['slots'] if s['slot']=='Bows' for b in s['bases'] if b['name']=='Warmonger Bow')
+        payload=dict(slot='Bows',base=bow,ilvl=78,goals=[
+            dict(family='LocalPhysicalDamagePercent',level=60,optional=False),
+            dict(family='IncreasedAttackSpeed',level=37,optional=False),
+        ])
+        out=whole_item.plan(self.c,payload)
+        self.assertEqual(len(out['routes']),2)
+        for r in out['routes']:
+            self.assertEqual(r['title'],'Augment to 2-mod magic')
+            self.assertEqual(r['materials'],{'Orb of Augmentation':1})
+            self.assertEqual([s['action'] for s in r['replay']['steps']],['Orb of Augmentation'])
+            self.assertEqual(r['replay']['status'],'projection')

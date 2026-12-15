@@ -293,19 +293,28 @@ export function craftingLoop(loop,openingTarget){
     h('p',{class:'fine'},'Starting item already in hand. One failed roll ends this attempt. '+(loop.tier_only?'Tier odds only. Your minimum roll can be harder. ':'')+'Estimates use a conditional model.')));
   if(!loop.acquired && loop.setup){
     const a=loop.setup;
+    const parts=a.parts||[];
     container.append(h('details',{class:'more'},
-      h('summary',null,'Rolling the starting pair · '+chance(a.chance)),
-      h('p',null,'From a fresh normal base every time, model one Transmutation and one Augmentation per attempt. The magic pair needs both hits.'),
-      a.parts.map(x=>stat(tier(x.target)+' · given a '+x.target.side,chance(x.chance))),
-      h('p',{class:'fine'},'Assumes each side uses the ordinary pool and the second roll takes the other side. No drop odds. This policy spends both orbs every time, even on a bad first roll.'),
-      a.attempts && !(a.chance.lo===0&&a.chance.hi===1)?stat('Mean base pairs tried for one start',quantity(a.attempts.attempts)):null,
+      h('summary',null,(a.single?'Rolling the starting modifier · ':'Rolling the starting pair · ')+chance(a.chance)),
+      h('p',null,a.single?
+        'From a fresh normal base every time, model one Orb of Transmutation per attempt.':
+        'From a fresh normal base every time, model one Transmutation and one Augmentation per attempt. The magic pair needs both hits.'),
+      parts.length?parts.map(x=>stat(tier(x.target)+' · given a '+x.target.side,chance(x.chance))):
+        a.given_side?stat('Target tier · given that side',chance(a.given_side)):null,
+      h('p',{class:'fine'},a.single?
+        'Assumes the ordinary pool and a fresh normal base on each attempt. No drop odds.':
+        'Assumes each side uses the ordinary pool and the second roll takes the other side. No drop odds. This policy spends both orbs every time, even on a bad first roll.'),
+      a.attempts && !(a.chance.lo===0&&a.chance.hi===1)?stat(a.single?'Mean bases and Transmutations for one start':'Mean base pairs tried for one start',quantity(a.attempts.attempts)):null,
       loop.from_normal && loop.from_normal.chance.hi<1?stat('Normal base to completed tiers',chance(loop.from_normal.chance)):null,
-      loop.from_normal?.cost && loop.from_normal.chance.hi<1?stat('Mean fresh bases and each opening orb per finish',quantity(loop.from_normal.cost.attempts)):null));
+      loop.from_normal?.cost && loop.from_normal.chance.hi<1?stat(a.single?'Mean fresh bases and Transmutations per finish':'Mean fresh bases and each opening orb per finish',quantity(loop.from_normal.cost.attempts)):null));
   }
   if(loop.opening){
     const e=loop.opening;
     container.append(h('div',{class:'decision-case flow'},h('div',{class:'row'},
-      targetLine(openingTarget||{effect:e.effect,side:e.target.side}),odds('Guaranteed')),currencyLine([e.name]),h('p',{class:'fine'},'Conditional on a legal Essence start. Keep the existing modifiers. The exact values can vary. Confirm the new line before continuing.')));
+      targetLine(openingTarget||{effect:e.effect,side:e.target.side}),odds('Guaranteed')),currencyLine([e.name]),
+      h('p',{class:'fine'},e.after_augment?
+        'Applied after Orb of Augmentation hits. Conditional on a legal Essence start. Keep the existing modifiers. The exact values can vary. Confirm the new line before continuing.':
+        'Conditional on a legal Essence start. Keep the existing modifiers. The exact values can vary. Confirm the new line before continuing.')));
   }
   if(hasDraw){
     const area=h('div',{class:'flow'}),trail=[];

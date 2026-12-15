@@ -63,6 +63,7 @@ class Checkpoints(unittest.TestCase):
 
     def test_no_exalt_at_magic_root(self):
         routes=desktop.api_plan(self.c,self.plan.copy())['routes']
+        self.assertTrue(all(len(r['outline']['starting_targets'])==1 for r in routes if 'outline' in r))
         model=next(r['loop']['post_regal'] for r in routes if r.get('loop',{}).get('post_regal'))
         self.assertTrue(model['links'])
         for policy in model['adaptive']:
@@ -70,6 +71,12 @@ class Checkpoints(unittest.TestCase):
             self.assertIsNone(policy['p'])
             self.assertTrue(policy['roots'])
             self.assertTrue(all(len(x['remaining'])<=2 for x in policy['roots']))
+
+    def test_owned_one_mod_magic_augments_first(self):
+        r=desktop.api_plan(self.c,self.owned('magic',0))['routes'][0]
+        self.assertEqual(r['replay']['steps'][0]['action'],'Orb of Augmentation')
+        self.assertEqual(r['loop']['nodes'][0]['materials'],['Orb of Augmentation'])
+        self.assertIsNone(r['loop']['setup'])
 
     def test_invalid_start_and_lock_all(self):
         for payload in (self.owned('magic',0,1),self.owned('rare',1,1),

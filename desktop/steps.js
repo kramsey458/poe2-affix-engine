@@ -137,15 +137,20 @@ function opening(r){
       goals.length?h('details',{class:'basis'},h('summary',null,'Target tiers already covered'),
         lines(goals.map(m=>required(m,r)))):null);
   }
+  const suffix=goals.length>1?' with both modifiers together.':goals.length===1?' with this modifier.':'.';
   return step(1,lines(goals.length?goals.map(m=>required(m,r)):o.start.map(title)),startOdds(),
-    rule('Find',label[0].toUpperCase()+label.slice(1)+(goals.length>1?' with both modifiers together.':'.'),'hit'),
-    loop?.setup?h('details',{class:'basis'},h('summary',null,'Roll both tiers from normal · '+chance(loop.setup.chance)),
-      currencyLine(['Orb of Transmutation','Orb of Augmentation']),
-      hint('Separate cost per fresh base. This model spends both orbs each attempt. Keep only the pair.')):null);
+    rule('Find',label[0].toUpperCase()+label.slice(1)+suffix,'hit'),
+    loop?.setup?h('details',{class:'basis'},
+      h('summary',null,(loop.setup.single?'Roll this tier from normal · ':'Roll both tiers from normal · ')+chance(loop.setup.chance)),
+      currencyLine(loop.setup.single?['Orb of Transmutation']:['Orb of Transmutation','Orb of Augmentation']),
+      hint(loop.setup.single?
+        'Transmute a fresh normal base (side-conditional chance: '+chance(loop.setup.given_side)+'). Keep this modifier and move to Step 2.':
+        'Separate cost per fresh base. This model spends both orbs each attempt. Keep only the pair.')):null);
 }
 
-function focusRoll(rolls){
-  const current=rolls.lastElementChild;
+function focusRoll(rolls,target){
+  const current=target||rolls.lastElementChild;
+  if(!current)return;
   current.tabIndex=-1;
   current.focus({preventScroll:true});
   current.scrollIntoView({block:'nearest'});
@@ -197,14 +202,119 @@ const sourceRisk=(a,e)=>{
 export function designSteps(r,replan,progress,update){
   const {outline:o,loop}=r;
   const road=h('div',{class:'road'},opening(r));
+  const augBeforeEssence=Boolean(o.via&&(o.augment_side||loop?.opening?.after_augment));
+  const essenceTarget=o.opening_target||loop?.opening?.target;
+  const essenceFloor=r.minimums?.[loop?.opening?.target?.family];
+  const makeEssence=(stepNum,firstText,...extra)=>step(stepNum,
+    essenceTarget?targetLine(essenceTarget,{floor:essenceFloor}):title(o.added),odds('Guaranteed'),
+    before(firstText),currencyLine([o.via]),
+    hit('Keep the starting lines. Check the new rare item.'),
+    rule('Risk','Uses the crafted slot. A low value can miss an exact roll goal.','miss'),...extra);
+  const rollCard=(stepNum,node,choose)=>{
+    const targets=node.sides.flatMap(s=>s.targets);
+    const split=node.sides.length>1;
+    const multi=targets.length>1;
+    const next=node.remaining.filter(t=>!targets.some(x=>x.family===t.family));
+    const single=!split&&!multi&&targets.length===1;
+    const left=node.remaining.length;
+    const group=single?required(targets[0],r):title(multi?'Hit any one of these modifiers':'Hit the required modifier');
+    const picks=single?null:targets.map(t=>pickHit(t,r,node,()=>choose(t)));
+    const basis=multi?'Any target':null;
+    const rate=chance(node.hit);
+    const meaning=basis?(rate.startsWith('≤')?'Any hit · bound':rate==='Odds unknown'?'Any hit chance':'Any hit · model'):null;
+    return step(stepNum,group,odds(rate,meaning),picks,
+      split?hint('Either side can roll. Each row shows the chance given that side.'):null,
+      currencyLine([...node.materials].reverse()),
+      hit((single?'Check the tier and values.':'Select the modifier you rolled to lock it.')+(left>1?' '+(left-1)+' more '+(left===2?'hit':'hits')+' needed.':'')),
+      addRisk(node),
+      next.length?h('div',{class:'later'},hint('Still needed on a later roll'),lines(next.map(t=>required(t,r)))):null,
+      h('div',{class:'branch-actions'},single?action('Lock this hit','lock',()=>choose(targets[0]),'roll-choice confirm-hit'):null,goAgain(replan)));
+  };
+
+  if(augBeforeEssence&&loop?.root!=null){
+    const rolls=h('div',{class:'rolls'});
+    const path=progress.path;
+    const withEssence=node=>{
+      if(!node)return {bill:{[o.via]:1},finish:{lo:1,hi:1}};
+      const bill=node.bill?.[o.via]?node.bill:{[o.via]:1,...(node.bill||{})};
+      const spend=node.spend?(node.spend[o.via]?node.spend:{[o.via]:{lo:1,hi:1},...node.spend}):undefined;
+      const restart=node.restart?{...node.restart,expected:node.restart.expected?.[o.via]?node.restart.expected:{[o.via]:node.restart.attempts,...(node.restart.expected||{})}}:undefined;
+      return {...node,bill,spend,restart};
+    };
+    function draw(id,move=false){
+      if(!path.length)progress.opened=false;
+      const node=id!=null?loop.nodes[id]:null;
+      const locked=path.length>0;
+      const point=!locked?null:progress.opened?
+        {...(node||{bill:{},finish:{lo:1,hi:1}}),step:path.length+1,tierOnly:loop.tier_only}:
+        {...withEssence(node),step:path.length,tierOnly:loop.tier_only};
+      update(point);
+
+      const items=[];
+      let focusTarget=null;
+      if(!path.length){
+        const augCard=rollCard(2,node,target=>{path.push({node,target});progress.opened=false;draw(target.next,true);});
+        const preview=makeEssence(3,'Only apply after Step 2 hits. Check that the crafted slot is free.');
+        items.push(augCard,preview);
+        focusTarget=augCard;
+      }else{
+        const first=path[0];
+        items.push(step(2,required(first.target,r),
+          action('Change hit','rotate',()=>{path.length=0;progress.opened=false;draw(loop.root,true);},'subtle'),
+          currencyLine([...first.node.materials].reverse()),hit('Recorded. Apply the Essence next.')));
+
+        const hasLater=first.target.next!=null;
+        const canUndoLater=path.length>1;
+        const lockLabel=canUndoLater?'Undo Essence and later hits':progress.opened?(hasLater?'Undo Essence hit':'Undo hit'):'Lock Essence hit';
+        const lockBtn=action(lockLabel,progress.opened?'rotate':'lock',()=>{
+          if(canUndoLater){
+            path.length=1;progress.opened=false;draw(first.target.next);
+          }else{
+            progress.opened=!progress.opened;draw(id);
+          }
+          rolls.querySelector('.lock-step')?.focus({preventScroll:true});
+        },'subtle lock-step');
+        const via=makeEssence(3,'Check that the crafted slot is free.',lockBtn);
+        via.classList.toggle('locked-step',progress.opened);
+        items.push(via);
+
+        for(let i=1;i<path.length;i++){
+          const entry=path[i];
+          items.push(step(3+i,required(entry.target,r),
+            action('Change hit','rotate',()=>{path.length=i;draw(entry.node.id,true);},'subtle'),
+            currencyLine([...entry.node.materials].reverse()),hit('Recorded. Check the next roll.')));
+        }
+
+        if(id!=null){
+          const nextCard=rollCard(3+path.length,node,target=>{progress.opened=true;path.push({node,target});draw(target.next,true);});
+          items.push(nextCard);
+          focusTarget=nextCard;
+        }else if(progress.opened){
+          const doneCard=step(3+path.length,title('All target tiers reached'),null,
+            keep('Check exact values before you stop.'),goAgain(replan));
+          items.push(doneCard);
+          focusTarget=doneCard;
+        }else{
+          focusTarget=via;
+        }
+      }
+      rolls.replaceChildren(...items);
+      if(move)focusRoll(rolls,focusTarget);
+    }
+    draw(path.length?path.at(-1).target.next:loop.root);
+    road.append(rolls);
+    return road;
+  }
+
   let number=2;
+  if(augBeforeEssence&&o.random.length){
+    road.append(step(number++,lines(o.random.map(title)),odds(null),hint(o.order.join(' → ')),
+      miss('Stop and check the result.'),goAgain(replan)));
+    road.append(makeEssence(number++,'Only apply after Step 2 hits. Check that the crafted slot is free.'));
+    return road;
+  }
   if(o.via){
-    const t=o.opening_target||loop?.opening?.target;
-    const floor=r.minimums?.[loop?.opening?.target.family];
-    road.append(step(number++,t?targetLine(t,{floor}):title(o.added),odds('Guaranteed'),
-      before('Check that the crafted slot is free.'),currencyLine([o.via]),
-      hit('Keep the starting lines. Check the new rare item.'),
-      rule('Risk','Uses the crafted slot. A low value can miss an exact roll goal.','miss')));
+    road.append(makeEssence(number++,'Check that the crafted slot is free.'));
   }
   if(!o.random.length){
     if(o.via){
@@ -249,25 +359,8 @@ export function designSteps(r,replan,progress,update){
       rolls.append(step(number+path.length,title('All target tiers reached'),null,
         keep('Check exact values before you stop.'),goAgain(replan)));
     }else{
-      const targets=node.sides.flatMap(s=>s.targets);
-      const split=node.sides.length>1;
-      const multi=targets.length>1;
-      const next=node.remaining.filter(t=>!targets.some(x=>x.family===t.family));
       const choose=target=>{if(o.via)progress.opened=true;path.push({node,target});draw(target.next,true);};
-      const single=!split&&!multi&&targets.length===1;
-      const left=node.remaining.length;
-      const group=single?required(targets[0],r):title(multi?'Hit any one of these modifiers':'Hit the required modifier');
-      const picks=single?null:targets.map(t=>pickHit(t,r,node,()=>choose(t)));
-      const basis=multi?'Any target':null;
-      const rate=chance(node.hit);
-      const meaning=basis?(rate.startsWith('≤')?'Any hit · bound':rate==='Odds unknown'?'Any hit chance':'Any hit · model'):null;
-      rolls.append(step(number+path.length,group,odds(rate,meaning),picks,
-        split?hint('Either side can roll. Each row shows the chance given that side.'):null,
-        currencyLine([...node.materials].reverse()),
-        hit((single?'Check the tier and values.':'Select the modifier you rolled to lock it.')+(left>1?' '+(left-1)+' more '+(left===2?'hit':'hits')+' needed.':'')),
-        addRisk(node),
-        next.length?h('div',{class:'later'},hint('Still needed on a later roll'),lines(next.map(t=>required(t,r)))):null,
-        h('div',{class:'branch-actions'},single?action('Lock this hit','lock',()=>choose(targets[0]),'roll-choice confirm-hit'):null,goAgain(replan))));
+      rolls.append(rollCard(number+path.length,node,choose));
     }
     if(move)focusRoll(rolls);
   }

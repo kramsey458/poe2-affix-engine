@@ -163,7 +163,7 @@ class Agreement(Base):
             if click.kind == 'essence':
                 family = e['family']
             else:
-                lands = [click.side] if click.mode == 'directed' else [s for s in rr.SIDE if spot.open(s) > 0]
+                lands = [click.side] if click.mode == 'directed' or click.kind == 'augment' else [s for s in rr.SIDE if spot.open(s) > 0]
                 for s in lands:
                     after = dict(held, **{self.junk(slot, goals, held, s, rng): 1})
                     fits = not whole_item.limits(goals, level, after, used + Counter(s))
@@ -175,12 +175,15 @@ class Agreement(Base):
                 self.assertIn('below the minimum', whole_item.limits(
                     goals, level, dict(held, **{low: goals[low]['level'] - 1}), used + Counter(goals[low]['side'])))
                 self.assertIn('lower tier of a missing family', steps[i]['on_miss'].lower())
-                family = rng.choice([k for k in missing if goals[k]['side'] in lands])
+                family = rng.choice([k for k in missing if goals[k]['side'] in lands
+                                     and not (click.kind == 'augment' and e and k == e['family'])])
             held[family] = goals[family]['level']
             used[goals[family]['side']] += 1
             spot = spot.add(goals[family]['side'], True)
             self.assertIn(spot.occ, steps[i]['after'] + steps[i]['on_hit'], label)
-            again = whole_item.complete(base, level, goals, held, used, 'rare', None, {}, True)
+            next_rarity = 'magic' if click.kind == 'augment' else 'rare'
+            next_e = e if click.kind == 'augment' else None
+            again = whole_item.complete(base, level, goals, held, used, next_rarity, next_e, {}, True)
             rest = total(steps[i + 1:])
             if any(c.mode == 'adaptive' for c, _ in build.trace[i + 1:]):
                 # The fresh route lists plain orbs and names the omens as optional. A replan lists them.
@@ -415,6 +418,34 @@ class Derivation(Base):
         self.assertIn('sources', rr.reconcile(replay, dict(route, links=route['links'] + ['https://poe2db.tw/us/Other']))['limits'][0])
         self.assertEqual(replay['status'], 'projection')
 
+    def test_augment_first_before_essence_and_regal_on_one_mod_magic(self):
+        base, level, slot, goals, ess = self.preset('Physical bow · four')
+        three = {k: goals[k] for k in ('LocalPhysicalDamagePercent', 'PhysicalDamage', 'IncreasedAttackSpeed')}
+        held = {'LocalPhysicalDamagePercent': 60}
+        # 1. Augment + Essence (0 Exalts, 0 Omens)
+        replay, route = self.both(base, level, three, held, Counter('P'), 'magic', ess['PhysicalDamage'], False)
+        self.assertIs(rr.reconcile(replay, route), replay)
+        aug, essence_step = replay['steps']
+        self.assertEqual((aug['action'], essence_step['action']), ('Orb of Augmentation', 'Greater Essence of Abrasion'))
+        self.assertIn('Magic · 1P / 1S. Added suffix from the ordinary pool. Existing line kept.', aug['after'])
+        self.assertIn(rr.HELD, aug['control'])
+        self.assertIn('Magic · 1P / 1S', essence_step['before'])
+        self.assertIn('Rare · 2P / 1S', essence_step['after'])
+        self.assertEqual(route['materials'], {'Orb of Augmentation': 1, 'Greater Essence of Abrasion': 1})
+        # 2. Augment + Regal (no Essence)
+        replay_r, route_r = self.both(base, level, three, held, Counter('P'), 'magic', None, False)
+        self.assertIs(rr.reconcile(replay_r, route_r), replay_r)
+        self.assertEqual([s['action'] for s in replay_r['steps']], ['Orb of Augmentation', 'Regal Orb'])
+        self.assertIn('Magic · 1P / 1S', replay_r['steps'][1]['before'])
+        self.assertEqual(route_r['title'], 'Augment + Regal route')
+        # 3. Augment to 2-mod magic (no Regal needed)
+        two = {k: goals[k] for k in ('LocalPhysicalDamagePercent', 'IncreasedAttackSpeed')}
+        replay_2, route_2 = self.both(base, level, two, held, Counter('P'), 'magic', None, False)
+        self.assertIs(rr.reconcile(replay_2, route_2), replay_2)
+        self.assertEqual([s['action'] for s in replay_2['steps']], ['Orb of Augmentation'])
+        self.assertEqual(route_2['title'], 'Augment to 2-mod magic')
+        self.assertEqual(route_2['materials'], {'Orb of Augmentation': 1})
+
 
 class PinnedRules(Base):
     """Where order_search pins a rule for the click, the replay must branch the way that rule does."""
@@ -431,19 +462,43 @@ class PinnedRules(Base):
                 continue
             base, level, slot, goals = whole_item.choices(self.c, {k: p[k] for k in ('slot', 'base', 'ilvl', 'goals')})
             split = {k: (g['level'],) for k, g in goals.items()}
-            for held in whole_item.starts_for(goals):
+            # Check both 1-mod magic starts (from starts_for) and 2-mod magic pairs (1P + 1S).
+            starts = list(whole_item.starts_for(goals))
+            p_keys = [k for k, v in goals.items() if v['side'] == 'P']
+            s_keys = [k for k, v in goals.items() if v['side'] == 'S']
+            if p_keys and s_keys:
+                starts.append({p_keys[0]: goals[p_keys[0]]['level'], s_keys[0]: goals[s_keys[0]]['level']})
+            for held in starts:
                 used = Counter(goals[k]['side'] for k in held)
                 state = rules.magic_start(self.snap, base['id'], level, list(held.items()))
                 missing = [k for k in goals if k not in held]
                 for e in [None] + list(whole_item.essence_map(self.c, slot, level, goals).values()):
                     replay = rr.explain(base, level, goals, held, used, 'magic', e, False)
-                    action = rules.essence(e['name']) if e else rules.REGAL
-                    ap = rules.apply(self.snap, state, action, split=split)
+                    aug_side = rr._augment_side(goals, missing, {s: used.get(s, 0) for s in rr.SIDE}, 'magic', e)
                     if replay['status'] == 'unsupported':
+                        action = rules.essence(e['name']) if e else rules.REGAL
+                        ap = rules.apply(self.snap, state, action, split=split)
                         self.assertTrue(ap.refusal and ap.refusal.rule == 'family', (p['label'], held, e))
                         checked['refused'] += 1
                         continue
                     step = replay['steps'][0]
+                    if aug_side:
+                        ap = rules.apply(self.snap, state, rules.AUGMENT, split=split)
+                        self.assertIsNone(ap.refusal)
+                        self.assertEqual(ap.evidence.grade in rules.ACCEPT, rr.HELD in step['control'])
+                        self.assertTrue(all(o.state.rarity == 'magic' and o.removed is None for o in ap.outcomes))
+                        self.assertEqual(ap.kind, 'random_addition')
+                        aug_missing = [k for k in missing if goals[k]['side'] == aug_side and (not e or k != e['family'])]
+                        hits = {o.added.side for o in ap.outcomes
+                                if o.added.family in aug_missing and min(o.added.levels) >= goals[o.added.family]['level']}
+                        self.assertEqual(hits, {aug_side})
+                        self.assertIn(f"{rr.SIDE[aug_side]} hit (", step['on_hit'].lower())
+                        for o in ap.outcomes:
+                            self.assertIn(f"{o.state.count('P')}P / {o.state.count('S')}S", step['after'])
+                        checked['augment'] += 1
+                        continue
+                    action = rules.essence(e['name']) if e else rules.REGAL
+                    ap = rules.apply(self.snap, state, action, split=split)
                     self.assertIsNone(ap.refusal)
                     self.assertEqual(ap.evidence.grade in rules.ACCEPT, rr.HELD in step['control'], (e and e['name']))
                     self.assertTrue(all(o.state.rarity == 'rare' and o.removed is None for o in ap.outcomes))
@@ -467,7 +522,7 @@ class PinnedRules(Base):
                     self.assertTrue(low)  # the pinned pool does hold lower tiers of a missing family
                     self.assertIn('lower tier of a missing family', step['on_miss'].lower())
                     checked['regal'] += 1
-        for kind in ('regal', 'essence', 'refused'):
+        for kind in ('augment', 'regal', 'essence', 'refused'):
             self.assertGreater(checked[kind], 0, checked)
 
 

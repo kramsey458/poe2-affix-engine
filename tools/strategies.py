@@ -8,10 +8,21 @@ from fractions import Fraction as Q
 from itertools import permutations,product
 from craft_loop import OMENS, trials
 
-def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions,after_regal=False):
+def compare(c,rows,slot,level,held,used,rarity,essence,goals,acquired,actions,after_regal=False,augment_side=None):
     if (rarity!='rare' and not essence and not after_regal) or not actions:return
     blocked=set(held)
     counts=Counter(used)
+    if augment_side:
+        aug_candidates=[k for k in goals if k not in held and goals[k]['side']==augment_side and (not essence or k!=essence['family'])]
+        if actions and actions[0][0]=='Orb of Augmentation':
+            actions=actions[1:]
+        if not actions:return
+        if len(aug_candidates)==1:
+            k=aug_candidates[0]
+            blocked.add(k)
+            counts[augment_side]+=1
+        elif not after_regal:
+            return
     if essence:
         blocked.add(essence['family'])
         counts[essence['side']]+=1

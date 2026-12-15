@@ -139,17 +139,18 @@ function outlook(r,held,stop,change){
   const changed=adjusted(r).length;
   const loop=r.loop,ledger=r.ledger;
   const pair=r.magic_pair;
-  const fixed=(r.outline?.via&&!r.outline.random.length)||ledger?.finish?.lo===1;
+  const fixed=((r.outline?.via&&!r.outline.random.length&&!r.outline.augment_side&&!loop?.opening?.after_augment&&!(r.randoms>0))||ledger?.finish?.lo===1);
   const setupChance=!loop?.acquired&&loop?.setup?.chance?loop.setup.chance:null;
   const normalChance=!loop?.acquired&&loop?.from_normal?.chance?loop.from_normal.chance:null;
   const rate=pair?pair.chance:loop?.root!=null?loop.finish:ledger?.finish;
   const cost=ledger?.costs;
   const live=loop?.acquired?loop.nodes[loop.root]:null;
   const value=stop?'No spend':fixed?(loop?.acquired?'Guaranteed':'Guaranteed (if legal)'):chance(rate);
-  const normalRate=stop||!setupChance?null:fixed?setupChance:normalChance||setupChance;
-  const normalLine=stop||!setupChance?null:
-    fixed?'From a normal base · '+chance(setupChance):
+  const normalRate=stop||(!setupChance&&!normalChance)?null:fixed?setupChance:normalChance||setupChance;
+  const normalLine=stop||(!setupChance&&!normalChance)?null:
+    fixed&&setupChance?'From a normal base · '+chance(setupChance):
     normalChance?'From a normal base · '+chance(normalChance):
+    loop?.setup?.single?'Start from normal (Transmute) · '+chance(setupChance):
     'Magic start from normal · '+chance(setupChance);
   const explanation=fixed?(loop?.acquired?
     'From your current item. The Essence adds the exact tier (numeric roll inside the tier still varies).':
@@ -172,14 +173,16 @@ function outlook(r,held,stop,change){
     loop?.tier_only?h('p',{class:'ceiling'},'Exact roll odds are unknown.'):null,
     live?h('details',{class:'more'},h('summary',null,'Expected spend from this item'),
       h('p',{class:'fine'},'Until the first miss or completion. No past cost.'),
-      loop.opening?h('p',null,loop.opening.name+' · 1'):null,
+      loop.opening&&!loop.opening.after_augment?h('p',null,loop.opening.name+' · 1'):null,
       dict(live.spend).map(([name,v])=>h('p',null,name+' · '+quantity(v))),
+      loop.opening?.after_augment?h('p',null,loop.opening.name+' · 1 (if Augmentation hits)'):null,
       live.restart&&!(rate?.lo===0&&rate?.hi===1)?h('div',null,
         h('h3',null,'Repeating on identical starts'),
         h('p',{class:'fine'},'Replacement items excluded. ≥ is a lower bound only.'),
         h('p',null,'Mean starts · '+quantity(live.restart.attempts)),
-        loop.opening?h('p',null,loop.opening.name+' · '+quantity(live.restart.attempts)):null,
-        dict(live.restart.expected).map(([name,v])=>h('p',null,name+' · '+quantity(v)))):null):null,
+        loop.opening&&!loop.opening.after_augment?h('p',null,loop.opening.name+' · '+quantity(live.restart.attempts)):null,
+        dict(live.restart.expected).map(([name,v])=>h('p',null,name+' · '+quantity(v))),
+        loop.opening?.after_augment?h('p',null,loop.opening.name+' · only spent on Augmentation hits'):null):null):null,
     cost?h('details',{class:'more'},h('summary',null,'Mean cost until success'),
       dict(cost.expected).map(([name,v])=>h('p',null,name+' · '+quantity(v)))):null,
     ledger&&!cost?h('p',{class:'fine'},'Total cost across retries is unknown.'):null,
@@ -442,7 +445,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
       short.length?h('p',{class:'roll-text'},'Missing '+short.map(([k,n])=>n+' × '+k).join(', ')):null,
       title!=='Reverse'&&!held?action('Check my materials','list',()=>addMaterials(mats.map(([k])=>k),true),'subtle check-stock'):null);
     const caution=adjusted(r).length?'Exact values and starting odds are unknown. Materials exclude retries. Check the item after each step.':generalRisk?r.risk:held?'Experimental order. Use a spare and verify the steps before spending.':
-      stop?'No material spend suggested.':o?.random.length?'Stop at the first miss. Retries and starting items cost extra.':
+      stop?'No material spend suggested.':(o?.random.length||o?.augment_side)?'Stop at the first miss. Retries and starting items cost extra.':
       'Check the starting conditions and exact rolls before spending.';
     const cta=action(policies?'Optimize & compare strategies':analysis?'View crafting loop & odds':held?'Review route notes':'View full recipe',
       policies?'chart':analysis?'dice':'book',()=>{
@@ -474,7 +477,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
       }
       side.replaceChildren(...[outlook(r,held,stop,change),retry,mats.length?supplies:null,
       h('div',{class:'route-tools'},h('div',{class:'advice'},icon('caution'),h('span',null,caution)),cta,
-        copyButton(r,i+1),o&&!held&&!stop&&!o.random.length?action('Continue from my result','rotate',replan,'subtle'):null)].filter(Boolean));
+        copyButton(r,i+1),o&&!held&&!stop&&!o.random.length&&!o.augment_side?action('Continue from my result','rotate',replan,'subtle'):null)].filter(Boolean));
     }
     ready=true;
     refreshSummary();
