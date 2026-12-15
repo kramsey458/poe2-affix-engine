@@ -1,0 +1,205 @@
+"""Finite affix plan. Outcomes are grouped by family only after tier filtering.
+Fractions describe the assumed pool model. Unknown weights and side choice yield bounds.
+"""
+from collections import Counter
+from fractions import Fraction as Q
+from functools import lru_cache
+from math import ceil, log1p
+
+SIDES={'P':'prefix','S':'suffix'}
+OMENS={'P':'Omen of Sinistral Exaltation','S':'Omen of Dextral Exaltation'}
+ZERO=(Q(0),Q(0))
+ONE=(Q(1),Q(1))
+UNKNOWN=(Q(0),Q(1))
+
+
+def bounds(interval):
+    return dict(lo=float(interval[0]),hi=float(interval[1]))
+
+
+def combine(pool, values):
+    """Expectation over arbitrary unknown nonnegative weights and fixed relative known weights."""
+    total=sum(w for _,w in pool if w is not None)
+    fixed=[(values.get(k,ZERO),w) for k,w in pool if w is not None]
+    candidates=[values.get(k,ZERO) for k,w in pool if w is None]
+    if total:
+        candidates.append(tuple(sum((v[i]*w for v,w in fixed),Q(0))/total for i in (0,1)))
+    return envelope(candidates)
+
+
+def envelope(pairs):
+    return (min(p[0] for p in pairs),max(p[1] for p in pairs)) if pairs else UNKNOWN
+
+
+def scale(a,b):
+    return a[0]*b[0],a[1]*b[1]
+
+
+def trials(p,quantile):
+    if not p:return None
+    if p==1:return 1
+    return ceil(log1p(-quantile)/log1p(-float(p)))
+
+
+def estimate(chance, spending):
+    low,high=chance
+    if high==0:return None
+    def ratio(pair):
+        return dict(lo=float(pair[0]/high),hi=float(pair[1]/low) if low else None)
+    return dict(attempts=ratio(ONE), median=[trials(v,.5) for v in (high,low)],
+                p90=[trials(v,.9) for v in (high,low)],
+                expected={k:ratio(pair) for k,pair in spending.items()})
+
+
+def load_pool(c,slot,level):
+    # Only apply weights on a class with a matching snapshot audit.
+    rows=c.execute("""SELECT g.side,g.family,g.level,g.name,g.effect,g.db_raw_untrusted,
+        a.poe2db_raw FROM game_data g LEFT JOIN weight_audit a
+        ON (a.slot,a.side,a.family,a.level)=(g.slot,g.side,g.family,g.level)
+        WHERE g.pool='normal' AND g.slot=? AND g.level<=?""",(slot,level))
+    result=[]
+    for row in rows:
+        side,family,ml,name,effect,raw,audited=row
+        weight=int(raw) if raw and str(raw).isdigit() else None
+        # Outside the two audited classes use the snapshot's raw positive weights
+        # directly by row, never a family-level join that could multiply siblings.
+        if not weight or weight<=1 or (slot in ('Bows','Quivers') and weight!=audited):weight=None
+        result.append((side,family,ml,name,effect,weight))
+    return result
+
+
+def build(rows,slot,level,held,used,rarity,essence,goals,acquired,actions,
+          capacity=None,thresholds=()):
+    """All hit orders for one specified plan. Stop on first miss and replace the start.
+    Decisions depend on the actual state, never a selected item, skill or preset.
+    """
+    cap=capacity or {'P':3,'S':3}
+    locked=set(held)
+    initial=Counter(used)
+    left=tuple(k for k in goals if k not in locked)
+    nodes=[]
+    def target(k):
+        g=goals[k]
+        return dict(family=k,side=SIDES[g['side']],tier=g['name'],rank=g.get('rank'),
+                    effect=g['effect'],level=g['level'])
+    def pool_for(side,blocked,missing):
+        eligible=[];unknown=set()
+        for s,f,ml,n,e,w in rows:
+            if s!=side or any(k in blocked for k in f.split('/')):continue
+            key=f if f in missing and ml>=goals[f]['level'] else None
+            eligible.append((key,w))
+            if w is None:unknown.add(f)
+        return eligible,sorted(unknown)
+    def position(counts):
+        return {SIDES[s]:counts[s] for s in cap}
+    def step_cost(action):
+        material,direction=action
+        return [material]+([OMENS[direction]] if direction else [])
+    start=[target(k) for k in held if k in goals]
+    setup=None
+    if not acquired and rarity=='magic' and len(start)==2 and len({g['side'] for g in start})==2:
+        pair=ONE
+        parts=[]
+        for k in held:
+            pool,unknown=pool_for(goals[k]['side'],(),(k,))
+            hit=combine(pool,{k:ONE})
+            pair=scale(pair,hit)
+            parts.append(dict(target=target(k),chance=bounds(hit),unknown=unknown))
+        setup=dict(parts=parts,chance=bounds(pair),attempts=estimate(pair,{}))
+    opening=None
+    if essence:
+        k=essence['family']
+        left=tuple(x for x in left if x!=k)
+        locked.add(k)
+        initial[essence['side']]+=1
+        opening=dict(name=essence['name'],target=target(k),effect=essence['effect'],after=position(initial))
+    if len(left)!=len(actions):raise ValueError('Action order does not cover the requested modifiers.')
+    @lru_cache(None)
+    def visit(missing):
+        if not missing:return None,ONE,{}
+        index=len(left)-len(missing)
+        taken=set(left)-set(missing)
+        occupied=locked|taken
+        counts=initial+Counter(goals[k]['side'] for k in taken)
+        material,direction=actions[index]
+        sides=[s for s in cap if counts[s]<cap[s] and direction in (s,None)]
+        if not sides:raise ValueError('No open slot for the planned addition.')
+        node=dict(id=len(nodes),step=index+1,action=material,materials=step_cost(actions[index]),
+                  before=position(counts),remaining=[target(k) for k in missing],sides=[])
+        nodes.append(node)
+        suffix_costs=set(m for a in actions[index+1:] for m in step_cost(a))
+        allcost={m:[] for m in suffix_costs}
+        chances=[];hits=[]
+        for s in sides:
+            eligible,unknown=pool_for(s,occupied,missing)
+            wanted=[k for k in missing if goals[k]['side']==s]
+            after=counts.copy();after[s]+=1
+            choices=[];future={};downstream={}
+            for k in wanted:
+                child,prob,cost=visit(tuple(x for x in missing if x!=k))
+                future[k]=prob
+                downstream[k]=cost
+                choices.append(dict(**target(k),chance=bounds(combine(eligible,{k:ONE})),next=child))
+            hits.append(combine(eligible,dict.fromkeys(wanted,ONE)))
+            chances.append(combine(eligible,future))
+            for m in suffix_costs:
+                allcost[m].append(combine(eligible,{k:v.get(m,ZERO) for k,v in downstream.items()}))
+            spare=cap[s]-counts[s]-len(wanted)
+            node['sides'].append(dict(side=SIDES[s],after=position(after),targets=choices,spare=spare,
+                    hit=bounds(hits[-1]),pool=len(eligible),unknown=unknown,
+                    known_weight=sum(w or 0 for _,w in eligible),hit_weight=sum(w or 0 for k,w in eligible if k)))
+        node['hit']=bounds(envelope(hits))
+        chance=envelope(chances)
+        node['finish']=bounds(chance)
+        costs={m:envelope(v) for m,v in allcost.items()}
+        for m in node['materials']:
+            costs[m]=tuple(x+1 for x in costs.get(m,ZERO))
+        return node['id'],chance,costs
+
+    root,prob,costs=visit(left)
+    if essence:costs[essence['name']]=ONE
+    # A threshold inside a tier or an unaudited distribution cannot be promoted to a roll probability.
+    restricted=bool(thresholds)
+    report=dict(slot=slot,ilvl=level,patch='1.0.0b',capacity=cap,acquired=acquired,start=start,
+                opening=opening,root=root,nodes=nodes,setup=setup if not restricted else None,
+                tier_only=restricted,finish=bounds(prob),restarts=estimate(prob,costs) if not restricted and not acquired else None)
+    if setup and not restricted:
+        report['from_normal']=dict(chance=bounds(scale(pair,prob)),cost=estimate(scale(pair,prob),{}))
+    # Counterfactuals start at this same rare state, with exactly this opening.
+    # They require side control whenever the wrong side still has room. Each
+    # policy is recomputed from its own occupied families and remaining slots.
+    if left and (rarity=='rare' or essence) and not restricted:
+        families={}
+        for side,f,*_ in rows:
+            families.setdefault(f,set()).add(side)
+        if all(len(sides)==1 and '/' not in k for k,sides in families.items()):
+            @lru_cache(None)
+            def policy(side,wanted,extra,allow_spare):
+                if not wanted:return ONE
+                room=cap[side]-initial[side]-len(extra)
+                if room<len(wanted):return ZERO
+                blocked=locked|set(extra)
+                future={}
+                eligible=[]
+                for s,f,ml,n,e,w in rows:
+                    if s!=side or f in blocked:continue
+                    good=f in wanted and ml>=goals[f]['level']
+                    # An unrelated roll is tolerable only when the side has room.
+                    follow=good or (allow_spare and f not in wanted and room>len(wanted))
+                    eligible.append((f if follow else None,w))
+                    if follow and f not in future:
+                        future[f]=policy(side,tuple(x for x in wanted if x!=f),
+                                         tuple(sorted((*extra,f))),allow_spare)
+                return combine(eligible,future)
+            def strategy(req,extra):
+                ans=ONE
+                for side in cap:
+                    keys=tuple(x for x in req if goals[x]['side']==side)
+                    ans=scale(ans,policy(side,keys,(),extra))
+                return bounds(ans)
+            report['compare']=[dict(goal=target(k),finish=strategy(tuple(x for x in left if x!=k),False))
+                               for k in left]
+            report['controlled']=strategy(left,False)
+            if any(0<sum(goals[k]['side']==s for k in left)<cap[s]-initial[s] for s in cap):
+                report['use_spares']=strategy(left,True)
+    return report

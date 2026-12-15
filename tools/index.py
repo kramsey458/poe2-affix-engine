@@ -1,6 +1,7 @@
 import csv, json, pathlib
 from pathlib import Path
 rows=list(csv.DictReader(open('data/mods.csv',encoding='utf-8-sig')))
+rows.extend(csv.DictReader(open('data/expanded-mods.csv',encoding='utf-8-sig')))
 data=[[x[k] for k in ['class','pool','side','level','effect','name','group','tags']] for x in rows]
 page=r"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ice Shot · SSF affix index</title>
 <style>body{background:#0c1820;color:#eff8fb;font:16px/1.5 system-ui;margin:3vw auto;padding:0 3%;max-width:1240px}h1{font:2.3rem Georgia;margin:8px 0}a,strong,#count{color:#8de7dd}small,td:last-child,p{color:#bdcdd4}small{letter-spacing:.09em}label{display:grid;font-size:14px;gap:5px}section{display:flex;gap:14px;flex-wrap:wrap}input,select{font:inherit;color:white;background:#182e3d;border:1px solid #527686;border-radius:5px;padding:9px}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:10px 9px;border-bottom:1px solid #294351;vertical-align:top}th{color:#ffcf88;background:#172935;position:sticky;top:0}tr:hover{background:#193442}#count{margin:18px 0}#grid{overflow:auto;max-height:64vh}td:nth-child(2){font-variant-numeric:tabular-nums}td:last-child{overflow-wrap:anywhere;max-width:26em;font-size:14px}</style>

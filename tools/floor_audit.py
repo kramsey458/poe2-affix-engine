@@ -7,7 +7,9 @@ RULE_URL = 'https://poe2db.tw/us/Minimum_Modifier_Level'
 MARK_URL = 'https://poe2db.tw/us/Forgemarks'
 
 def mark_class(slot):
-    if slot=='Bows': return 'weapon'
+    if not slot:return None
+    from base_pools import slots
+    if slot=='Bows' or slots().get(slot,{}).get('kind')=='weapon': return 'weapon'
     if slot in ('Amulets','Rings','Quivers','Belts'): return slot[:-1].lower()
     if slot.startswith(('Gloves_','Boots_','Helmets_','Body_Armours_')): return 'armour'
     return None

@@ -32,7 +32,7 @@ def rebuild(c):
         table(table_name, ",".join(keys), ([row[k] for k in keys] for row in data))
 
     c.execute("BEGIN")
-    table("game_data", "slot,pool,side,family,level INTEGER,db_raw_untrusted,name,effect,tags,source", csvrows("mods.csv"))
+    table("game_data", "slot,pool,side,family,level INTEGER,db_raw_untrusted,name,effect,tags,source", csvrows("mods.csv")+csvrows("expanded-mods.csv"))
     table("recipes", "id,slot,rarity,prefixes INTEGER,suffixes INTEGER,conditions,materials,steps,outcome,recovery,evidence,sources", load("recipes.json"))
     table("compared", "slot,side,family,level INTEGER,name,effect,mod_id,model_weight REAL,rolls,db_raw_untrusted,source", csvrows("bow-quiver-audit.csv"))
     table("weight_audit", "slot,side,family,level INTEGER,beta_id,coe_main REAL,coe_beta REAL,poe2db_raw REAL,status", csvrows("weight-audit.csv"))

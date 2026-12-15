@@ -31,6 +31,9 @@ ASSET_DIR = Path(__file__).resolve().parents[1] / 'desktop'
 ASSETS = {
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/app.css': ('app.css', 'text/css; charset=utf-8'),
+    '/base-picker.js': ('base-picker.js', 'text/javascript; charset=utf-8'),
+    '/base-picker.css': ('base-picker.css', 'text/css; charset=utf-8'),
+    '/decisions.js': ('decisions.js', 'text/javascript; charset=utf-8'),
     '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
     '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
     '/art.js': ('art.js', 'text/javascript; charset=utf-8'),
@@ -265,7 +268,15 @@ def api_compare(c, payload):
 
 
 def api_catalog(c, _):
-    return whole_item.catalogue(c)
+    from roll_targets import controls
+    cat=whole_item.catalogue(c)
+    for slot in cat['slots']:
+        for family in slot['families']:
+            for tier in family['tiers']:
+                limits=controls(tier,family['tiers'])
+                if limits:
+                    tier['controls']=limits
+    return cat
 
 
 def api_plan(c, payload):
@@ -277,7 +288,7 @@ def api_plan(c, payload):
         base, level, slot, goals = whole_item.choices(c, payload)
         if not payload.get('current'):
             result['bases'] = base_tradeoffs.compare(c, payload)
-            if base['verified']:
+            if base['verified'] and whole_item.mark_class(slot['slot']) and slot['slot'] not in whole_item.pools.slots():
                 result['forge'] = forge_compare.compare(c, slot['slot'], level, goals)
         return result
     except ValueError as err:

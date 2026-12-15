@@ -3,6 +3,7 @@ import re
 from contextlib import closing
 from pathlib import Path
 
+import base_pools as pools
 from floor_audit import evidence, mark_class
 from reverse import lookup, parse
 from starts import connect, snapshot
@@ -14,7 +15,7 @@ HEADER = re.compile(r"^(?:Item Class|Rarity|Item Level|Quality|Sockets|LevelReq|
                     r"Strength|Dexterity|Intelligence|Level|Str|Dex|Int|Unique ID|Implicits|"
                     # Path of Building export fields
                     r"Crafted|Prefix|Suffix|Variant|Selected Variant|Selected Alt Variant|Has Alt Variant|"
-                    r"Has Variants|Catalyst|CatalystQuality|League|Source|Note|ArmourData|Radius|Limited to|"
+                    r"Has Variants|Catalyst|CatalystQuality|League|Source|Note|ArmourData|Radius|Limited to|Runic Ward|Base Type Id|"
                     r"Charm Slots|Stack Size|Requires Class|Base Percentile|"
                     r"(?:Armour|Evasion|EnergyShield|Ward)BasePercentile):",re.I)
 # str.splitlines would also cut at these. A stat cut in two must never read as two stats.
@@ -28,6 +29,8 @@ ARMOUR = {'Helmet':'Helmets','Body Armour':'Body_Armours','Gloves':'Gloves','Boo
 DEFENCE = {'Evasion':'dex','Energy Shield':'int','Evasion/Energy Shield':'dex_int'}
 
 def equipment_slot(base):
+    extra=pools.equipment().get(base['base_id'])
+    if extra and extra['slot'] in pools.slots():return extra['slot']
     category=base['category']
     if category in ARMOUR and base['subtype'] in DEFENCE:
         return ARMOUR[category]+'_'+DEFENCE[base['subtype']]
@@ -59,6 +62,14 @@ def base_info(c, names, base_id, classes=()):
         candidate=r['name'].casefold()
         if candidate in name and re.search(r'(?<!\w)'+re.escape(candidate)+r'(?!\w)',name):
             found.append(dict(r))
+    existing={r['base_id'] for r in found}
+    for key,b in pools.equipment().items():
+        if key in existing or b['slot'] not in pools.slots():continue
+        candidate=b['name'].casefold()
+        if candidate and candidate in name and re.search(r'(?<!\w)'+re.escape(candidate)+r'(?!\w)',name):
+            found.append(dict(base_id=key,name=b['name'],category=b['item_class'],subtype='',
+                status=b['status'],db_drop_level=b['drop_level'],db_aps=None,db_crit=None,db_phys=None,
+                db_implicit=' / '.join(b['implicit_text']),db_page=pools.slots()[b['slot']]['url']))
     exact=[r for r in found if r['name'].casefold()==name]
     if exact: found=exact
     elif found:
@@ -70,7 +81,11 @@ def base_info(c, names, base_id, classes=()):
         if narrowed: found=narrowed
     if not found: raise ValueError('Unrecognized or conflicting base. Include the base name in the header.')
     if len(found)>1: raise ValueError('Ambiguous base. Supply a metadata ID from '+', '.join(r['base_id'] for r in found))
-    return found[0]
+    b=found[0]
+    extra=pools.equipment().get(b['base_id'])
+    if extra and b['status'] is None:
+        b.update(status=extra['status'],db_drop_level=extra['drop_level'],db_implicit=' / '.join(extra['implicit_text']))
+    return b
 
 def magic_name_ok(c,slot,name,base):
     """A magic name is [one prefix name] base [one suffix name]. Anything else is not trusted."""
@@ -83,11 +98,31 @@ def magic_name_ok(c,slot,name,base):
     after=' '.join(name.casefold()[m.end():].split())
     return (not before or before in known['P']) and (not after or after in known['S'])
 
-def rune_ok(c,slot,text):
+def rune_ok(c,slot,text,names=()):
     """A rune line is trusted only as a whole number of copies of one socketable record of this class."""
+    bonded=bool(re.match(r'^Bonded: *',text,re.I))
+    text=re.sub(r'^Bonded: *','',text,flags=re.I)
+    text=re.sub(r'fire an additional Arrow$', 'fire 1 additional Arrows',text,flags=re.I)
     shape,values=parse(text)
     if any(x!=y for x,y in values): return False
+    # Sum different grades only when the export identifies the exact runes.
+    if 1<len(names)<=6:
+        parts=[]
+        for name in names:
+            options=[parse(r[0]) for r in c.execute("SELECT DISTINCT effect FROM game_data WHERE slot=? AND pool=? AND name=?",(slot,'bonded' if bonded else 'socketable',name)) if r[0]]
+            relevant=[v for k,v in options if k==shape]
+            if len(relevant)>1:break
+            if relevant:parts.append(relevant[0])
+        else:
+            if parts and all(sum(lo for lo,hi in group)<=v<=sum(hi for lo,hi in group)
+                             for group,(v,_) in zip(zip(*parts),values)):return True
     for (effect,) in c.execute("select distinct effect from game_data where slot=? and pool in ('socketable','bonded')",(slot,)):
+        if bonded:
+            # Multi-line bonded records are joined without a space by the original export.
+            pieces=re.split(r'(?<=[a-zA-Z])(?=[+]\d)',effect or '')
+            if len(pieces)>1 and any(implicit_matches(part,text) or
+                    any(implicit_matches(re.sub(r'\d+',lambda m:str(int(m[0])*copies),part),text)
+                        for copies in range(2,7)) for part in pieces):return True
         actual,bounds=parse(effect or '')
         if actual!=shape or len(bounds)!=len(values): continue
         for copies in range(1,7):
@@ -106,11 +141,17 @@ def source_flags(line):
     return line,sorted(tags)
 
 def implicit_matches(template, text):
+    text=re.sub(r'^Has 1 Charm Slot$', 'Has 1 Charm Slots',text,flags=re.I)
+    text=re.sub(r'^Grants 1 additional Skill Slot$', 'Grants 1 additional Skill Slots',text,flags=re.I)
+    text=re.sub(r'(?i)Pierce 1 additional target$', 'Pierce 1 additional targets',text)
+    if template.startswith('Grants Skill: '):
+        text=re.sub(r'^Grants Skill: Level [0-9]+ ', 'Grants Skill: ',text)
+    template=re.sub(r' local weapon implicit hidden .*$', '', template)
     shape,bounds=parse(template)
     actual,values=parse(text)
     whole=lambda n:n==n.to_integral_value()
     return (shape==actual and len(values)==len(bounds)
-            and all(lo<=x<=hi and x==y and (whole(x) or not (whole(lo) and whole(hi)))
+            and all(lo<=x<=hi and x==y and (whole(x) or (shape=="# life regeneration per second" and whole(x*10)) or not (whole(lo) and whole(hi)))
                     for (lo,hi),(x,y) in zip(bounds,values)))
 
 
@@ -118,7 +159,10 @@ def base_boundary(base,rows):
     if base['status']!='ordinary':return False
     expected=base['db_implicit'].split(' / ') if base['db_implicit'] else []
     actual=[r['text'] for r in rows if r['kind']=='separate' and 'rune' not in r['tags'] and 'enchant' not in r['tags']]
-    return len(expected)==len(actual) and all(implicit_matches(t,x) for t,x in zip(expected,actual))
+    # Multi-implicit belts export the native stat and charm slots in either order.
+    from itertools import permutations
+    return len(expected)==len(actual) and len(actual)<=5 and any(
+        all(implicit_matches(t,x) for t,x in zip(expected,order)) for order in permutations(actual))
 
 
 def read_item(c,text,base_id=None):
@@ -141,7 +185,9 @@ def read_item(c,text,base_id=None):
     # Name lines are whatever the header holds besides fields and state markers. PoB puts
     # Unique ID, Quality and its crafting fields between the base name and Item Level.
     names=[s for s in lines[:end] if not HEADER.match(s) and not marker(s)]
-    b=base_info(c,names,base_id,classes)
+    ids=[s.split(':',1)[1].strip() for s in lines if s.lower().startswith('base type id:')]
+    if len(ids)>1 or (ids and base_id and base_id!=ids[0]):raise ValueError('Conflicting base IDs.')
+    b=base_info(c,names,ids[0] if ids else base_id,classes)
     slot=equipment_slot(b)
     if len(names)>2: raise ValueError('Too many name lines in the item header.')
     if rarity[0]!='magic' and names[-1].casefold()!=b['name'].casefold():
@@ -173,6 +219,7 @@ def read_item(c,text,base_id=None):
         start=next(i for i,s in enumerate(lines) if s.lower().startswith('implicits:'))
     if start<level_index:
         raise ValueError('Expected the implicit count after the item level.')
+    runes=[s.split(':',1)[1].strip() for s in lines if s.lower().startswith('rune:')]
     rows=[]
     remaining=implicit_count or 0
     loose=[s for s in lines[end:start] if not (HEADER.match(s) or separator(s) or marker(s))]
@@ -200,9 +247,9 @@ def read_item(c,text,base_id=None):
         if set(tags)-TAGS: unsafe.append('Unknown source annotation. Keep this item out of automated plans.')
         if any(k in tags for k in ('implicit','enchant','rune')):
             if 'implicit' not in tags or set(tags)-{'enchant','rune','implicit'}: boundary=False
-            if 'enchant' in tags:
+            if 'enchant' in tags and 'rune' not in tags and not (slot=='Amulets' and line.startswith('Allocates ')):
                 unsafe.append('Enchant line present. Its origin is not modelled. Structural reconstruction held.')
-            elif 'rune' in tags and not rune_ok(c,slot,line):
+            elif 'rune' in tags and not rune_ok(c,slot,line,runes):
                 unsafe.append('A rune line matches no socketable effect recorded for this class. Structural reconstruction held.')
             rows.append(dict(text=line,tags=tags,matches=[],kind='separate'))
             continue

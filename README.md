@@ -4,6 +4,16 @@ A research engine for crafting in Path of Exile 2, starting with **Solo Self-Fou
 
 **Research snapshot · Conquerors · 1.0.0b · 14 December 2026.** The catalogue and lookup tools are usable offline. All 14 recipe candidates are on hold. Read the [review ledger](review.md) before spending currency. No full-item success rate or DPS upgrade is certified.
 
+## Try the development workbench
+
+Run `python tools/build.py` and then `python tools/desktop.py`. Open [the local workbench](http://127.0.0.1:8765/).
+
+* **Recreate an item** accepts an English item or a Path of Building character export. Choose a rare or magic item to inspect alternative tier readings, source tags, possible order, and unresolved steps. A PoB export is unpacked in the browser. A finished item cannot reveal its actual click history.
+* **Design an item** lets you choose a base, level and one to six targets. For an example, load the physical bow with three prefixes and two suffixes. Open **View crafting loop & odds** to step through hits. In **Compare orbs, roll order and recovery**, compare spending on the same starting item.
+* **Continue a craft** checks the item against the current design. Keep the original if a restart is suggested.
+
+Read [how probabilities and experiments work](CraftingModel.md) before using estimates. See [equipment coverage](ExpandedPools.md), [roll limits](RollTargets.md) and [action replay](RouteReplay.md). This is a development branch. A modelled hit, a reading and a verified craft are separate claims.
+
 ## [First release · Scope and acceptance criteria](FIRST_RELEASE.md)
 
 The first release must solve complete item goals. A player should be able to reconstruct a finished item, plan three to six affixes together, compare SSF costs and recover after a miss. The same rules must work across builds and produce at least one useful independently derived strategy that survives review.

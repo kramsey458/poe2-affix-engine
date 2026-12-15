@@ -262,7 +262,8 @@ class TestAffixFit(unittest.TestCase):
             r = self.bow(58, lines)
             self.assertEqual((r['status'], r['explanations']), ('unsupported', []), lines)
             self.assertTrue(r['warnings'])
-        r = fit(self.c, 'Crossbows', 58, KEY)
+        self.assertEqual(fit(self.c, 'Crossbows', 58, KEY)['status'],'matched')
+        r = fit(self.c, 'NonexistentPool', 58, KEY)
         self.assertEqual(r['status'], 'unsupported')
         self.assertIn('Bows', r['warnings'][0])
 

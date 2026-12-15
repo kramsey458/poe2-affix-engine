@@ -47,9 +47,9 @@ class BaseTradeoffs(unittest.TestCase):
     def test_other_attribute_pool_is_reported_separately(self):
         r=t.compare(self.c,self.preset('Boots_dex'))
         other=[x for x in r['routes'] if x['kind']=='other_pool']
-        self.assertEqual({x['title'].split(' · ')[1] for x in other},{'Boots_dex_int','Boots_int'})
+        self.assertEqual({x['title'].split(' · ')[1] for x in other},{'Boots_dex_int','Boots_int','Boots_str','Boots_str_int','Boots_str_dex'})
         self.assertTrue(all(x['excludes']==[] for x in other))
-        self.assertTrue(any('Boots_str' in w for w in r['warnings']))
+        self.assertFalse(any('Boots_str' in w for w in r['warnings']))
 
     def test_family_missing_from_other_pool_is_excluded(self):
         mine={f['family'] for f in self.slot('Boots_dex')['families']}

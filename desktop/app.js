@@ -25,7 +25,7 @@ menu.onclick = () => {
 };
 const instructions = [
   ['Choose an item','Start with an example or change the base. Item level is the number printed on the item, separate from the character level needed to equip it.'],
-  ['Choose your modifiers','Click a stat to change its minimum tier or make it optional. Each prefix and suffix uses a slot. Choose three to six modifiers.'],
+  ['Choose your modifiers','Click a stat to change its minimum tier or make it optional. Each prefix and suffix uses a slot. Choose one to six modifiers within the slot limits.'],
   ['Read a plan','Check what must already be on the item. Look for the random steps. The material list assumes each roll succeeds.'],
   ['After a miss','Use Continue a craft to keep the same target and paste the actual result. If a step is uncertain, keep your item and check the evidence first.']
 ];

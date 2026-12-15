@@ -71,5 +71,18 @@
       "FireResistance": 60,
       "ColdResistance": 60
     }
+  ],
+  [
+    "Physical bow · 3 prefixes + 2 suffixes · T3 or better",
+    "Bows",
+    "Warmonger Bow",
+    88,
+    {
+      "LocalPhysicalDamagePercent": 60,
+      "PhysicalDamage": 60,
+      "LocalIncreasedPhysicalDamagePercentAndAccuracyRating": 65,
+      "IncreasedAttackSpeed": 22,
+      "IncreaseSocketedGemLevel": 36
+    }
   ]
 ]
