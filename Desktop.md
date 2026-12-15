@@ -16,9 +16,18 @@ It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python t
 
 ## Find your way around
 
-Choose a task from the sidebar or open **Menu** on a small screen. In **Design an item**, use **Change base** for the item type, base and item level. Click a modifier to change its tier or make it optional. The plan updates automatically. **Load example** replaces the shared target and clears any pasted work in progress. **Compare all routes** changes which plan you are reading.
+Choose **Design**, **Recreate**, **Continue**, or **Upgrade** in the top navigation. **Tools** opens the item reader, modifier browser and bow comparison. On a small screen open **Menu**. Your pasted text and choices are local to this page and clear on reload.
 
-**View full recipe** opens the starting requirements, materials, risks, action order and sources. Check the risks before spending. Expensive starting items and rare rolls can make a short route impractical. **Continue from my result** keeps your target so you can paste the actual outcome.
+### Recreate a more attainable item
+
+1. Paste the English item text or a Path of Building export into **Recreate**. Pick the correct reading when the same values fit more than one tier. Check the advanced tooltip before choosing.
+2. In a supported crafting order, choose **Aim for** on the step you want to change. The default matches the pasted tier exactly. A minimum of T4 accepts eligible T1, T2, T3 and T4 in that same modifier family, on that side, with the same stat wording. A T4 hybrid still needs both of its stats. The exact values inside a tier can vary.
+3. Compare the revised target, materials and odds with the original. **Original or better** accepts stronger ordinary tiers. **Lower all by 1** steps down to the next available options. **Reset exact** restores the pasted targets. When a matching Essence grade exists, its currency and fixed effect change together. A fixed source has no interchangeable tier in this plan.
+4. Select the actual tier under **I rolled** for the displayed modifier, or **On my base** for a starting requirement. A lower roll can still meet your chosen minimum. A different family, source, or side cannot pass just because its tier is high. Stop and reassess any other outcome. These controls record your choice and do not read the game.
+
+A suggested change compares the total accepted weight for one additional tier of flexibility on each eligible random step. The largest ratio is shown. It measures the change on that step with the same earlier modifier families. It does not optimize across all starting items or recipes, model the price of finding the start, or establish in-game rates. A bound stays a bound. If the chance of getting a prefix is unknown, the chance given a prefix is only part of the calculation.
+
+The editor covers complete source orders on ordinary equipment and clean magic flasks and charms with identifiable tiers. A Well choice can have adjustable tier requirements even when its reveal odds are unknown. Incomplete readings, locked items, unsupported fracture sequences and special effects without a tier ladder keep their limits. Switching the target never changes the original item text or moves the modifier to a different step.
 
 ## What it shows
 
@@ -29,11 +38,11 @@ Choose a task from the sidebar or open **Menu** on a small screen. In **Design a
 | Browse modifiers | available | one parameterized query on `game_data`, ordinary pool only |
 | Planner | prototype | [Complete targets](tools/whole_item.py), [source replay](tools/recipe_backwards.py) and [SSF bow comparisons](tools/progression.py) |
 
-The sidebar shows the local patch. Open **Research preview** for the snapshot date, review status and catalogue size. If the local patch data cannot be verified, the workbench pauses planning.
+The top bar shows the local patch. Open the patch information for the snapshot date, review status and catalogue size. If the local patch data cannot be verified, the workbench pauses planning.
 
 ### Planner
 
-- **Design an item** accepts three to six ordinary affix families and minimum tiers. Mark an affix optional and choose **Skip optional modifiers** to compare a shorter target when a fallback exists. A magic item may already satisfy the required modifiers. The starting lines must exist together. Materials cover a single attempt from that start. Stop and replan on a miss. Side control leaves the family, tier and roll uncertain.
+- **Design an item** accepts one to six ordinary affix families and minimum tiers. Mark an affix optional and choose **Skip optional modifiers** to compare a shorter target when a fallback exists. A magic item may already satisfy the required modifiers. The starting lines must exist together. Materials cover a single attempt from that start. Stop and replan on a miss. Side control leaves the family, tier and roll uncertain.
 - **Continue a craft** reuses the objective. The plan shows the actual modifier values you pasted if it can read them. Match the base and actual item level and paste a complete English game tooltip with separators and explicit implicit tags, or PoB item text with an accurate Implicits count. Use the bow sample to see the impact of an unwanted suffix. Expand **Try a quiver before and after a Regal** and switch between the hit and miss to see why preserving a sole removable prefix changes the next decision. These are synthetic states. Ambiguous tiers, special items and many unusual tags can stop the planner.
 - **Recreate an item** accepts ordinary bow or quiver tooltips and English PoB text. Preserve the crafted tag when available. Partial reconstructions leave specific lines outstanding. A tier substitute may have a different source or roll.
 - **Upgrade my bow** accepts the displayed bow damage and attack speed. Set the actual item level available separately from the map tier. Comparisons cover the modeled weapon contribution only. Stock is optional. A route can require materials you do not own.

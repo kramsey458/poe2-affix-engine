@@ -557,14 +557,21 @@ def read_start(c,text,base,ilvl,slot,goals,reading=None,actual=None):
     lines=assignments.pop()
     return (item['rarity'],{k:n for k,n,s in lines},Counter(s for k,n,s in lines)), bool(special)
 
-def reverse_item(c,text):
+def reverse_item(c,text,adjust=None):
+    from reverse_tiers import customize
+    return customize(c,_reverse_item(c,text),adjust)
+
+
+def _reverse_item(c,text):
     """Keep origin and tier distinct. Only substitute sources in editable alternatives."""
     import source_plan
     from target_import import derive
     import utility_items
     utility=utility_items.derive(c,text,with_odds=True)
     if utility is not None:
+        from reverse_tiers import utility_targets
         utility['utility']=True
+        utility_targets(c,text,utility)
         return utility
     normalized=clipboard_text(text)
     if not re.search(r'(?im)^\s*rarity:\s*(?:magic|rare)\s*$',normalized):

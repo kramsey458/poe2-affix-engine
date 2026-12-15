@@ -300,9 +300,11 @@ def api_plan(c, payload):
 
 def api_reverse(c, payload):
     checked_snapshot()
-    fields(payload, {'text'})
+    fields(payload, {'text','adjust'})
     try:
-        return whole_item.reverse_item(c, text_field(payload, 'text', 24000, required=True))
+        if 'adjust' in payload and not isinstance(payload['adjust'],dict):
+            raise ValueError('Choose a reading and its minimum tiers.')
+        return whole_item.reverse_item(c, text_field(payload, 'text', 24000, required=True), payload.get('adjust'))
     except ValueError as err:
         raise Refused(422, str(err))
 

@@ -3,6 +3,13 @@ from collections import Counter
 from craft_loop import Q,ONE,ZERO,UNKNOWN,combine,scale,bounds,estimate,load_pool
 from base_pools import excludes
 
+def accepts(mod,row):
+    # Compare full tier identities. A family may contain different stats at the same level.
+    if row[:2] != (mod['side'],mod['family']):
+        return False
+    return any(row[2:5]==(t['level'],t['name'],t['effect']) for t in mod.get('accepted',[mod]))
+
+
 class Ledger:
     def __init__(self,c,data):
         self.rows=[x for x in load_pool(c,data['slot'],data['level']) if x[:4] not in excludes(data['base_id'])]
@@ -28,7 +35,7 @@ class Ledger:
                                cumulative=bounds(self.prob),given_side=bounds(side) if side else None))
 
     def roll(self,idx,costs,mod,directed):
-        """One named tier, excluding stronger alternatives. Per-value rolls stay unknown."""
+        """One named tier or a validated set on the same side and family. Per-value rolls stay unknown."""
         target=mod.get('family')
         if not target or self.spare:
             self.add(idx,costs,'Unspecified disposable family changes the remaining pool.')
@@ -36,13 +43,13 @@ class Ledger:
             eligible=[]
             for s,f,l,n,e,w in self.rows:
                 if s!=mod['side'] or self.locked.intersection(f.split('/')):continue
-                hit=(f,l,n,e)==(target,mod['level'],mod['name'],mod['effect'])
+                hit=accepts(mod,(s,f,l,n,e))
                 eligible.append((hit,w))
             if not any(k for k,w in eligible):
                 self.add(idx,costs,'No exact ordinary tier weight for this source.')
             else:
                 chance=combine(eligible,{True:ONE})
-                description='Named tier in the remaining '+('prefix' if mod['side']=='P' else 'suffix')+' pool.'
+                description=('Accepted tiers' if mod.get('minimum') else 'Named tier')+' in the remaining '+('prefix' if mod['side']=='P' else 'suffix')+' pool.'
                 if not directed:description+=' The chance of selecting that side is unknown.'
                 self.add(idx,costs,description,chance if directed else (Q(0),chance[1]),None if directed else chance)
         self.hold(mod)
@@ -58,22 +65,14 @@ def magic_pair(c,slot,level,base_id,mods):
     eligible=[r for r in load_pool(c,slot,level) if r[:4] not in excludes(base_id)]
     parts={}
     for m in mods:
-        target=tuple(m[k] for k in ('side','family','level','name','effect'))
-        if not any(r[:5]==target for r in eligible):return
-        parts[m['side']]=combine([(r[:5]==target,r[-1]) for r in eligible if r[0]==m['side']],{True:ONE})
+        if not any(accepts(m,r) for r in eligible):return
+        parts[m['side']]=combine([(accepts(m,r),r[-1]) for r in eligible if r[0]==m['side']],{True:ONE})
     pair=scale(parts['P'],parts['S'])
     reach=(min(p[0] for p in parts.values()),max(p[1] for p in parts.values()))
     if pair==UNKNOWN:
-        # No defensible point odds. An equal-row calculation is a separate sensitivity check.
-        sample={}
-        for m in mods:
-            pool=[r for r in eligible if r[0]==m['side']]
-            if any(r[-1] is not None for r in pool):return
-            target=tuple(m[k] for k in ('side','family','level','name','effect'))
-            sample[m['side']]=Q(sum(r[:5]==target for r in pool),len(pool))
-        return dict(uniform=True,parts={s:bounds((v,v)) for s,v in sample.items()},
-                    chance=None,rows={s:int(1/v) for s,v in sample.items()},
-                    example=float(sample['P']*sample['S']))
+        # Keep the usable step checks. Equal row counts are not hit probabilities.
+        return dict(parts={s:bounds(v) for s,v in parts.items()},chance=bounds(pair),
+                    reach=bounds(reach),costs=None)
     costs=estimate(pair,{'Orb of Transmutation':ONE,'Orb of Augmentation':reach})
     if costs:
         # The Augmentation is used only after a successful first roll.

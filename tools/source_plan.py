@@ -150,6 +150,8 @@ def read(c,text,base_id=None):
                 warnings=warnings,complete=bool(readings and not warnings and not unresolved))
 
 def describe(m):
+    if m.get('minimum') and m.get('pool')=='normal':
+        return f"T{m['tier']} or better ({m['name']} · {m['effect']} at the minimum)"
     return m['name']+' · '+m['effect']
 
 
@@ -278,7 +280,8 @@ def route(c,data,mods):
         # Multiple fractures need a simultaneous source. Allocate replaceable slots,
         # never consume a kept modifier or re-mark a fractured item.
         desired=list(ordinary)+([] if batch else frac)
-        desired.sort(key=lambda m:(m['side'], -m['level']))
+        # Changing the acceptance threshold must not move a roll onto the starting base.
+        desired.sort(key=lambda m:(m['side'], -m.get('original_level',m['level'])))
         essence=craft[0] if craft else None
         exchange=essence and essence['pool']=='perfect_essence'
         upgrade=essence and essence['pool']=='essence'
