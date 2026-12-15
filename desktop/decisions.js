@@ -116,38 +116,116 @@ function goal(t){
 export function loopSummary(loop){
   if(!loop || loop.root==null)return null;
   return h('div',{class:'loop-summary'},stat('All required tiers · no misses',chance(loop.finish)),
-    h('p',{class:'fine'},'From the stated start · '+(loop.tier_only?'Exact roll odds unknown. ':'' )+'Pool model only. Open the loop for each roll and restart costs.'));
+    h('p',{class:'fine'},'From the stated start · '+(loop.tier_only?'Exact roll odds unknown. ':'' )+'Conditional pool model.'));
 }
-function policyPanel(model){
+function policyWalk(model,x){
+  const panel=h('div',{class:'flow decision-case','aria-live':'polite'});
+  const path=[];
+  function render(id){
+    const row=model.nodes[id];
+    const undo=path.length?action('Back one roll','rotate',()=>render(path.pop()),'subtle'):null;
+    if(!row){
+      panel.replaceChildren(...(undo?[undo]:[]),notice('All target tiers are present. Check the rolled values and stop.'));
+      return;
+    }
+    const rate=w=>fmt(100*w/row.total)+'%';
+    function advance(edge){
+      path.push(id);
+      render(edge.next);
+      panel.querySelector('button')?.focus({preventScroll:true});
+    }
+    const retry=row.retry.length?h('details',{class:'more'},
+      h('summary',null,'Used a spare slot? Choose the unrelated modifier · '+rate(row.retry.reduce((a,v)=>a+v.weight,0))),
+      h('p',{class:'fine'},'Match the stat, regardless of its tier. Example values identify the family. The next roll excludes that family.'),
+      row.retry.map(edge=>action(model.families[edge.family]+' · '+rate(edge.weight),null,()=>advance(edge),'choice'))):null;
+    panel.replaceChildren(...(undo?[undo]:[]),
+      h('strong',null,'Roll '+(path.length+1)+' · '+[row.omen,x.per_side[row.side]].filter(Boolean).join(' → ')),
+      stat('Hit a target '+row.side,rate(row.keep.reduce((a,v)=>a+v.weight,0))),
+      stat('Finish from this point',fmt(100*row.finish)+'%'),
+      h('p',null,'Choose the result you rolled. Each range shows the lowest qualifying tier.'),
+      ...row.keep.map(edge=>action(edge.names+' · '+edge.effect+' · '+rate(edge.weight)+' →',null,()=>advance(edge),'choice')),
+      ...(retry?[retry]:[]), h('p',{class:'fine'},'Stop and restart · '+rate(row.stop)+'. A lower tier of a required family blocks it. '+(retry?'Only unrelated modifiers can use the spare.':'Any miss ends this attempt.')));
+  }
+  render(x.root);
+  return panel;
+}
+
+export function magicPair(pair){
+  if(pair.uniform)return h('details',{class:'more'},h('summary',null,'Magic pair · actual odds unknown'),
+    notice('No usable tier weights. This example gives each eligible row equal weight. Do not use it as a currency budget.','warn'),
+    h('p',null,'In this example the prefix is one of '+pair.rows.P+' eligible rows and the suffix is one of '+pair.rows.S+'. Either order counts.'),
+    stat('Equal-weight example only',fmt(100*pair.example)+'%'));
+  const price=pair.costs?.expected;
+  return h('section',{class:'brief flow'},h('h3',null,'Roll both magic tiers · '+chance(pair.chance)),
+    h('p',null,'Keep either named tier on Transmutation. Augment only on that hit. The second roll must hit the other tier. Start over on a miss.'),
+    stat('Target prefix, given a prefix',chance(pair.parts.P)),
+    stat('Target suffix, given a suffix',chance(pair.parts.S)),
+    price?stat('Mean fresh bases and Transmutations',quantity(price['Orb of Transmutation'])):null,
+    price?stat('Mean Augmentations',quantity(price['Orb of Augmentation'])):null,
+    h('p',{class:'fine'},'Either order counts. The first side is unknown. Assumes independent sides and PoE2DB raw weights. Excludes exact values, quality, socketing and corruption. Server rates are unverified.'));
+}
+
+export function policyPanel(model){
   if(!model)return null;
-  const list=model.choices.slice().sort((a,b)=>b.p-a.p||a.exalts-b.exalts);
+  const list=model.choices;
+  const boundsFor=x=>{
+    const peers=list.filter(y=>y.orb===x.orb&&y.spare===x.spare&&y.order.join()===x.order.join());
+    return [Math.min(...peers.map(y=>y.p)),Math.max(...peers.map(y=>y.p))];
+  };
+  const compared=list.map(x=>[x,...boundsFor(x)]);
+  const robust=compared.reduce((a,b)=>a[1]>=b[1]?a:b);
+  const [pick,low,high]=robust;
   const title=x=>[x.orb,x.order.join(' → '),x.spare?'allow one miss':'clean hits',x.exception?'exception · '+x.exception:null].filter(Boolean).join(' / ');
   const select=h('select',{'aria-label':'Compare crafting strategies'},list.map((x,i)=>h('option',{value:String(i)},title(x))));
-  const result=h('div',{class:'flow'});
+  select.value=String(list.indexOf(pick));
+  const result=h('div',{class:'strategy-grid'});
   function show(){
     const x=list[Number(select.value)];
-    result.replaceChildren(
+    const baseline=list.find(y=>y.orb==='Exalted Orb'&&x.spare===y.spare&&x.order.join()===y.order.join());
+    const [min,max]=boundsFor(x);
+    const estimates=h('div',{class:'flow estimates'},
       h('div',{class:'loop-summary'},stat('Finish from this start',fmt(100*x.p)+'%'),
         stat('Mean starts per finish',fmt(x.tries))),
+      baseline&&x.orb!=='Exalted Orb'?h('p',null,'Compared with plain Exalts in the same order and with the same miss rule · '+fmt(min/baseline.p,3)+(min===max?'':'–'+fmt(max/baseline.p,3))+'× the finish chance across floor assumptions.'):h('p',null,'Plain Exalt baseline for this miss rule.'),
+      h('h3',null,'Average currency including failed starts'),
+      ...Object.entries(x.spent).map(([name,n])=>stat(name,fmt(n))),
+      model.opening?h('details',{class:'more'},h('summary',null,'Starting from normal bases instead'),
+        h('p',null,'Transmute each new base. Augment only if the first modifier is one of the two starting targets at the right tier or better. The opposite side must hit next. Discard misses from this attempt.'),
+        stat('Given a prefix',fmt(100*model.opening.prefix)+'%'),
+        stat('Given a suffix',fmt(100*model.opening.suffix)+'%'),
+        stat('Make the pair in either order',fmt(100*model.opening.pair)+'%'),
+        stat('From normal base to all target tiers',fmt(100*model.opening.pair*x.p)+'%'),
+        stat('Mean bases and Transmutations per finish',fmt(x.tries/model.opening.pair)),
+        stat('Mean Augmentations per finish',fmt(x.tries/Math.max(model.opening.prefix,model.opening.suffix))+'–'+fmt(x.tries/Math.min(model.opening.prefix,model.opening.suffix))),
+        h('p',{class:'fine'},'The initial side split is unknown. The pair chance assumes independent sides, ordinary tiers and one fresh base per Transmutation. These costs are added to the finishing materials above.')):h('span'),
+      stat('Median starts',fmt(x.median)),stat('90% finish within',fmt(x.p90)+' starts'),
+      x.paired?h('details',{class:'more'},h('summary',null,'What if I double the Exalt?'),
+        notice('Experiment only. This assumes two sequential draws without replacement. The actual joint weights are unknown.','warn'),
+        h('p',null,'Combine rolls '+x.paired.at+' and '+(x.paired.at+1)+' with one Omen of Greater Exaltation. Use one Exalt and the first roll’s side control. Both hits are required. You lose the option to stop after the first miss.'),
+        ...Object.entries(x.paired.spent).map(([mat,v])=>stat(mat+' · hypothetical mean',fmt(v)))):h('span'));
+    const walkthrough=h('div',{class:'flow walkthrough'},
       h('p',null,'Roll in this order · '+x.order.map(s=>x.per_side[s]+' for a '+s).join(' → ')+'. If both sides have room, use Sinistral Exaltation for prefixes or Dextral for suffixes. If the other side is full, skip the Omen.'),
       h('p',null,x.spare?'On the first unrelated roll, retry that same side only if every target still fits. A low tier of a needed family ends the attempt. Stop on a second miss.':'Restart on the first miss.'),
-      h('strong',null,'First roll · keep any of these tiers or better'),
-      ...x.first.map(t=>stat(t.name+' · '+t.effect,fmt(100*t.p)+'%')),
-      h('strong',null,'Average currency across failed starts and the finish'),
-      ...Object.entries(x.spent).map(([name,n])=>stat(name,fmt(n))),
-      stat('Median starts',fmt(x.median)),stat('90% finish within',fmt(x.p90)+' starts'));
+      policyWalk(model,x),
+      h('details',{class:'more'},h('summary',null,'Average reach and hit rate by roll'),
+        x.stages.map((row,i)=>h('p',null,'Roll '+(i+1)+' · '+fmt(100*row.reach)+'% of attempts get here. Of those, '+fmt(100*row.hit)+'% hit a target and '+fmt(100*row.retry)+'% use a spare.'))),
+    );
+    result.replaceChildren(estimates,walkthrough);
   }
   select.addEventListener('change',show);show();
-  const best=list.reduce((a,x)=>a.p>x.p?a:x);
-  const plain=list.find(x=>x.orb==='Exalted Orb'&&!x.spare);
-  return h('details',{class:'more loop-costs'},h('summary',null,'Compare orbs, roll order and recovery'),
-    h('div',{class:'flow'},
-      notice('What-if calculation only. '+model.assumption+'. Exact game odds are unknown.','warn'),
-      h('p',null,'Same opening each time. Starting items are excluded.'+(model.owned?' This assumes you can replace your current item after a miss.':'')+' No currency conversion.'),
-      plain&&best.p>plain.p?h('p',null,'Highest modeled finish rate in these cases · '+title(best)+' · '+fmt(best.p/plain.p,3)+'× the clean plain-orb chance.'):null,
+
+  return h('details',{class:'pl-analysis loop-costs strategies'},
+    h('summary',null,'Compare orbs, roll order and recovery'),
+    notice('What-if calculation only. Actual odds are unknown. Starting items are excluded.'+
+      (model.owned?' A miss assumes you can replace the current item.':''),'warn'),
+    ...model.losses.map(msg=>notice(msg,'warn')),
+    h('details',{class:'more'},h('summary',null,'Model assumptions and initial selection'),
+      h('p',null,model.assumption+'. Same opening each time. No currency conversion.'),
+      h('p',null,'Initial selection maximizes the lower modeled finish rate across the two floor readings · '+fmt(100*low)+(low===high?'':'–'+fmt(100*high))+'%. It may use more scarce materials.'),
       h('p',{class:'fine'},'Greater and Perfect use minimum modifier levels 35 and 50. When every eligible tier of a family is below the floor, compare keeping all tiers versus only its highest. Neither interpretation is confirmed. Each case assumes independent draws from the remaining weighted tiers.'),
-      ...model.losses.map(msg=>notice(msg,'warn')),select,result,
-      h('div',{class:'links'},model.links.map(source))));
+      h('div',{class:'links'},model.links.map(source))),
+    select,result);
+
 }
 
 export function craftingLoop(loop){
@@ -158,6 +236,7 @@ export function craftingLoop(loop){
   const hasDraw=root!=null;
   const footnote='PoE2DB · '+loop.patch+' · Item level '+loop.ilvl+'. Estimates assume ordinary rolls weighted by eligible tier, removing occupied families. A ≤ value is an optimistic ceiling in that model. Unresolved weights or unknown side chances prevent a point estimate. These are not verified server rates.';
   const incomplete=loop.finish.lo===0 && loop.finish.hi===1;
+  if(hasDraw&&!['Bows','Quivers'].includes(loop.slot))container.append(notice('Scenario only. This class uses raw PoE2DB weights without an independent audit.','warn'));
   if(hasDraw)container.append(h('div',{class:'loop-summary'},
     stat('Finish with no misses',chance(loop.finish)),
     !incomplete&&loop.restarts?stat('Mean matching starts per finish',quantity(loop.restarts.attempts)):null,
@@ -219,7 +298,6 @@ export function craftingLoop(loop){
         loop.use_spares?h('p',{class:'fine'},'A spare lets you continue after an unrelated modifier if the remaining targets still fit. A low roll in a needed family still stops the attempt. This alternative can consume extra orbs and Omens.'):null,
         h('p',{class:'fine'},'These comparisons exclude the starting pair and opening action. Two probability ceilings alone cannot tell you the true improvement.')));
     }
-    if(loop.policies)container.append(policyPanel(loop.policies));
     const a=loop.restarts;
     if(a&&!incomplete){
       const quant=q=>quantity({lo:q[0],hi:q[1]});

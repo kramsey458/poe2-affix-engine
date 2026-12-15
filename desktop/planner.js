@@ -1,13 +1,11 @@
-import { chance } from './decisions.js';
+import { affixGroup, matchedItem, designSteps, sourceSteps, statText } from './steps.js';
 import { pickBase } from './base-picker.js';
 // Planner panel: design or replan an item, reverse a finished item, or plan an SSF upgrade.
 // Everything shown comes from ctx.api. No odds are computed or estimated here.
-import { h, clear, link, chip, notice, sideName, icon, popup, action } from './dom.js';
-import { sideComparison, importedTarget, replaySteps, loopSummary, craftingLoop } from './decisions.js';
-import { illustration } from './art.js';
+import { h, clear, link, notice, sideName, icon, popup, action } from './dom.js';
+import { chance, policyPanel, sideComparison, importedTarget, replaySteps, loopSummary, craftingLoop, magicPair } from './decisions.js';
+import { illustration, emblem } from './art.js';
 
-const MIN_GOALS = 1;
-const MAX_GOALS = 6;
 const SIDE_LIMIT = 3;
 const MAX_TEXT = 24000;
 
@@ -40,9 +38,8 @@ const IDLE = {
 let mounts = 0;
 const arr = (x) => (Array.isArray(x) ? x : []);
 const dict = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : []);
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const human = (s) => String(s).replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim();
-const total = (entries) => entries.reduce((t, [, n]) => t + (Number(n) || 0), 0);
+
 
 function linkLabel(url) {
   try {
@@ -71,31 +68,6 @@ function routeText(r, n) {
     r.result ? `Result: ${r.result}` : null,
     r.risk ? `Risk: ${r.risk}` : null,
   ].filter((x) => x !== null).join('\n');
-}
-
-function routeCard(r,n) {
-  const copy=action(/Held|Experiment/.test(r.grade)?'Copy notes':'Copy recipe', 'layers', async()=>{
-    try{await navigator.clipboard.writeText(routeText(r,n));copy.textContent='Copied';}
-    catch{copy.textContent='Copy unavailable';}
-    setTimeout(()=>{copy.textContent=/Held|Experiment/.test(r.grade)?'Copy notes':'Copy recipe';},1800);
-  });
-  const o=r.outline;
-  const start=o&&!o.owned?h('div',null,h('p',null,'Find a '+o.rarity+' '+o.base+' with these modifiers together or better.'),
-    h('ul',null,o.start.map(line=>h('li',null,line))),h('p',{class:'fine'},r.start.split('. ')[0])):h('p',null,r.start);
-  const materialList=dict(r.materials).map(([name,count])=>
-    h('li',null,count+' × '+name,r.shortfall?.[name]?h('strong',{class:'roll-text'},' · missing '+r.shortfall[name]):null));
-  const clean=s=>String(s).replace(/(\d)P\s*\/?\s*(\d)S\b/g,(_,a,b)=>plural(+a,'prefix').replace('prefixs','prefixes')+' and '+plural(+b,'suffix').replace('suffixs','suffixes'));
-  return h('section',{class:'flow instructions'},
-    h('div',{class:'row'},h('h3',null,r.title||'Possible route'),copy),
-    arr(r.roll_notes).map(n=>notice(n,'warn')),
-    h('div',null,h('h4',null,'Starting item'),start),
-    craftingLoop(r.loop),
-    materialList.length?h('div',null,h('h4',null,'Materials for one attempt'),h('ul',null,materialList)):null,
-    h('div',{class:'pl-risk'},h('strong',null,'Before you spend'),h('p',null,r.risk||'This route is still under review.')),
-    h('div',null,h('h4',null,'Steps'),h('ol',{class:'guide'},r.steps.map(step=>h('li',null,clean(step))))),
-    replaySteps(r.replay),
-    h('details',{class:'more'},h('summary',null,'Expected result and sources'),
-      h('p',null,r.result),h('div',{class:'links'},arr(r.links).map(u=>link(u,linkLabel(u))))));
 }
 
 function basePanel(data) {
@@ -130,6 +102,50 @@ function forgePanel(data) {
 function modText(m){
   return [m.side==='P'?'Prefix':'Suffix',m.tier?'T'+m.tier:null,m.name,...m.tags,m.lines.join(' + ')].filter(Boolean).join(' · ');
 }
+function copyButton(r,n){
+  const label=/Held|Experiment/.test(r.grade)?'Copy notes':'Copy recipe';
+  const copy=action(label,'copy',async()=>{
+    try{await navigator.clipboard.writeText(routeText(r,n));copy.replaceChildren(icon('check'),'Copied');}
+    catch{copy.textContent='Copy unavailable';}
+    setTimeout(()=>copy.replaceChildren(icon('copy'),label),1800);
+  },'plain full');
+  return copy;
+}
+function routeNotes(r){
+  const clean=s=>String(s).replace(/(\d)P\s*\/?\s*(\d)S\b/g,(_,a,b)=>a+' prefix'+(+a===1?'':'es')+' and '+b+' suffix'+(+b===1?'':'es'));
+  return h('details',{class:'pl-analysis instructions'},
+    h('summary',null,'Route notes and sources'),
+    h('h3',null,r.title||'Possible route'),
+    h('p',null,r.start),
+    h('ol',{class:'guide'},r.steps.map(step=>h('li',null,clean(step)))),
+    notice(r.risk||'This route is still under review.','warn'),
+    replaySteps(r.replay),h('p',null,r.result),
+    h('div',{class:'links'},arr(r.links).map(u=>link(u,linkLabel(u)))));
+}
+
+function outlook(r,held,stop){
+  const loop=r.loop,ledger=r.ledger;
+  const pair=r.magic_pair;
+  const fixed=(r.outline?.via&&!r.outline.random.length)||ledger?.finish?.lo===1;
+  const rate=pair?pair.chance:loop?.root!=null?loop.finish:ledger?.finish;
+  const cost=ledger?.costs;
+  const value=stop?'No spend':fixed?'Fixed tier':chance(rate);
+  const explanation=fixed?'The tier is fixed only if the start and Essence are legal. Check the exact roll.':
+    stop?'Check the item state before continuing.':
+    pair?'Both named magic tiers, in either order.':
+    ledger?'Exact named tiers in this order. Other orders or higher tiers may also work.':
+    loop?'All required tiers from the stated start, with no misses.':'No finish rate is available for this route.';
+  return h('section',{class:'shell outlook'},
+    h('div',{class:'row'},h('h2',null,stop?'Decision':'Finish chance'),h('span',{class:'review'},icon('info'),held?'Experiment':'Unverified')),
+    h('div',{class:'probability'+(value==='Odds unknown'?' unknown':'')},value),
+    h('p',null,explanation),
+    rate&&rate.lo===0&&rate.hi<1?h('p',{class:'ceiling'},'Upper bound only. Actual odds unknown.'):null,
+    loop?.tier_only?h('p',{class:'ceiling'},'Exact roll odds are unknown.'):null,
+    cost?h('details',{class:'more'},h('summary',null,'Mean cost until success'),
+      dict(cost.expected).map(([name,v])=>h('p',null,name+' · '+v.lo.toPrecision(4)+(v.lo!==v.hi?'–'+v.hi.toPrecision(4):'')))):null,
+    ledger&&!cost?h('p',{class:'fine'},'Total cost across retries is unknown.'):null);
+}
+
 function renderResult(data,title,addMaterials,ctx,chooseReading) {
   if(data.readings?.length){
     return h('section',{class:'card flow'},h('h2',null,data.summary),
@@ -138,86 +154,65 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
   }
   const routes=arr(data.routes), warnings=arr(data.warnings);
   const wrap=h('div',{class:'results'});
-  if(data.reconstruction)wrap.append(h('section',{class:'card flow'},h('h3',null,data.summary),
-    h('p',{class:'fine'},data.reconstruction.complete?'Affixes matched. The order is a hypothesis.':'Partial reading. Check the unresolved lines.'),
-    warnings.map(w=>notice(w,'warn'))));
-  if(data.target)wrap.append(importedTarget(data.target,ctx.planCatalogue,ctx.importTarget));
-  const other=h('div',{class:'support'});
-  if(data.bases)other.append(basePanel(data.bases));
-  if(data.forge)other.append(forgePanel(data.forge));
-  const notes=h('div',{class:'flow'},h('p',null,data.summary),warnings.map(w=>h('p',null,w)));
-  const check=action('Assumptions and limits','info',()=>popup('Assumptions and limits',notes),'subtle');
+  const notes=h('details',{class:'pl-analysis'},h('summary',null,'Assumptions and limits'),
+    h('p',null,data.summary),warnings.map(w=>h('p',null,w)));
+  const other=h('div',{class:'support flow'},basePanel(data.bases),forgePanel(data.forge));
   if(!routes.length){
-    wrap.append(h('div',{class:'card flow'},h('h2',null,data.target?.options?.length?'Choose an editable target':'No matching route'),notes),other);return wrap;
+    wrap.append(h('div',{class:'card flow'},h('h2',null,data.target?.options?.length?'Choose an editable target':'No matching route'),
+      h('p',null,data.summary),warnings.map(w=>notice(w,'warn')),
+      data.target?importedTarget(data.target,ctx.planCatalogue,ctx.importTarget):null),other);
+    return wrap;
   }
-  const panel=h('section',{class:'card route-panel'});
+  const center=h('div',{class:'center flow'});
+  const panel=h('section',{class:'shell route-panel'});
+  const side=h('aside',{class:'summary flow','aria-label':'Route summary'});
   const heading=r=>r.title?.split(' · roll ')[0]||'Possible craft';
+  const replan=()=>{ctx.go('replan');ctx.focusCurrent();};
   function compare(){
     const contents=h('div',{class:'flow'},h('p',{class:'fine'},'Compare the starting item and the rolls still needed. Order does not indicate success rate.'));
-    const d=popup('Choose a route',contents);
+    const d=popup('Choose a route',contents,'wide');
     routes.forEach((r,i)=>{
       const o=r.outline;
-      const entry=h('button',{type:'button',class:'pick-route',onclick:()=>{show(i);d.close();panel.querySelector('.compare-all')?.focus({preventScroll:true});}},
+      const entry=h('button',{type:'button',class:'pick-route',onclick:()=>{show(i);d.close();panel.querySelector('.pager button')?.focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});}},
         h('strong',null,(i+1)+'. '+heading(r)),
         o?h('span',null,(o.owned?'Already on your item':'Start with')+' · '+(o.start.join('  /  ')||o.base)):h('span',null,r.start),
+        r.source_mods?h('span',null,r.source_mods.map(m=>(m.tier?'T'+m.tier+' ':'')+m.name).join(' / ')):null,
         loopSummary(r.loop),
-        o?.random.length?h('span',{class:'roll-text'},'Roll for '+o.random.join('  /  ')):null,
+        o?.random.length?h('span',{class:'roll-text'},'Roll for '+o.random.join('  / ')):null,
         h('small',null,[r.grade||'Research only',...dict(r.materials).map(([k,n])=>n+' × '+k)].join(' · ')));
       contents.append(entry);
     });
   }
   function show(i){
     const r=routes[i], o=r.outline, count=routes.length;
-    const mats=dict(r.materials), short=dict(r.shortfall).filter(([k,n])=>n>0);
+    const mats=dict(r.materials), short=dict(r.shortfall).filter(([,n])=>n>0);
     const held=/Experiment|Held|Partial/.test(r.grade||'');
     const stop=r.grade==='Stop'||!mats.length;
-    const body=h('div',{class:'road'});
-    let stepNumber=0;
-    function stage(label,items,type=''){
-      body.append(h('div',{class:'stage '+type},
-        h('div',{class:'bullet'},type==='random'?icon('dice'):String(++stepNumber)),
-        h('div',null,h('h3',null,label),items.map(s=>h('p',null,s)))));
+    const body=h('div',{class:'route-body'});
+    const nav=(dir,label)=>h('button',{type:'button',class:'bare','aria-label':label,onclick:()=>{
+      show((i+dir+count)%count);panel.querySelector('[aria-label="'+label+'"]')?.focus({preventScroll:true});
+    }},icon('next'));
+    const requiredOnly=routes.findIndex(x=>x.title?.startsWith('Mandatory targets only'));
+    const sub=r.title||'';
+    const headingText=title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible crafting order':'Crafting plan';
+    const header=h('div',{class:'row plan-cap'},h('h2',null,icon('route'),headingText),
+      count>1?h('div',{class:'pager'},nav(-1,'Previous route'),
+        h('button',{class:'bare',type:'button',onclick:compare,'aria-label':'Choose route '+(i+1)+' of '+count},'Route '+(i+1)+' of '+count),
+        nav(1,'Next route')):null);
+    if(title==='Reverse'){
+      ctx.readout(data,r);
+      if(!data.reconstruction)body.append(h('p',null,data.summary));
+      for(const w of warnings)body.append(notice(w,'warn'));
     }
-    if(data.utility){
-      body.append(h('p',null,data.summary),notice(r.risk||r.grade,'warn'));
-      stage('Starting item',[r.start]);
-      for (const [j,step] of r.steps.entries())stage('Step '+(j+1),[step]);
-      body.append(h('p',null,r.result));
-    }else if(r.source_mods){
-      for(const side of ['P','S']){
-        const lines=r.source_mods.filter(m=>m.side===side);
-        if(lines.length)body.append(h('div',{class:'brief flow'},h('h3',null,lines.length+' '+(side==='P'?'prefix':'suffix')+(lines.length>1?'es':'')),
-          lines.map(m=>h('div',null,h('strong',null,[m.tier?'T'+m.tier:null,m.name,...m.tags].filter(Boolean).join(' · ')),
-          h('p',null,m.lines.join(' · '))))));
-      }
-      body.append(notice(r.risk,'warn'));
-      if(mats.length)stage('Starting item',[r.start]);
-      for(const [j,s] of r.steps.entries()){
-        const entry=r.ledger?.steps.find(x=>x.step===j+1);
-        const messages=s.includes('. ')?[s.slice(s.indexOf('. ')+2)]:[];
-        if(entry){
-          const fixed=entry.chance.lo===1;
-          messages.push((fixed?'Fixed tier if legal':chance(entry.chance))+(entry.given_side?' · given the correct side '+chance(entry.given_side):'')+' · '+entry.basis);
-        }
-        stage(s.split('. ')[0],messages);
-      }
-      if(r.ledger){
-        const report=r.ledger;
-        const costs=report.costs?Object.entries(report.costs.expected).map(([name,v])=>name+' · '+v.lo.toPrecision(4)+(v.lo!==v.hi?'–'+v.hi.toPrecision(4):'')):[];
-        body.append(h('div',{class:'brief flow'},h('h3',null,'Finish from this start · '+chance(report.finish)),
-          h('p',{class:'fine'},'PoE2DB tier model. Values inside tiers, base acquisition and optional retries are excluded.'),
-          costs.length?h('p',null,'Mean materials until success · '+costs.join(' / ')):h('p',null,'Total currency until success is unknown.')));
-      }
-    }else if(o){
-      stage(o.owned?'Keep your existing modifiers':'Find a '+o.rarity+' '+o.base,o.start.length?o.start:[r.start]);
-      if(!o.owned)body.lastElementChild.lastElementChild.append(h('small',{class:'start-cost'},'You need '+(o.start.length>1?'these stats together':'this stat')+' before starting. Finding the base is extra.'));
-      if(o.via)stage('Use '+o.via,[o.added]);
-      if(o.random.length){
-        stage('Roll for '+plural(o.random.length,'remaining modifier'),o.random,'random');
-        if(o.order?.length)body.lastElementChild.lastElementChild.append(h('small',{class:'start-cost'},o.order.join(' → ')+'. Stop on a miss.'));
-      }
-      if(!o.random.length&&!o.via)stage('Target reached',['No further additions needed.']);
-    }else if(r.preview){
+    if(title==='Upgrade')body.append(h('details',{class:'more'},h('summary',null,'Your bow and the comparison'),h('p',null,data.summary),warnings.map(x=>h('p',null,x))));
+    if(/^Restart on a spare|^Mandatory targets only|^Tier-equivalent target/.test(sub))
+      body.append(notice(sub.startsWith('Restart')?'Start again on a spare. Keep your current item.':sub.startsWith('Mandatory')?'This plan skips your optional modifiers.':'Alternative source. Tiers can match with different rolls.','warn'));
+    for(const n of arr(r.roll_notes))body.append(notice(n,'warn'));
+    const generalRisk=r.source_mods&&!r.gaps?.length&&r.risk?.startsWith('This is a possible order.');
+    if((data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
+    if(r.source_mods)body.append(sourceSteps(r));
+    else if(o)body.append(designSteps(r,replan));
+    else if(r.preview){
       const a=r.preview;
       const word=a.total_only?'Cold damage unknown':({UPGRADE:'Higher Ice Shot damage from the bow',WORSE:'Lower Ice Shot damage from the bow',DEPENDS:'Depends on the rolls'})[a.verdict];
       body.append(h('div',{class:'brief flow'},h('h3',null,word),h('p',null,'Start with '+a.start+'.'),
@@ -228,48 +223,48 @@ function renderResult(data,title,addMaterials,ctx,chooseReading) {
           h('tbody',null,a.rows.map(([name,cur,next])=>h('tr',null,h('td',null,name.replace('Ice Shot arrow cold input/s','Arrow cold').replace('Ice Shot one-shard cold input/s','One shard cold').replace('weapon pDPS','Physical DPS').replace('weapon total DPS','Total DPS')),h('td',null,cur),h('td',null,next)))))),
         h('p',{class:'fine'},'Weapon contribution only. Your character and other gear can change the result.')));
     }else{
-      const rebuilt=r.result?.match(/Rebuilds [^.]+\./)?.[0];
-      body.append(h('div',{class:'brief'},h('h3',null,stop?(/^Stop/.test(r.title)?'Stop this route':'Keep your item'):heading(r)),h('p',null,r.start),
-        h('p',null,stop?r.steps[0]:/^Partial/.test(r.title)?r.result:rebuilt||r.result)));
-      if(held)body.append(notice(r.risk,'warn'));
+      body.append(h('div',{class:'brief flow'},h('h3',null,heading(r)),h('p',null,r.start),
+        h('ol',{class:'guide'},r.steps.map(s=>h('li',null,s))),h('p',null,r.result),
+        r.magic_pair?magicPair(r.magic_pair):null));
     }
-    const full=()=>{
-      const details=h('div',{class:'planner flow'},
-        routeCard(r,i+1,false),h('details',{class:'more'},h('summary',null,'Assumptions and limits'),notes.cloneNode(true)));
-      const d=popup(held?'Experiment details':stop?'Decision details':'Full recipe',details,'wide');
-      if(mats.length&&title!=='Reverse'&&!held)details.append(action('Check my materials','box',()=>{
-        d.close();addMaterials(mats.map(([k])=>k),true);
-      }));
-      if((title==='Plan'||title==='Replan')&&!held&&!stop)details.append(action('Continue from my result','rotate',()=>{
-        d.close();ctx.go('replan');ctx.focusCurrent();
-      }));
+    const footer=h('div',{class:'plan-actions'});
+    if(count>1)footer.append(action('Compare all '+count+' routes','layers',compare,'subtle compare-all'));
+    if(r.side_choices&&!held)footer.append(action('Can I save an Omen?','swap',()=>sideComparison(r.side_choices),'subtle'));
+    if(requiredOnly>=0&&count>1)footer.append(action(i===requiredOnly?'Show all targets':'Skip optional modifiers','layers',()=>{
+      show(i===requiredOnly?0:requiredOnly);panel.querySelector('.optional-plan')?.focus({preventScroll:true});
+    },'subtle optional-plan'));
+    panel.replaceChildren(header,body,footer);
+    const recipe=routeNotes(r);
+    const analysis=r.loop?h('details',{class:'pl-analysis analysis'},
+      h('summary',null,'Crafting loop and odds'),craftingLoop(r.loop)):null;
+    const policies=policyPanel(r.loop?.policies);
+    const jumpTo=dest=>{
+      dest.open=true;
+      dest.firstChild.focus({preventScroll:true});
+      dest.scrollIntoView({block:'start'});
     };
-    const nav=(dir,sym,label)=>h('button',{type:'button',class:'bare','aria-label':label,onclick:()=>{show((i+dir+count)%count);panel.querySelector('[aria-label="'+label+'"]')?.focus({preventScroll:true});}},icon(sym));
-    const requiredOnly=routes.findIndex(x=>x.title?.startsWith('Mandatory targets only'));
-    const rollCount=o?.random.length;
-    const caption=held?'Held experiment. Do not spend on a keeper.':stop?'No material spend suggested.':
-      rollCount>1?'Unverified. You need '+rollCount+' hits in a row. Stop on the first miss and replan.':rollCount>0?'Unverified plan. A miss can cost extra materials or force a restart.':
-      o?'Unverified plan. The model fixes the tier, but exact values can vary.':'Research only. Check the full details before spending.';
-    clear(panel).append(...[
-      h('div',{class:'row plan-cap'},h('h2',null,title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Ways to match it':'Crafting plan'),
-        count>1?h('div',{class:'pager'},nav(-1,'next','Previous route'),h('button',{type:'button',class:'bare',onclick:compare},(i+1)+' of '+count),nav(1,'next','Next route')):null),
-      title==='Upgrade'?h('details',{class:'more'},h('summary',null,'Your bow and the comparison'),h('p',null,data.summary),warnings.map(x=>h('p',null,x))):null,
-      /^Restart on a spare|^Mandatory targets only|^Tier-equivalent target/.test(r.title||'') ?
-        notice(r.title.startsWith('Restart')?'Start again on a spare. Keep your current item.':r.title.startsWith('Mandatory')?'This plan skips your optional modifiers.':'Alternative source. Tiers can match with different rolls.', 'warn') : null,
-      ...arr(r.roll_notes).map(n=>notice(n,'warn')),
-      body,loopSummary(r.loop),
-      mats.length?h('section',{class:'supplies'},h('h3',null,'Materials for one attempt'),mats.map(([name,n])=>
-        h('div',{class:'cost'},icon('gem'),h('span',null,name),h('b',null,'× '+n))),
-        short.length?h('p',{class:'roll-text'},'Missing '+short.map(([k,n])=>n+' × '+k).join(', ')):null):null,
-      h('div',{class:'advice'},icon('info'),h('span',null,caption)),
-      h('button',{type:'button',class:'primary full',onclick:full},held?'Inspect experiment':stop?'See why':r.loop?.nodes.length?'View crafting loop & odds':'View full recipe',icon('arrow')),
-      r.side_choices && !held?action('Can I save an Omen?','swap',()=>sideComparison(r.side_choices),'subtle'):null,
-      requiredOnly>=0 && count>1?action(i===requiredOnly?'Show all targets':'Skip optional modifiers','layers',()=>{
-        show(i===requiredOnly?0:requiredOnly);panel.querySelector('.optional-plan')?.focus({preventScroll:true});
-      },'subtle optional-plan'):null,
-      count>1?action('Compare all '+count+' routes','layers',compare,'subtle compare-all'):null].filter(Boolean));
+    center.replaceChildren(...[panel,analysis,recipe,other,notes].filter(Boolean));
+    wrap.querySelector('.strategies')?.remove();
+    if(policies)wrap.append(policies);
+    const supplies=h('section',{class:'shell supplies'},
+      h('div',{class:'row'},h('h2',null,icon('box'),'Materials'),h('span',{class:'fine'},'One attempt')),
+      mats.map(([name,n])=>h('div',{class:'cost'},emblem(name),h('span',null,name),h('b',null,'× '+n))),
+      short.length?h('p',{class:'roll-text'},'Missing '+short.map(([k,n])=>n+' × '+k).join(', ')):null,
+      title!=='Reverse'&&!held?action('Check my materials','list',()=>addMaterials(mats.map(([k])=>k),true),'subtle check-stock'):null);
+    const caution=generalRisk?r.risk:held?'Experimental order. Use a spare and verify the steps before spending.':
+      stop?'No material spend suggested.':o?.random.length?'Stop at the first miss. Retries and starting items cost extra.':
+      'Check the starting conditions and exact rolls before spending.';
+    const cta=action(policies?'Compare strategies':analysis?'View crafting loop & odds':held?'Review route notes':'View full recipe',
+      policies?'chart':analysis?'dice':'book',()=>jumpTo(policies||analysis||recipe),'primary full');
+    cta.append(icon('arrow'));
+    side.replaceChildren(...[outlook(r,held,stop),mats.length?supplies:null,
+      h('div',{class:'route-tools'},h('div',{class:'advice'},icon('caution'),h('span',null,caution)),cta,
+        copyButton(r,i+1),o&&!held&&!stop&&!o.random.length?action('Continue from my result','rotate',replan,'subtle'):null)].filter(Boolean));
   }
-  show(0);wrap.append(panel,other,check);return wrap;
+  wrap.classList.add('with-plan');
+  wrap.append(center,side);
+  show(0);
+  return wrap;
 }
 
 export function mountPlanner(root, ctx) {
@@ -278,17 +273,29 @@ export function mountPlanner(root, ctx) {
 
   // ----- outputs, one per workflow so results survive switching -----
   const outs = {};
+  function emptyState(mode){
+    const messages={
+      reverse:['Recreate from a paste','Copy the full English item tooltip in game, or paste a Path of Building code.','Review matched prefixes and suffixes. If several tiers fit, compare them with the advanced tooltip.','Follow a possible crafting order and check which chances are still unknown.'],
+      replan:['Continue from your roll','Paste the current item, including its modifiers.','Check the base, level and targets shared with Design.','Replan to see what still fits and when to keep the item.'],
+      upgrade:['Check an Ice Shot upgrade','Paste the displayed damage and attack speed from your bow.','Set the highest item level you can obtain.','Compare possible upgrades and the materials for each one.']
+    };
+    const info=messages[mode];
+    if(!info)return h('p',{class:'empty'},IDLE[mode]);
+    return h('section',{class:'shell orientation flow'},h('h2',null,icon('route'),info[0]),
+      h('ol',{class:'guide'},info.slice(1).map(t=>h('li',null,t))));
+  }
   for (const m of MODES) {
     const stale = h('p', { class: 'notice pl-stale', hidden: true }, 'Inputs changed. Submit the form to get an updated plan.');
-    const body = h('div', { class: 'pl-out-body' }, h('div',{class:'empty'},icon('layers'),h('p',null,IDLE[m.id])));
+    const body = h('div', { class: 'pl-out-body' }, emptyState(m.id));
     outs[m.id] = { stale, body, has: false, seq: 0, box: h('div', { class: 'output pl-out', hidden: true }, stale, body) };
   }
-  const touch = (...modes) => { for (const m of modes) { const o=outs[m];o.seq++;o.stale.hidden=!o.has;if(!o.has)clear(o.body).append(h('p',{class:'empty'},IDLE[m])); } if(state.mode!=='design')root.querySelectorAll('button[type=submit]').forEach(b=>b.disabled=false); };
+  const touch = (...modes) => { for (const m of modes) { const o=outs[m];o.seq++;o.stale.hidden=!o.has;if(!o.has)clear(o.body).append(emptyState(m)); } if(state.mode!=='design')root.querySelectorAll('button[type=submit]').forEach(b=>b.disabled=false); };
 
   async function run(mode, btn, busy, title, call) {
     const out = outs[mode];
     const seq = ++out.seq;
     const note={reverse:revNote,replan:planNote,upgrade:upNote}[mode];
+    if(mode==='reverse'){clear(readout);paste.hidden=false;repaste.hidden=true;}
     btn.disabled = true;
     out.stale.hidden = true;
     clear(out.body).append(h('p', { class: 'empty' }, busy));
@@ -399,7 +406,7 @@ export function mountPlanner(root, ctx) {
   }
 
   const baseHero=h('div',{class:'base-hero'});
-  const goalList=h('div',{class:'goals'});
+  const goalList=h('div',{class:'goals shell'});
   const typeName=s=>s.replace('Body_Armours','Body armour').replaceAll('_',' ').replace(/\b(dex|int|str)\b/g,m=>m[0].toUpperCase()+m.slice(1)).replace(' Dex Int',' · Dex / Int').replace(/ (Dex|Int)$/,' · $1');
   const preset=action('Load example','grid',()=>{
     if(!state.catalog)return;
@@ -479,8 +486,8 @@ export function mountPlanner(root, ctx) {
       }
       showMinimum();
       for(const t of tiersOf(f)){
-        const input=h('input',{type:'radio',name:'tier',checked:pick===t.level,disabled:t.level>state.ilvl,onchange:()=>{pick=t.level;save.disabled=false;showMinimum();}});
-        choices.append(h('label',{class:'choice tier'},input,h('span',null,h('strong',null,t.effect),h('small',null,'T'+t.rank+' · '+t.name+' · Item level '+t.level+(t.level>state.ilvl?' required':' and above')))));
+        const input=h('input',{type:'radio',name:'tier',checked:pick===t.level,disabled:t.level>state.ilvl&&state.ilvl>35,onchange:()=>{pick=t.level;save.disabled=false;showMinimum();}});
+        choices.append(h('label',{class:'choice tier'},input,h('span',null,h('strong',null,t.effect),h('small',null,'T'+t.rank+' · '+t.name+' · Item level '+t.level+(t.level>state.ilvl?(state.ilvl<=35?' · check bench alternative':' required'):' and above')))));
       }
       const save=action(old?'Save modifier':'Add modifier','check',()=>{
         const g={family:f.family,level:pick,optional:optional.checked};
@@ -490,11 +497,13 @@ export function mountPlanner(root, ctx) {
         state.example=false;renderHead();d.close();renderGoals();changed();
         goalList.querySelectorAll('.group-'+side+' .mod-edit')[state.goals.filter(x=>families().find(y=>y.family===x.family)?.side===side).indexOf(g)]?.focus({preventScroll:true});
       },'primary full');
-      save.disabled=pick>state.ilvl;
+      save.disabled=pick>state.ilvl&&state.ilvl>35;
       clear(content).append(action('Choose a different modifier','swap',choose,'subtle'),
         h('h3',null,'Minimum acceptable tier'),choices,minimum,
         h('label',{class:'optional'},optional,'Optional · also show a plan without it'),save);
-      choices.querySelector('input:checked')?.scrollIntoView({block:'nearest'});
+      const active=choices.querySelector('input:checked:not(:disabled)')||choices.querySelector('input:enabled');
+      active?.focus({preventScroll:true});
+      active?.scrollIntoView({block:'nearest'});
     }
     if(old)edit(fams.find(f=>f.family===old.family));else choose();
   }
@@ -510,16 +519,16 @@ export function mountPlanner(root, ctx) {
         const label=t?.effect||human(g.family);
         const remove=h('button',{type:'button',class:'bare remove','aria-label':'Remove '+label,title:'Remove modifier',onclick:()=>{
           state.example=false;renderHead();state.goals.splice(i,1);renderGoals();changed();
+          goalList.querySelector('.group-'+side+' .add-mod')?.focus({preventScroll:true});
         }},icon('close'));
         rows.push(h('div',{class:'mod-row'+(bad?' invalid':'')},
           h('button',{type:'button',class:'mod-edit',onclick:()=>modifier(side,i),'aria-label':'Edit '+label},
-            h('span',{class:'mod-label'},label,g.roll_min?h('small',null,'Minimum roll · '+g.roll_min.join(' to ')):null,bad?h('small',null,'Choose a valid tier for this level'):g.optional?h('small',null,'Optional'):null),
-            h('span',{class:'tiername'},t?'T'+t.rank+' · '+t.name:'Edit',icon('down'))),remove));
+            h('span',{class:'mod-label'},statText(label),t?h('small',{class:'affix-name'},t.name):null,g.roll_min?h('small',null,'Minimum roll · '+g.roll_min.join(' to ')):null,bad?h('small',null,state.ilvl<=35?'Requires a bench check':'Choose a valid tier for this level'):g.optional?h('small',null,'Optional'):null),
+            h('span',{class:'tiername'},t?h('b',{class:'tier-tag'},'T'+t.rank):'Edit',icon('down'))),remove));
       });
-      return h('section',{class:'group-'+side},
-        h('div',{class:'row group-head'},h('h3',null,icon('gem'),sideName(side)+'es'),
-          h('span',{class:'count'},rows.length+' / 3')),
-        rows,rows.length<3?action('Add '+name,'plus',()=>modifier(side,-1),'add-mod'):null);
+      const group=affixGroup(side,rows,SIDE_LIMIT);
+      if(rows.length<SIDE_LIMIT)group.append(action('Add '+name,'plus',()=>modifier(side,-1),'add-mod'));
+      return group;
     });
     clear(goalList).append(h('div',{class:'row'},h('h2',null,'Target modifiers'),h('span',{class:'fine'},state.goals.length+' of 6 selected')),
       ...groups);
@@ -536,7 +545,7 @@ export function mountPlanner(root, ctx) {
     if(!state.catalog)return 'Loading available items…';
     if(state.goals.length && state.goals.every(g=>g.optional))return 'Keep at least one modifier required.';
     if(!state.goals.length)return 'Choose at least one modifier to see a plan.';
-    if(state.goals.some(g=>g.level>state.ilvl))return 'Change the highlighted tiers or increase the item level.';
+    if(state.ilvl>35&&state.goals.some(g=>g.level>state.ilvl))return 'Change the highlighted tiers or increase the item level.';
     return '';
   }
   let refresh;
@@ -642,7 +651,11 @@ export function mountPlanner(root, ctx) {
 
   // Decode a PoB export in this tab. Only the chosen item goes to the loopback API.
   const revText = h('textarea', {id:uid+'-rev',rows:10,spellcheck:'false',maxlength:1500000,
-    placeholder:'Paste item text or a PoB export code from poe.ninja',oninput:()=>{clear(character);touch('reverse');}});
+    placeholder:'Paste item text or a PoB export code from poe.ninja',
+    oninput:e=>{
+      importId++;clear(character);clear(readout);clear(revNote);outs.reverse.has=false;jump.hidden=true;touch('reverse');
+      if(e.inputType==='insertFromPaste'&&revText.value.trim())revForm.requestSubmit();
+    }});
   const revNote=h('div',{class:'pl-note'});
   const revGo=h('button',{type:'submit',class:'primary'},'Find recipes');
   const character=h('div',{class:'flow'});
@@ -689,26 +702,42 @@ export function mountPlanner(root, ctx) {
       touch('reverse');revForm.requestSubmit();
     }
     select.addEventListener('change',choose);
-    clear(character).append(h('h3',null,gear.length+' rare or magic items'),select,
-      h('p',{class:'fine'},'Choose any item to see its possible crafting order. Includes swaps and other gear in the export.'));
+    clear(character).append(h('label',null,gear.length+' rare or magic items · includes swaps',select));
     choose();
   }
-  const revForm=h('form',{class:'card pl-form',hidden:true,novalidate:true,onsubmit:async e=>{
+  const readout=h('div',{class:'flow'});
+  const revForm=h('form',{class:'pl-form reverse-form',hidden:true,novalidate:true,onsubmit:async e=>{
     e.preventDefault();clear(revNote);
     const text=revText.value.trim();
     if(!text){revNote.append(notice('Paste an item or a character export first.','block'));return;}
     if(text.startsWith('<')||!/^Rarity:/im.test(text)){
+      const id=importId+1;
       try{await loadCharacter(text);}
-      catch(err){revNote.append(notice('Cannot read the character. Use the full PoB code or XML. '+err.message,'block'));}
+      catch(err){if(id===importId)revNote.append(notice('Cannot read the character. Use the full PoB code or XML. '+err.message,'block'));}
       return;
     }
     if(text.length>MAX_TEXT){revNote.append(notice('Item text is too long.','block'));return;}
     run('reverse',revGo,'Reversing…','Reverse',()=>ctx.api.reverse({text}));
-  }},character,h('label',{for:uid+'-rev'},'Item or character export'),revText,revNote,
+  }},character,h('div',{class:'card paste'},h('label',{for:uid+'-rev'},'Item or character export'),revText,revNote,
   h('div',{class:'actions'},revGo,
-    h('button',{type:'button',onclick:()=>{clear(character);revText.value=SAMPLE_REVERSE;touch('reverse');revForm.requestSubmit();}},'Load sample bow'),
-    h('button',{type:'button',class:'ghost',onclick:()=>{clear(character);revText.value='';touch('reverse');revText.focus();}},'Clear')),
-  h('p',{class:'fine'},'Paste English item text or copy the Path of Building code from a poe.ninja profile. Character exports stay in this tab. Only the selected item goes to the local engine.'));
+    h('button',{type:'button',onclick:()=>{importId++;clear(character);revText.value=SAMPLE_REVERSE;touch('reverse');revForm.requestSubmit();}},'Load sample bow'),
+    h('button',{type:'button',class:'ghost',onclick:()=>{importId++;clear(revNote);clear(character);clear(readout);revText.value='';outs.reverse.has=false;jump.hidden=true;touch('reverse');revText.focus();}},'Clear')),
+  h('p',{class:'fine'},'Paste English item text or copy the Path of Building code from a poe.ninja profile. Character exports stay in this tab. Only the selected item goes to the local engine.')),readout);
+  const repaste=action('Paste another item','edit',editPaste);
+  repaste.hidden=true;
+  const paste=revForm.querySelector('.paste');
+  function editPaste(){
+    paste.hidden=false;repaste.hidden=true;
+    revText.focus();revText.select();
+    revText.scrollIntoView({block:'nearest'});
+  }
+  ctx.readout=(data,r)=>{
+    if(state.mode==='reverse')jump.hidden=false;
+    paste.hidden=!!data.reconstruction;repaste.hidden=!paste.hidden;
+    clear(readout);
+    if(data.reconstruction||r.source_mods)readout.append(matchedItem(data,r,editPaste));
+    if(data.target)readout.append(importedTarget(data.target,ctx.planCatalogue,ctx.importTarget));
+  };
 
   // ----- SSF upgrade -----
   const upText = h('textarea', { id: uid + '-up', rows: 10, spellcheck: 'false', maxlength: MAX_TEXT,
@@ -764,8 +793,10 @@ export function mountPlanner(root, ctx) {
     revForm.hidden = id !== 'reverse';
     upForm.hidden = id !== 'upgrade';
     currentBlock.hidden = id !== 'replan';
-    jump.hidden = !planning;
+    jump.hidden = !(planning||id==='reverse'&&outs.reverse.has);
     if(planning)ctx.actions.replaceChildren(preset);
+    if(id==='reverse')ctx.actions.replaceChildren(repaste);
+    if(planning||id==='reverse')ctx.actions.append(jump);
     planGo.disabled=false;planGo.textContent='Replan';
     if(id==='design' && state.catalog && (!outs.design.has||!outs.design.stale.hidden))updateDesign();
     clear(planNote);
@@ -774,12 +805,19 @@ export function mountPlanner(root, ctx) {
     for (const m of MODES) outs[m.id].box.hidden = m.id !== id;
   }
 
-  const jump=action('Jump to plan','down',()=>outs[state.mode].box.scrollIntoView({block:'start',behavior:'smooth'}),'mobile-jump');
-  root.append(h('div', { class: 'planner' },jump,
+  const jump=action('Jump to plan','down',()=>outs[state.mode].box.scrollIntoView({block:'start'}),'mobile-jump');
+  root.append(h('div', { class: 'planner' },
     h('div', { class: 'pl-split' },
       h('div', { class: 'pl-forms' }, planForm, revForm, upForm),
       h('div', { class: 'pl-outs', 'aria-live': 'polite' }, MODES.map((m) => outs[m.id].box)))));
 
+  for(const field of [revText,currentText,upText]){
+    field.addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){
+        event.preventDefault();field.form.requestSubmit();
+      }
+    });
+  }
   renderStock();
   ctx.importTarget=option=>{
     applyPreset({...option,imported:true});

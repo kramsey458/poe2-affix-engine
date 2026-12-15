@@ -6,9 +6,9 @@ import { mountCompare } from './compare.js';
 import { mountPlanner } from './planner.js';
 
 const pages = [
-  ['design','Design an item','Choose a base and the modifiers you want. Your plan updates as you edit.','hammer'],
-  ['replan','Continue a craft','Paste your work in progress and check what you can still make.','rotate'],
-  ['reverse','Recreate an item','Find possible starting items and see how closely you can match the original.','layers'],
+  ['design','Design an item','Choose a base and target modifiers. Your plan updates as you edit.','hammer'],
+  ['reverse','Recreate an item','Paste an item or a Path of Building export to explore possible crafting orders.','layers'],
+  ['replan','Continue a craft','Check what you can still make with your current item and design targets.','rotate'],
   ['upgrade','Upgrade my bow','Compare your bow with SSF options for Ice Shot.','trend'],
   ['item','Inspect an item','Check modifier tiers, possible sources and open slots.','scan'],
   ['compare','Compare bows','See what changes for Ice Shot when you switch bows.','compare'],
@@ -25,6 +25,7 @@ menu.onclick = () => {
 };
 const instructions = [
   ['Choose an item','Start with an example or change the base. Item level is the number printed on the item, separate from the character level needed to equip it.'],
+  ['Recreate an item','Paste an English tooltip or a Path of Building export in Recreate. Pasting runs the analysis. For typed text, press Ctrl+Enter. Compare any alternate tiers against the advanced tooltip.'],
   ['Choose your modifiers','Click a stat to change its minimum tier or make it optional. Each prefix and suffix uses a slot. Choose one to six modifiers within the slot limits.'],
   ['Read a plan','Check what must already be on the item. Look for the random steps. The material list assumes each roll succeeds.'],
   ['After a miss','Use Continue a craft to keep the same target and paste the actual result. If a step is uncertain, keep your item and check the evidence first.']
@@ -48,20 +49,34 @@ async function start(){
     $('panels').append(section);
     try {mount(section,ctx);} catch(e){section.append(notice('This view could not open. '+e.message,'block'));}
   }
+  const tools=h('details',{class:'tool-menu'},h('summary',null,icon('grid'),'Tools',icon('down')),h('div',{class:'tools-list'}));
+  const labels={design:'Design',replan:'Continue',reverse:'Recreate',upgrade:'Upgrade'};
   for(const [id,name,,symbol] of pages){
-    if(id==='design'||id==='item')$('tabs').append(h('p',{class:'nav-caption'},id==='design'?'Crafting':'Reference'));
-    const b=action(name,symbol,()=>navigate(id),'nav-link');
-    buttons[id]=b; $('tabs').append(b);
+    const b=action(labels[id]||name,symbol,()=>navigate(id),'nav-link');
+    b.setAttribute('aria-label',name);
+    b.title=name;
+    buttons[id]=b;
+    (labels[id]?$('tabs'):tools.lastChild).append(b);
   }
-  const info=()=>popup('About this prototype', h('div',{class:'flow'},
+  $('tabs').append(tools);
+  document.addEventListener('click',event=>{if(!tools.contains(event.target))tools.open=false;});
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    if(tools.open){tools.open=false;tools.firstChild.focus();}
+    else if(menu.getAttribute('aria-expanded')==='true'){menu.click();menu.focus();}
+  });
+  const info=()=>popup('About Affix Workbench', h('div',{class:'flow'},
       h('p',null,'This workbench runs locally. Your item text and material counts stay on this computer and clear when you reload.'),
       h('h3',null,'Research snapshot'),h('p',null,'Patch '+status.patch+' · '+String(status.checked).slice(0,10)+' · '+status.catalogue.rows.toLocaleString('en')+' modifier records.'),
       h('p',null,'Crafts are projections. Starting items can be difficult to find, and no success rates have been verified. Check each step before using currency.'),
       ...status.review_gate.map(g=>h('p',{class:'fine'},g.notes))));
-  $('status').append(action('How it works','help',()=>popup('How it works',h('ol',{class:'guide'},instructions.map(([a,b])=>h('li',null,h('strong',null,a),h('p',null,b))))),'nav-link'),
-    action('Research preview','info',info,'nav-link'),
-    h('p',{class:'version'},h('i'), 'Local · Patch '+status.patch));
-  function navigate(id) {
+  const help=action(null,'help',()=>popup('How it works',h('ol',{class:'guide'},instructions.map(([a,b])=>h('li',null,h('strong',null,a),h('p',null,b))))),'bare');
+  help.setAttribute('aria-label','How it works');help.title='How it works';
+  const patch=action('Patch '+status.patch,null,info,'version');
+  patch.prepend(h('i'));patch.title='About this local research snapshot';
+  $('status').append(patch,help);
+  function navigate(id,save=true) {
+    tools.open=false;
     const page=pages.find(p=>p[0]===id)||pages[0];
     const key=page[0]; const pane=sections[key]?key:'planner';
     for(const [tab,b] of Object.entries(buttons)){
@@ -70,10 +85,14 @@ async function start(){
     for(const [k,section] of Object.entries(sections))section.hidden=k!==pane;
     if(menu.getAttribute('aria-expanded')==='true')menu.click();
     $('title').textContent=page[1];$('intro').textContent=page[2];document.title=page[1]+' · Affix Workbench';
+    tools.classList.toggle('active',!labels[key]);
+    document.body.dataset.view=key;
+    if(save && location.hash!=='#'+key)history.pushState(null,'','#'+key);
     clear(ctx.actions);
     if(pane==='planner')ctx.changeMode?.(key);
     window.scrollTo({top:0});
   }
-  navigate('design');
+  const route=()=>navigate(location.hash.slice(1),false);
+  window.addEventListener('popstate',route);route();
 }
 start();

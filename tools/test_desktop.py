@@ -72,6 +72,7 @@ class TestAssets(unittest.TestCase):
             self.assertEqual(headers['Content-Type'], content_type)
             self.assertEqual(payload, (desktop.ASSET_DIR / name).read_bytes())
             self.assertIn("default-src 'none'", headers['Content-Security-Policy'])
+            self.assertIn("font-src 'self';", headers['Content-Security-Policy'])
             self.assertNotIn('unsafe', headers['Content-Security-Policy'])
             self.assertEqual(headers['X-Content-Type-Options'], 'nosniff')
             self.assertEqual(headers['Cache-Control'], 'no-store')
@@ -94,7 +95,13 @@ class TestAssets(unittest.TestCase):
 
     def test_local_assets_only_and_no_unsafe_script(self):
         for name, _ in desktop.ASSETS.values():
+            if name == 'InterVariable.woff2':
+                self.assertEqual((desktop.ASSET_DIR / name).read_bytes()[:4], b'wOF2')
+                continue
             text = (desktop.ASSET_DIR / name).read_text(encoding='utf-8')
+            if name == 'app.css':
+                self.assertEqual(re.findall(r'url\((.*?)\)', text), ['InterVariable.woff2'])
+                text = text.replace('url(InterVariable.woff2)', '')
             for banned in ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(',
                            'new Function', 'localStorage', 'sessionStorage', 'indexedDB', 'document.cookie',
                            'sendBeacon', 'WebSocket', 'XMLHttpRequest', 'EventSource', '@import', 'url(']:
@@ -109,7 +116,7 @@ class TestAssets(unittest.TestCase):
         self.assertEqual(html.count('<script'), 1)
         scripts = ''.join((desktop.ASSET_DIR / n).read_text(encoding='utf-8') for n, _ in desktop.ASSETS.values() if n.endswith('.js'))
         self.assertEqual(re.findall(r'fetch\(([^,)]+)', scripts), ['PATHS[name]'])
-        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js', './base-picker.js', './decisions.js', './art.js'})
+        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js', './steps.js', './base-picker.js', './decisions.js', './art.js'})
 
 
 class TestGuards(unittest.TestCase):

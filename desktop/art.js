@@ -17,7 +17,7 @@ export function illustration(slot){
   }
   const gold=grad('au',['#ffebaa','#aa6b31','#ffdc8d','#8a4a1e','#e7ab57']);
   const steel=grad('ag',['#a6d3d7','#233740','#769aab','#172932','#64979e']);
-  const sky=grad('sky',['#8cbbbd','#386570','#203941','#16232a','#131b20'],true);
+  const sky=grad('sky',['#61e0bb','#197772','#174049','#152532','#101b24'],true);
   const path=(p,d,fill='none',stroke='none',w=1)=>el(p,'path',{d,fill,stroke,'stroke-width':w,'stroke-linejoin':'round','stroke-linecap':'round'});
   const group=(p,transform)=>el(p,'g',{transform});
   el(root,'ellipse',{cx:240,cy:98,rx:250,ry:180,fill:sky});
@@ -47,7 +47,7 @@ export function illustration(slot){
     path(j,'M-6 0 0 -9 0 0Z','#d9ffff');path(j,'M0 0 6 0 0 9Z','#004268');
   }
   if(slot==='Bows'){
-    const bow=group(item,'translate(-6 -12) rotate(-24) scale(1.04)');
+    const bow=group(item,'translate(-6 -8) rotate(-30) scale(0.99)');
     path(bow,'M-138 19 0 60 138 19','none','#cbdacb',1);
     for(const s of [-1,1]){
       const arm=group(bow,'scale('+s+' 1)');
@@ -83,6 +83,57 @@ export function illustration(slot){
   }
   for(const [x,y] of [[309,47],[168,115],[351,83],[193,34]]){
     path(group(root,'translate('+x+' '+y+')'),'M-6 0 -1 -1 0 -8 1 -1 6 0 1 1 0 8 -1 1Z','#ffecb2');
+  }
+  return root;
+}
+
+// Small, locally drawn currency emblems. Shape as well as colour identifies the class.
+export function emblem(name){
+  const orb=/Orb|Bauble|Whetstone/.test(name);
+  const omen=/Omen/.test(name);
+  const crystal=/Essence/.test(name);
+  const palette=omen?['#f1caff','#995fec','#422084']:orb?['#fff5bf','#eda44e','#723617']:
+    crystal?['#c5faff','#38bada','#254aab']:['#e6ffed','#6dd7b9','#296954'];
+  const ns='http:/'+'/www.w3.org/2000/svg';
+  const make=(tag,attrs,parent)=>{
+    const el=document.createElementNS(ns,tag);
+    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+    parent?.append(el);
+    return el;
+  };
+  const root=make('svg',{viewBox:'0 0 48 48','aria-hidden':'true',class:'currency'});
+  const id='material'+(++serial);
+  const g=make('radialGradient',{id,cx:'.35',cy:'.25',r:'.8'},make('defs',{},root));
+  palette.forEach((v,i)=>make('stop',{offset:i/2,'stop-color':v},g));
+  const shine='url'+'(#'+id+')';
+  const path=(d,fill,stroke='none',sw=1,transform='')=>make('path',{d,fill,stroke,transform,'stroke-width':sw,'stroke-linejoin':'round'},root);
+  const circle=(r,fill,stroke='none',sw=1)=>make('circle',{cx:24,cy:24,r,fill,stroke,'stroke-width':sw},root);
+  const [light,mid,dark]=palette;
+  if(orb){
+    circle(19,shine,'#ffe6b3');circle(16,'none',dark,1.7);
+    for(const angle of [0,120,240]){
+      const turn='rotate('+angle+' 24 24)';
+      path('M15 13Q23 4 33 13L30 22 24 26 18 22Z',shine,dark,1.2,turn);
+      path('M16 14 23 16 21 19 18 18ZM32 14 25 16 27 19 30 18Z',dark,'none',1,turn);
+      path('M20 11Q24 8 28 11L24 13Z',light,'none',1,turn);
+    }
+    circle(3,light,dark);
+  }else if(omen){
+    circle(17,shine,'#cc9cff');circle(14,'#2c1b47','#8359b9');
+    for(const a of [0,90,180,270])path('M24 1 28 13 24 9 20 13Z',light,mid,1,'rotate('+a+' 24 24)');
+    path('M6 24Q24 6 42 24 24 42 6 24Z',shine,light);
+    circle(8,dark,mid);path('M24 15 28 24 24 33 20 24Z',light);
+  }else{
+    for(const a of [-43,43,0]){
+      const turn='rotate('+a+' 24 35)';
+      path('M24 2 33 16 30 35 24 43 18 35 15 16Z',shine,light,.8,turn);
+      path('M24 2 24 19 15 16Z',light,'none',1,turn);
+      path('M24 19 33 16 30 35 24 43Z',dark,'none',1,turn);
+      path('M24 19 18 35 15 16Z',mid,'none',1,turn);
+      path('M24 2 24 19 30 35','none',light,.8,turn);
+    }
+    path('M4 28 16 33 24 40 32 33 44 28 36 40 24 45 12 40Z','#af7b47','#ffe3a0');
+    path('M24 30 29 37 24 44 19 37Z',shine,'#ffe4a4');
   }
   return root;
 }

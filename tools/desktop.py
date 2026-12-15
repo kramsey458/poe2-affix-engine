@@ -29,11 +29,13 @@ SEARCH_LIMIT = 200
 ASSET_DIR = Path(__file__).resolve().parents[1] / 'desktop'
 # Fixed table. A request path is a dictionary key, never part of a file path.
 ASSETS = {
+    '/InterVariable.woff2': ('InterVariable.woff2', 'font/woff2'),
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/app.css': ('app.css', 'text/css; charset=utf-8'),
     '/base-picker.js': ('base-picker.js', 'text/javascript; charset=utf-8'),
     '/base-picker.css': ('base-picker.css', 'text/css; charset=utf-8'),
     '/decisions.js': ('decisions.js', 'text/javascript; charset=utf-8'),
+    '/steps.js': ('steps.js', 'text/javascript; charset=utf-8'),
     '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
     '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
     '/art.js': ('art.js', 'text/javascript; charset=utf-8'),
@@ -48,7 +50,7 @@ ASSETS = {
 LINK_HOSTS = {'poe2db.tw', 'craftofexile.com', 'www.craftofexile.com'}
 SECURITY_HEADERS = {
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; "
-                               "img-src 'self'; connect-src 'self'; base-uri 'none'; "
+                               "img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; "
                                "form-action 'none'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
