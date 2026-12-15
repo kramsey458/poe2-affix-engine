@@ -13,6 +13,14 @@ def accepts(mod,row):
 class Ledger:
     def __init__(self,c,data):
         self.rows=[x for x in load_pool(c,data['slot'],data['level']) if x[:4] not in excludes(data['base_id'])]
+        slot=data['slot']
+        if slot in ('Bows','Quivers'):
+            self.beta={(s,f,l):w for s,f,l,w in c.execute(
+                'select side,family,level,coe_beta from weight_audit where slot=? and poe2db_raw=1',(slot,))
+                       if w and int(w)>1}
+        else:
+            from sensitivity import inputs
+            self.beta=inputs(slot)
         self.locked=set()
         self.lines=[]
         self.costs=Counter()
@@ -40,11 +48,12 @@ class Ledger:
         if not target or self.spare:
             self.add(idx,costs,'Unspecified disposable family changes the remaining pool.')
         else:
-            eligible=[]
+            eligible=[];what_if=[]
             for s,f,l,n,e,w in self.rows:
                 if s!=mod['side'] or self.locked.intersection(f.split('/')):continue
                 hit=accepts(mod,(s,f,l,n,e))
                 eligible.append((hit,w))
+                what_if.append((hit,w or self.beta.get((s,f,l))))
             if not any(k for k,w in eligible):
                 self.add(idx,costs,'No exact ordinary tier weight for this source.')
             else:
@@ -52,6 +61,15 @@ class Ledger:
                 description=('Accepted tiers' if mod.get('minimum') else 'Named tier')+' in the remaining '+('prefix' if mod['side']=='P' else 'suffix')+' pool.'
                 if not directed:description+=' The chance of selecting that side is unknown.'
                 self.add(idx,costs,description,chance if directed else (Q(0),chance[1]),None if directed else chance)
+                # Optional, visibly separate assumptions. Never replace the pinned ledger.
+                if all(w for _,w in what_if) and (not directed or eligible!=what_if):
+                    rate=combine(what_if,{True:ONE})[0]
+                    assumptions=[]
+                    if eligible!=what_if:assumptions.append('CoE beta weights for unresolved tiers')
+                    if not directed:
+                        rate/=2
+                        assumptions.append('50/50 side split')
+                    self.lines[-1]['scenario']=dict(p=float(rate),assumption=' + '.join(assumptions))
         self.hold(mod)
 
     def report(self,gaps):

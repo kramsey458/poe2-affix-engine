@@ -4,6 +4,7 @@ const PATHS = {
   catalog: '/api/catalog',
   plan: '/api/plan',
   reverse: '/api/reverse',
+  retry: '/api/retry',
   progression: '/api/progression',
   options: '/api/options',
   inspect: '/api/inspect',
@@ -41,6 +42,7 @@ async function call(name, body) {
 export const api = {
   catalog: () => call('catalog'),
   plan: body => call('plan', body),
+  retry: body => call('retry', body),
   reverse: body => call('reverse', body),
   progression: body => call('progression', body),
   status: () => call('status'),

@@ -14,6 +14,8 @@ Run `python tools/build.py` and then `python tools/desktop.py`. Open [the local 
 
 Already have part of a craft? In Design, lock the matching modifiers and set your item rarity. In Recreate, lock through a successful step to recalculate remaining odds and currency. See [progress locks and risk](Desktop.md#start-with-the-item-you-own).
 
+See [mixed-source starts and retry costs](RetryBudget.md) for worked examples, trial inputs and the assumptions behind each estimate.
+
 Read [how probabilities and experiments work](CraftingModel.md) before using estimates. See [equipment coverage](ExpandedPools.md), [roll limits](RollTargets.md) and [action replay](RouteReplay.md). This is a development branch. A modelled hit, a reading and a verified craft are separate claims.
 
 ## [First release · Scope and acceptance criteria](FIRST_RELEASE.md)

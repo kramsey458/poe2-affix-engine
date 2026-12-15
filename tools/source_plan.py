@@ -6,7 +6,7 @@ from pathlib import Path
 import json,re
 import base_pools as pools
 import affix_fit as fit
-from item_reader import read_item,base_boundary
+from item_reader import read_item,base_boundary,implicit_matches
 from floor_audit import mark_class,evidence
 from starts import ROOT
 
@@ -146,7 +146,9 @@ def read(c,text,base_id=None):
     if not readings and groups and not unresolved:warnings.append('No joint reading satisfies family and slot limits.')
     if not groups:warnings.append('No explicit modifiers could be identified.')
     return dict(base=b['name'],base_id=b['base_id'],slot=slot,level=item['ilvl'],rarity=item['rarity'],
-                conversion=conversion,plain=groups.get((),[]) if len(groups)==1 else [],separate=separate,flags=item['flags'],readings=readings,unresolved=unresolved,
+                corruption_effects=[r['text'] for r in item['rows'] if 'enchant' in r['tags'] and 'rune' not in r['tags']
+                                    and r['kind']=='separate' and 'corrupted' in item['flags']],
+                resolved_by=b.get('resolved_by'),conversion=conversion,plain=groups.get((),[]) if len(groups)==1 else [],separate=separate,flags=item['flags'],readings=readings,unresolved=unresolved,
                 warnings=warnings,complete=bool(readings and not warnings and not unresolved))
 
 def describe(m):
@@ -215,11 +217,20 @@ def route(c,data,mods):
         if len(frac)!=1 or len(vials)!=1 or blood[0]['side']!='S' or data['rarity']!='rare':
             stop('No unique Bloodvial sequence established. Do not mix Bloodmarks with ordinary Forgemarks.')
         else:vial=vials[0]
+    for line in data.get('corruption_effects',[]):
+        if not any(effect and implicit_matches(effect,line) for (effect,) in c.execute(
+                "SELECT effect FROM game_data WHERE slot=? AND pool='corrupted'",(slot,))):
+            orb={'weapon':'Yaomac','quiver':'Yaomac','armour':'Kopec',
+                 'ring':'Kamasa','amulet':'Kamasa','belt':'Kamasa'}.get(mark_class(slot))
+            need=(orb+"'s Orb of Sacrifice removes a random modifier. Its precursor and loss are unresolved."
+                  if orb else 'The upgrade and its precursor are unresolved.')
+            stop('A single Vaal Orb cannot explain the upgraded enchantment '+line+'. '+need)
+            links.append(url('Corrupted Items'))
     if not data['complete']:stop('Only a partial reading is available. Do not use this as a full sequence.')
     if gaps:
         return dict(title='Partial reconstruction',grade='Held experiment',start=f'{base} · item level {level}',
                     steps=['Resolve the item state and source restrictions before spending.'],materials={},shortfall={},
-                    links=[],result=' · '.join(describe(m) for m in mods),source_mods=mods,gaps=gaps,risk=' '.join(gaps))
+                    links=links,result=' · '.join(describe(m) for m in mods),source_mods=mods,gaps=gaps,risk=' '.join(gaps))
     if len(well)==len(mods)>1 and flags==['corrupted'] and bone(slot):
         material=bone(slot)
         spend('Omen of Putrefaction');spend(material)
@@ -230,13 +241,41 @@ def route(c,data,mods):
         return dict(title='Full Desecration · destructive',grade='Experiment · irreversible',start=f'Spare rare {base} · item level {level}',
                     steps=steps,materials=dict(cost),shortfall={},links=links+[url('Omen')],result=' · '.join(map(describe,mods)),
                     actions=actions,source_mods=mods,gaps=[],ledger=odds.report([]),risk='Total replacement. The count, options, values and chance of success are unknown. This explains the combination of tags, not its history.')
+    if flags and data['rarity']=='rare':
+        # Conditional terminal transition. The supplied item itself cannot be edited.
+        # If all its explicit tiers already fit, isolate the unknown survival event.
+        pre=route(c,dict(data,flags=[],separate=[]),mods)
+        if pre.get('ledger') and not pre.get('gaps') and pre['ledger'].get('finish'):
+            enchants=data.get('corruption_effects',[])
+            text='Corruption experiment only. Start with a fresh uncorrupted spare. Required outcome: retain every explicit tier'
+            text+=(' and gain '+' / '.join(enchants) if enchants else '')+'. No matching result is guaranteed. Never risk an equipped item.'
+            if pre.get('upgrade_batch'):
+                text='Two unverified outcomes. Stop unless the bench first produces the exact fractured tiers and keeps all other targets. '+text
+            pre['title']='Corruption last · survival unknown'
+            pre['grade']='Experiment · irreversible'
+            pre['corruption']=True
+            pre['start']='Uncorrupted spare only. '+pre['start']
+            pre['risk']=text+' The pasted item cannot be modified. The original precursor is unknown. '+pre['risk']
+            pre['steps'].append('On the matching spare only, a Vaal Orb would corrupt it. '+text)
+            index=len(pre['steps'])
+            pre['actions'].append(dict(step=index,kind='corrupt',targets=[],enchants=enchants))
+            pre['materials']['Vaal Orb']=1
+            pre['links'].append(url('Vaal Orb'))
+            upper=pre['ledger']['finish']['hi']
+            pre['ledger']['steps'].append(dict(step=index,materials={'Vaal Orb':1},basis=text,
+                    chance=dict(lo=0,hi=1),cumulative=dict(lo=0,hi=upper),given_side=None))
+            pre['ledger'].update(finish=dict(lo=0,hi=upper),costs=None)
+            if data['separate']:
+                pre['steps'].append('Check sockets and implicit effects separately. Their costs are excluded.')
+                pre['actions'].append(dict(step=index+1,kind='separate',targets=[],lines=data['separate']))
+            return pre
     if flags:stop('Rebuild on a different, uncorrupted base. Corruption can change the final modifiers.')
     if overlevel and frac and all(m['level']<=level or 'fractured' in m['tags'] for m in mods):
         from level_forge import predecessors,instructions
         match=predecessors(c,slot,data['base_id'],level,frac)
         if match and data['rarity']=='rare':
             lower=ordinary+well+craft+[src for src,dest in match['pairs']]
-            a=route(c,dict(data,flags=[]),lower)
+            a=route(c,dict(data,flags=[],separate=[]),lower)
             if not a['gaps']:
                 a['source_mods']=mods
                 a['title']='Upgrading Forgemark · one tier beyond the base'
@@ -249,13 +288,17 @@ def route(c,data,mods):
                 a['links'].append(match['link'])
                 a['result']=' · '.join(describe(m) for m in mods)
                 a['risk']='A lower tier fits this item level. The proposed one-pass upgrade explains the higher fractured line, but this specific bench result is unverified. '+a['risk']
-                a['ledger']['finish']=None
-                a['ledger']['costs']=None
-                a['ledger']['steps'].append(dict(step=len(a['steps']),chance=None,given_side=None,basis='Upgrading across the item level is a hypothesis.'))
-                if flags:
-                    a['gaps'].extend(gaps)
-                    a['risk']='Corruption is an unresolved final step. '+a['risk']
-                    a['steps'].append('Stop before corruption. Matching pre-corruption stats does not guarantee the corrupted result.')
+                # Treat all pending marks and their single reveal as one random
+                # event. The materials are consumed before the result is known.
+                a['upgrade_batch']=True
+                high=a['ledger']['finish']['hi']
+                a['ledger'].update(finish=dict(lo=0,hi=high),costs=None)
+                a['ledger']['steps'].append(dict(step=len(a['steps']),chance=dict(lo=0,hi=1),
+                    materials={match['mark']:len(frac)},cumulative=dict(lo=0,hi=high),given_side=None,
+                    basis='All marks must be placed first. Upgrading across the item level and preserving the other lines are hypotheses.'))
+                if data['separate']:
+                    a['steps'].append('Check implicit and socket effects separately after the reforge.')
+                    a['actions'].append(dict(step=len(a['steps']),kind='separate',targets=[],lines=data['separate']))
                 return a
         return dict(title='No verified upgrade path',grade='Held experiment',start=f'{base} · item level {level}',
                     steps=['The target fracture is above item level. No safe one-tier precursor was established.'],materials={},shortfall={},
@@ -357,6 +400,17 @@ def route(c,data,mods):
             spend('Exalted Orb');counts[side]+=1
             note(opener+'use an Exalted Orb for '+describe(m)+'. Expected · '+state()+'. Stop on a miss. An unwanted tier blocks the family.', 'exalt', [m], after=state())
             odds.roll(len(steps),cost,m,True)
+        if frac and not batch:
+            links.append(url('Fractured Modifiers'))
+            if len(desired)>=4:
+                spend('Fracturing Orb')
+                if well:note('Before spending on the fracture, verify the bone works on a fractured spare. This order relies on keeping the fracture through Desecration.')
+                note('Only if four or more modifiers are confirmed fracturable, consider one Fracturing Orb on a spare. Desired lock · '+describe(frac[0])+'. The selection is random. A different lock ends this source match. Keep a functional item rather than rerolling a locked line.', 'fracture', frac)
+                odds.add(len(steps),cost,'The selection weights among eligible modifiers are unknown.')
+                if not craft:
+                    odds.lines[-1]['scenario']=dict(p=1/len(desired),
+                        assumption='Equal fracture chance for each of '+str(len(desired))+' eligible modifiers')
+            else:stop('Fewer than four clearly fracturable ordinary lines. Source requires a pre-fractured start or an independently checked mark path.')
         for m in well:
             material=bone(slot)
             if not material:
@@ -397,13 +451,6 @@ def route(c,data,mods):
                 note('Research only. On an unfractured spare, the proposed batch is '+' / '.join(selected)+'. Place all marks before a single Reforge. Replacements are random. Verify every retained line. Stop on any miss because the fracture blocks another pass.', 'mark_batch', marked)
                 odds.add(len(steps),cost,'Replacement weights and interactions between marks are unresolved.')
             stop('Multiple marked replacements and safety of unmarked lines need game evidence. No deterministic multi-fracture claim.')
-        elif frac:
-            links.append(url('Fractured Modifiers'))
-            if len(desired)>=4:
-                spend('Fracturing Orb')
-                note('Only if four or more modifiers are confirmed fracturable, consider one Fracturing Orb on a spare. Desired lock · '+describe(frac[0])+'. The selection is random. A different lock ends this source match. Keep a functional item rather than rerolling a locked line.', 'fracture', frac)
-                odds.add(len(steps),cost,'The selection weights among eligible modifiers are unknown.')
-            else:stop('Fewer than four clearly fracturable ordinary lines. Source requires a pre-fractured start or an independently checked mark path.')
         if counts!=Counter(m['side'] for m in mods):stop('The projected slot counts do not cover every requested modifier.')
     if flags:note('Corrupted finish. The original pre-corruption stats and outcome are unknown. Stop before risking this item.')
     if data['separate']:note('Check implicits and socket effects separately · '+' / '.join(data['separate'])+'. Their acquisition and activation are outside the affix cost.', 'separate', lines=data['separate'])

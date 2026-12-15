@@ -20,9 +20,11 @@ def predecessors(c,slot,base_id,ilvl,targets):
             where slot=? and pool='normal' and family=? and side=? order by level""",
             (slot,dest['family'],dest['side']))
             if (row['side'],row['family'],row['level'],row['name']) not in base_pools.excludes(base_id)]
-        if len({m['level'] for m in before})!=len(before):return
         shape=lambda x:re.sub(r'\([\d.—–-]+\)|\d+(?:\.\d+)?','#',x.lower())
-        if len({shape(m['effect']) for m in before})!=1:return
+        # Skill suffix groups contain separate ladders with the same levels.
+        # Movement along one ladder must preserve the skill type.
+        before=[m for m in before if shape(m['effect'])==shape(dest['effect'])]
+        if len({m['level'] for m in before})!=len(before):return
         index=next((i for i,m in enumerate(before) if m['level']==dest['level'] and m['name']==dest['name']),None)
         if not index or before[index-1]['level']>ilvl:return
         src=before[index-1]

@@ -37,6 +37,7 @@ ASSETS = {
     '/decisions.js': ('decisions.js', 'text/javascript; charset=utf-8'),
     '/step-view.js': ('step-view.js', 'text/javascript; charset=utf-8'),
     '/steps.js': ('steps.js', 'text/javascript; charset=utf-8'),
+    '/retry.js': ('retry.js', 'text/javascript; charset=utf-8'),
     '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
     '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
     '/art.js': ('art.js', 'text/javascript; charset=utf-8'),
@@ -309,6 +310,30 @@ def api_reverse(c, payload):
         raise Refused(422, str(err))
 
 
+def api_retry(c, payload):
+    from retry_budget import calculate
+    fields(payload, {'text','adjust','route','after','observations','rounds','echoes','first'})
+    reverse=api_reverse(c,{k:payload[k] for k in ('text','adjust') if k in payload})
+    index=payload.get('route')
+    if type(index)!=int or not 0<=index<len(reverse['routes']):
+        raise Refused(422,'Choose one route.')
+    route=reverse['routes'][index]
+    after=payload.get('after',-1)
+    if route.get('trial_ledger'):
+        route=dict(route,ledger=route['trial_ledger'])
+        if after==1 and payload.get('first') in ('P','S'):
+            reach=route['after_first'][payload['first']]['finish']
+            route['ledger']['steps'][-1]['chance']=reach
+        elif after!=-1:
+            raise Refused(422,'Choose the first successful magic modifier.')
+    elif after!=-1 and after not in [p['step'] for p in route.get('checkpoints',[])]:
+        raise Refused(422,'Choose a confirmed checkpoint.')
+    try:
+        return calculate(route,after,payload.get('observations',{}),payload.get('rounds',1),payload.get('echoes',False))
+    except (ValueError,OverflowError) as e:
+        raise Refused(422,str(e))
+
+
 def api_progression(c, payload):
     checked_snapshot()
     fields(payload, {'current','map_tier','max_ilvl','quality','stock'})
@@ -329,7 +354,7 @@ def api_progression(c, payload):
 
 
 GET_ROUTES = {'/api/catalog': api_catalog, '/api/status': api_status, '/api/options': api_options}
-POST_ROUTES = {'/api/plan': api_plan, '/api/reverse': api_reverse, '/api/progression': api_progression, '/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
+POST_ROUTES = {'/api/retry': api_retry, '/api/plan': api_plan, '/api/reverse': api_reverse, '/api/progression': api_progression, '/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
 
 
 def run_api(function, payload=None):

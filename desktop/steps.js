@@ -299,11 +299,12 @@ function sourceStart(r,change){
   const label=rarity+' '+base+' · item level '+level;
   const checks=disposable?'Exactly one disposable '+sideWord(disposable)+' outside all target families. No prior craft.':
     targets.length>1?'Find these modifiers together.':null;
-  return step(1,targets.length?lines(targets.map(m=>aimedTarget(r,m,1,ordinaryTarget,change))):title(label),startOdds(),
+  return step(1,targets.length?lines(targets.map(m=>aimedTarget(r,m,1,info.anchor?sourceTarget:ordinaryTarget,change))):title(label),startOdds(),
     r.title.startsWith('Possible base')?hint(r.title):null,
     info.conversion?hint('At the Runeforging bench, convert '+info.conversion.base+' at item level '+level+'. Verify the result.'):null,
     info.conversion?currencyLine({Verisium:info.conversion.verisium}):null,
-    targets.length?rule('Find',label,'hit'):null,
+    targets.length?rule(info.anchor?'Already own': 'Find',label,'hit'):null,
+    info.anchor?before('All tags must be present. No extra affixes, corruption or pending marks. Acquisition is excluded.'):null,
     before(checks));
 }
 
@@ -322,10 +323,14 @@ function sourceAction(r,s,index,firstHit,original,change){
     currencyLine(['Omen of Light','Orb of Annulment']),
     rule('Retry','Confirm the slot reopened, then repeat step '+(number-1)+'.','hit'),
     stop('Never use a plain annulment here.'));
+  if(a.kind==='corrupt')return step(number,title('Corrupt a spare last'),odds(null,'Survival rate'),
+    before('Use only a separate uncorrupted item. The original cannot be modified.'),
+    currencyLine(entry.materials),hit('Retain every explicit target.'+(a.enchants.length?' Also gain '+a.enchants.join(' and ')+'.':'')),
+    stop('Irreversible. Check the result and stop. A miss requires another item.'),hint(entry.basis));
   const target=a.targets[0];
   const side=target&&sideWord(target.side);
   const fixed=entry?.chance?.lo===1;
-  const price=entry?.materials||a.materials;
+  const price=a.kind==='reforge'?null:entry?.materials||a.materials;
   const pair=r.magic_pair&&['transmute','augment'].includes(a.kind)?r.magic_pair:null;
   const tag=pair?(a.kind==='transmute'?odds(chance(pair.reach),'Either first hit'):null):
     fixed?odds('Fixed tier'):odds(chance(entry?.chance),a.kind==='well'?'Reveal odds':null);
@@ -501,7 +506,7 @@ export function sourceSteps(r,checks,change,original,progress,update){
       if(failed&&failedAt==null)failedAt=i;
       if(transmute&&firstHit!=null&&r.after_first){
         const side=r.source_mods[firstHit].side;
-        checkpoints.push({...r.after_first[side],step:i});
+        checkpoints.push({...r.after_first[side],step:i,first:side});
       }
       if(augment&&firstHit!=null&&r.after_first)checkpoints.push({step:i,bill:{},finish:{lo:1,hi:1}});
       const pt=checkpoints.find(x=>x.step===i);

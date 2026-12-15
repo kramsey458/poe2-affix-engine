@@ -48,13 +48,13 @@ def number(lines, key, required=False):
         raise ValueError(f'Expected one {key} field with a whole number.')
     return int(values[0])
 
-def base_info(c, names, base_id, classes=()):
+def base_info(c, names, base_id, classes=(), lines=()):
     # Magic names carry affix names around the base. Prefer exact names and keep
     # ambiguity between different IDs. Never silently turn a Runeforged into a normal base.
     if not names: raise ValueError('No base name in item header.')
     name=names[-1].casefold()
     records=c.execute('''select b.base_id,b.name,b.category,b.subtype,a.status,a.db_drop_level,
-        a.db_aps,a.db_crit,a.db_phys,a.db_implicit,a.db_page from base_records b
+        a.db_aps,a.db_crit,a.db_phys,a.db_implicit,a.db_page,b.defences,b.requirements from base_records b
         left join base_audit a using(base_id)''')
     found=[]
     for r in records:
@@ -79,13 +79,51 @@ def base_info(c, names, base_id, classes=()):
     if len(found)>1 and classes:
         narrowed=[r for r in found if classes[0] in (r['category'].lower(),r['category'].lower()+'s')]
         if narrowed: found=narrowed
+    resolved=None
+    if len(found)>1:
+        resolved=defence_twin(found,lines)
+        if resolved: found=[resolved]
     if not found: raise ValueError('Unrecognized or conflicting base. Include the base name in the header.')
     if len(found)>1: raise ValueError('Ambiguous base. Supply a metadata ID from '+', '.join(r['base_id'] for r in found))
     b=found[0]
     extra=pools.equipment().get(b['base_id'])
     if extra and b['status'] is None:
         b.update(status=extra['status'],db_drop_level=extra['drop_level'],db_implicit=' / '.join(extra['implicit_text']))
+    b.pop('defences',None);b.pop('requirements',None)
+    if resolved: b['resolved_by']='header defence value'
     return b
+
+DEFENCE_FIELDS={'Armour':'armour','Evasion':'evasion','EnergyShield':'energy shield'}
+DEFENCE_WORDS=re.compile(r'armour|evasion|energy shield|defences',re.I)
+
+def defence_twin(found,lines):
+    """Pick one of several bases with the same name from the header's defence values, or None.
+
+    Only for twins of one class and subtype (the same affix table). The item must carry no line
+    that touches a defence, so each header value is the base value times quality and nothing else.
+    Exactly one candidate must fit every recorded defence, and the level requirement must allow it.
+    """
+    import json
+    if len({(r['category'],r['subtype']) for r in found})!=1: return None
+    field=lambda key:[s.split(':',1)[1].strip() for s in lines if s.lower().startswith(key+':')]
+    head=next((i for i,s in enumerate(lines) if s.lower().startswith('implicits:')),None)
+    if head is None or any(DEFENCE_WORDS.search(s) for s in lines[head+1:]): return None
+    quality=field('quality') or ['0']
+    need=field('levelreq')
+    if len(quality)!=1 or not re.fullmatch('[0-9]{1,2}',quality[0],re.A) or len(need)>1: return None
+    fits=[]
+    for r in found:
+        try: base=json.loads(r.get('defences') or '{}');req=json.loads(r.get('requirements') or '{}')
+        except ValueError: return None
+        if not base or set(base)-set(DEFENCE_FIELDS): return None
+        ok=True
+        for key,value in base.items():
+            shown=field(DEFENCE_FIELDS[key])
+            if len(shown)!=1 or not re.fullmatch('[0-9]{1,5}',shown[0],re.A): return None
+            if abs(int(shown[0])-value*(100+int(quality[0]))/100)>=1: ok=False
+        if need and re.fullmatch('[0-9]{1,3}',need[0],re.A) and int(need[0])<req.get('level',0): ok=False
+        if ok: fits.append(r)
+    return fits[0] if len(fits)==1 else None
 
 def magic_name_ok(c,slot,name,base):
     """A magic name is [one prefix name] base [one suffix name]. Anything else is not trusted."""
@@ -119,7 +157,7 @@ def rune_ok(c,slot,text,names=()):
     for (effect,) in c.execute("select distinct effect from game_data where slot=? and pool in ('socketable','bonded')",(slot,)):
         if bonded:
             # Multi-line bonded records are joined without a space by the original export.
-            pieces=re.split(r'(?<=[a-zA-Z])(?=[+]\d|Adds \d)',effect or '')
+            pieces=re.split(r'(?<=[a-zA-Z])(?=[+]\d|Adds? \d)',effect or '')
             if len(pieces)>1 and any(implicit_matches(part,text) or
                     any(implicit_matches(re.sub(r'\d+',lambda m:str(int(m[0])*copies),part),text)
                         for copies in range(2,7)) for part in pieces):return True
@@ -128,6 +166,11 @@ def rune_ok(c,slot,text,names=()):
         for copies in range(1,7):
             if all(min(lo,hi)*copies<=v<=max(lo,hi)*copies for (lo,hi),(v,_) in zip(bounds,values)): return True
     return False
+
+def corruption_enchant(c,slot,text):
+    """True when the line is a recorded corruption outcome for this class. Says nothing about the item before it."""
+    return any(implicit_matches(effect,text) for (effect,) in c.execute(
+        "select distinct effect from game_data where slot=? and pool in ('corrupted','corruption_upgrade')",(slot,)) if effect)
 
 def source_flags(line):
     tags=set()
@@ -146,6 +189,8 @@ def implicit_matches(template, text):
     text=re.sub(r'(?i)Pierce 1 additional target$', 'Pierce 1 additional targets',text)
     if template.startswith('Grants Skill: '):
         text=re.sub(r'^Grants Skill: Level [0-9]+ ', 'Grants Skill: ',text)
+        # A minion skill is exported under its gem name: "Skeletal Warrior Minion".
+        if text==template+' Minion': text=template
     template=re.sub(r' local weapon implicit hidden .*$', '', template)
     shape,bounds=parse(template)
     actual,values=parse(text)
@@ -187,7 +232,7 @@ def read_item(c,text,base_id=None):
     names=[s for s in lines[:end] if not HEADER.match(s) and not marker(s)]
     ids=[s.split(':',1)[1].strip() for s in lines if s.lower().startswith('base type id:')]
     if len(ids)>1 or (ids and base_id and base_id!=ids[0]):raise ValueError('Conflicting base IDs.')
-    b=base_info(c,names,ids[0] if ids else base_id,classes)
+    b=base_info(c,names,ids[0] if ids else base_id,classes,lines)
     slot=equipment_slot(b)
     if len(names)>2: raise ValueError('Too many name lines in the item header.')
     if rarity[0]!='magic' and names[-1].casefold()!=b['name'].casefold():
@@ -204,6 +249,8 @@ def read_item(c,text,base_id=None):
     elif rarity[0]=='magic' and not magic_name_ok(c,slot,names[0],b['name']):
         unsafe.append('The magic item name holds words that are not one ordinary prefix name and one ordinary suffix name '
                       'for this class. The base or the header is not trusted. Structural reconstruction held.')
+    if b.get('resolved_by'):
+        warnings.append('Several bases share this name. This one was chosen from the header defence value and quality. Supply a metadata ID to be certain.')
     if b['status']!='ordinary': warnings.append('Base is special or unaudited. Verify ordinary availability.')
     if b['db_drop_level'] and ilvl<int(b['db_drop_level']):
         warnings.append('Below ordinary base drop level. Check the origin.')
@@ -221,6 +268,8 @@ def read_item(c,text,base_id=None):
         raise ValueError('Expected the implicit count after the item level.')
     runes=[s.split(':',1)[1].strip() for s in lines if s.lower().startswith('rune:')]
     rows=[]
+    enchants=0
+    corrupt=any(s.lower()=='corrupted' for s in lines)
     remaining=implicit_count or 0
     loose=[s for s in lines[end:start] if not (HEADER.match(s) or separator(s) or marker(s))]
     boundary=implicit_count is not None and not loose
@@ -248,7 +297,10 @@ def read_item(c,text,base_id=None):
         if any(k in tags for k in ('implicit','enchant','rune')):
             if 'implicit' not in tags or set(tags)-{'enchant','rune','implicit'}: boundary=False
             if 'enchant' in tags and 'rune' not in tags and not (slot=='Amulets' and line.startswith('Allocates ')):
-                unsafe.append('Enchant line present. Its origin is not modelled. Structural reconstruction held.')
+                enchants+=1
+                if corrupt and enchants==1 and corruption_enchant(c,slot,line):
+                    warnings.append('Enchant line read as a recorded corruption outcome. The item before the corruption is not known.')
+                else: unsafe.append('Enchant line present. Its origin is not modelled. Structural reconstruction held.')
             elif 'rune' in tags and not rune_ok(c,slot,line,runes):
                 unsafe.append('A rune line matches no socketable effect recorded for this class. Structural reconstruction held.')
             rows.append(dict(text=line,tags=tags,matches=[],kind='separate'))

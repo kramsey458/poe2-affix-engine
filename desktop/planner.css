@@ -448,3 +448,17 @@ button.remove:hover{color:var(--block);background:var(--block-dim)}
 .from-here .cost img,.from-here .cost svg{max-width:28px}
 .from-here h3{margin-top:15px}
 .from-here details{margin-top:12px}
+
+.retry-panel summary{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:650}
+.retry-panel summary::after{content:'+';margin-left:auto}
+.retry-panel[open] summary::after{content:'−'}
+.retry-panel .flow,.retry-panel button{margin-top:14px}
+.retry-panel label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.retry-panel .echo-option{display:flex;align-items:center;gap:10px}
+.retry-panel .echo-option input{width:auto}
+.retry-panel .retry-field{padding-top:11px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.retry-values{display:flex;gap:10px}
+.retry-values label{flex:1;min-width:0;margin-top:8px}
+.retry-panel .row,.retry-panel .cost{font-size:14px;flex-wrap:wrap;gap:5px;margin-top:6px}
+.retry-result .cost strong{margin-left:auto}
+.retry-panel select,.retry-panel input{width:100%;min-width:0}

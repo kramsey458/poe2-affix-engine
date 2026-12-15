@@ -3,6 +3,22 @@
 **Open · Research prototype · 1.0.0b**
 The [agreed minimum](FIRST_RELEASE.md) defines completion. Running the workbench, publishing a branch or passing software checks does not establish that the underlying craft works. The [evidence ledger](review.md) governs which routes can be recommended.
 
+## Reconstruction and retry budgets
+
+Recreate can price the remaining steps from a confirmed checkpoint, compare an existing special-source rare with the proposed full order and budget repeated Well attempts. Read [how the inputs and limits work](RetryBudget.md). The saved sample covers 100 SSF Deadeye exports and 1,423 distinct rare and magic item texts. These are projected orders, including unverified outcomes.
+
+| Best available explanation | Distinct items |
+| --- | ---: |
+| Equipment order from its stated start | 916 |
+| Flask, charm or jewel path, including conditional outcomes | 447 |
+| Equipment requiring survival through corruption | 19 |
+| Finish only from an existing rare with the special affixes | 25 |
+| Alternative target or additional assumption required | 16 |
+
+Actual server rates for unresolved pools, repeatable acquisition of starting items and universal reconstruction remain open. Explicit-only alternatives and held starts do not count as full reproductions of the pasted item.
+
+## Earlier milestone
+
 | Player decision | Available at e487b6f | Work required for acceptance |
 | --- | --- | --- |
 | Recreate a finished item | Supported English bow and quiver tooltips can yield tier-equivalent routes. | Turn alternative readings into editable objectives. Show the unresolved lines, minimum levels and tradeoffs of each interpretation. |

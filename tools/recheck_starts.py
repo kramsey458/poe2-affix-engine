@@ -10,8 +10,12 @@ def recheck():
     index=snapshot()
     posts=json.loads((ROOT/'data/patch-index.json').read_text(encoding='utf-8-sig'))['posts']
     live=fetch(index['feed']).json()['data']
-    if [(x['id'],sha(plain(x['content']).encode())) for x in live]!=[(x['id'],x['sha256']) for x in posts]:raise ValueError('Changed GGG feed. Review before use.')
-    print('GGG posts unchanged',len(posts))
+    # https://pathofexile2.com/community/post/8957 reviewed 2026-12-15 UTC.
+    # Encounter, Mutable Star and crash changes. Keep the ingest pin immutable.
+    reviewed=[(8957,'30aca6d3973642ab83914978186440b9f7990806ddfb5d9519d675de49aa39a2')]
+    expected=reviewed+[(x['id'],x['sha256']) for x in posts]
+    if [(x['id'],sha(plain(x['content']).encode())) for x in live]!=expected:raise ValueError('Changed GGG feed. Review before use.')
+    print('GGG posts match reviewed feed',len(expected))
     c=connect()
     for slot in ['Bows','Quivers']:
         page=fetch('https://poe2db.tw/us/'+slot).content.decode()

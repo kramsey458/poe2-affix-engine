@@ -161,3 +161,41 @@ class Reader(unittest.TestCase):
         item=self.parse(block(58,'Crude Bow','+115 to Accuracy Rating\n15% increased Light Radius'))
         self.assertEqual((item['structure']['status'],len(item['structure']['explanations'])),('candidate',2))
         self.assertFalse(any('No complete reconstruction' in w for w in item['warnings']))
+
+    def test_joined_bonded_record_and_minion_skill_name(self):
+        from item_reader import rune_ok, implicit_matches
+        line='Bonded: Add 50% of maximum Energy Shield to your {} Threshold'
+        for part in ('Stun','Ailment'):
+            self.assertTrue(rune_ok(self.db,'Body_Armours_dex_int',line.format(part)))
+        self.assertFalse(rune_ok(self.db,'Body_Armours_dex_int',line.format('Stun').replace('50','51')))
+        self.assertTrue(implicit_matches('Grants Skill: Skeletal Warrior','Grants Skill: Level 12 Skeletal Warrior Minion'))
+        self.assertFalse(implicit_matches('Grants Skill: Skeletal Warrior','Grants Skill: Level 12 Skeletal Arsonist Minion'))
+
+    def test_same_name_bases_need_a_clean_header_defence(self):
+        boots=lambda head,body='+20 to Dexterity':f'Rarity: Rare\nTest item\nStudded Boots\n{head}Item Level: 70\nImplicits: 0\n{body}'
+        twins={r[0]:r[1] for r in self.db.execute("SELECT base_id,defences FROM base_records WHERE name='Studded Boots'")}
+        self.assertEqual(len(twins),2)
+        import json
+        for base_id,raw in twins.items():
+            value=json.loads(raw)['Evasion']
+            for quality in (0,20):
+                item=self.parse(boots(f'Evasion: {int(value*(100+quality)/100)}\nQuality: {quality}\n'))
+                self.assertEqual(item['base']['base_id'],base_id)
+                self.assertTrue(any('share this name' in w for w in item['warnings']))
+        high=max(json.loads(v)['Evasion'] for v in twins.values())
+        # no defence field, a value that fits neither, a local defence line, a level requirement below the base
+        for text in [boots(''),boots('Evasion: 150\n'),boots(f'Evasion: {int(high)}\n','+50 to Evasion Rating'),
+                     boots(f'Evasion: {int(high)}\nLevelReq: 30\n')]:
+            with self.subTest(text=text[:70]),self.assertRaisesRegex(ValueError,'Ambiguous'):
+                self.parse(text)
+
+    def test_corruption_enchant_needs_the_state_and_a_recorded_outcome(self):
+        bow=lambda enchant,tail:f'Rarity: Rare\nTest item\nIronwood Shortbow\nItem Level: 70\nImplicits: 1\n{enchant}\n+104 to Accuracy Rating{tail}'
+        item=self.held(bow('{enchant}8% increased Attack Speed','\nCorrupted'))
+        self.assertTrue(item['explicit_boundary'])
+        self.assertIn('corrupted',item['flags'])
+        self.assertTrue(any('before the corruption is not known' in w for w in item['warnings']))
+        for text in [bow('{enchant}8% increased Attack Speed',''),bow('{enchant}10% increased Attack Speed','\nCorrupted'),
+                     bow('{enchant}8% increased Attack Speed\n{enchant}8% increased Attack Speed','\nCorrupted').replace('Implicits: 1','Implicits: 2')]:
+            with self.subTest(text=text[-70:]):
+                self.assertFalse(self.held(text)['explicit_boundary'])

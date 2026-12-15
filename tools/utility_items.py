@@ -12,7 +12,9 @@ What a result may claim
       the line's source tag allows, one row per family and no more lines per side than the
       rarity holds.
     * A route lists every action, the hit each action needs and what to do when it misses.
-      It never states a rate. A number of lines or branches is a count, never odds.
+      Its text never states a rate. A number of lines or branches is a count, never odds.
+    * derive(..., with_odds=True) adds route['ledger'] (utility_odds): bounds from the pinned
+      ordinary pool where a step's needed set is fixed, and [0, 1] for every other step.
     * A result is complete only when every explicit line is read and every step has rule
       text. Anything else says "Partial" in the summary, the title, the result and the grade.
 
@@ -41,6 +43,8 @@ KIND = {'Flask': 'flask', 'Charm': 'charm', 'Jewel': 'jewel'}
 LIMIT = 'MaxPrefixMaxSuffix'   # family of the "+1 Prefix/Suffix Modifier allowed" lines
 FLOORS = (('Greater', 44), ('Perfect', 70))
 QUALITY_CAP = 20
+# Secondary hypothesis only, no weight or outcome frequency imported.
+CORRUPTION_GUIDE='https://mobalytics.gg/poe-2/guides/vaal-corrupting'
 
 # PoE2DB wording, read on CHECKED. Text only. Nothing here is a rate.
 RULES = {
@@ -192,6 +196,9 @@ def _table(c, slot):
     rows = []
     for r in c.execute('SELECT DISTINCT pool,side,family,level,name,effect,source FROM game_data '
                        "WHERE slot=? AND effect!='' ORDER BY pool,side,family,level,name", (slot,)):
+        # The mana-flask page includes life-only minion rolls. Export
+        # spawn tags and both calculator pools exclude that family.
+        if slot=='Mana_Flasks' and r['family']=='FlaskHealsOthers':continue
         words, ranges = parse_effect(r['effect'])
         rows.append(dict(r, words=tuple(words.split()), ranges=ranges))
     return rows
@@ -306,11 +313,13 @@ class Plan:
     def __init__(self, title, start):
         self.title, self.start = title, start
         self.steps, self.cost, self.links, self.risk, self.grade = [], Counter(), [], [], 0
+        self.marks = []   # (step index, material, count, what the step needs) for utility_odds.ledger
 
-    def step(self, text, material=None, count=1, grade=0, link=None):
+    def step(self, text, material=None, count=1, grade=0, link=None, odds=None):
         self.steps.append(text)
         if material and count:
             self.cost[material] += count
+            self.marks.append((len(self.steps) - 1, material, count, odds))
         if material or link:
             self.links.append(link or url(material))
         self.grade = max(self.grade, grade, 1 if material else 0)
@@ -318,7 +327,7 @@ class Plan:
     def done(self, result):
         return dict(title=self.title, start=self.start, steps=self.steps, materials=dict(self.cost), result=result,
                     risk=' '.join(dict.fromkeys(self.risk)) or 'No spend.', grade=GRADES[self.grade],
-                    links=list(dict.fromkeys(self.links)))
+                    links=list(dict.fromkeys(self.links)), _marks=self.marks)
 
 
 def _pinned(c, name):
@@ -366,6 +375,12 @@ class Context:
         names = ' or '.join(dict.fromkeys(r['name'] for r in reversed(ok)))
         more = f" or a higher tier up to modifier level {ok[0]['level']}" if len(ok) > 1 else ''
         return f"{names} ({SIDE[m['row']['side']]}: {m['row']['effect']}{more})"
+
+    def odds(self, kind, mods):
+        """What a random addition needs, for the ledger. 'any': one of mods, on either side. 'missing': the one of
+        mods not yet on the item, on the empty side."""
+        from utility_odds import target
+        return dict(kind=kind, mods=[target(m['row'], self.accept(m)) for m in mods])
 
     def rule(self, name):
         """Pinned tooltip text when the snapshot has it. Otherwise say that it is missing."""
@@ -441,19 +456,19 @@ def _magic_routes(x):
     p = Plan('From a normal base', f'Normal {base}, {gate}.' + x.other_bases())
     p.step(f"Use an Orb of Transmutation: {x.rule('Orb of Transmutation')}. Needed: {either}. Stop on anything else: the "
            'item is now magic and cannot take another Transmutation. Take a new normal base.' +
-           x.floor_note('Orb of Transmutation', wanted), 'Orb of Transmutation')
+           x.floor_note('Orb of Transmutation', wanted), 'Orb of Transmutation', odds=x.odds('any', wanted))
     if len(wanted) == 2:
         p.step(f"Use an Orb of Augmentation: {x.rule('Orb of Augmentation')}. The new line lands on the empty side. Needed: "
                'whichever of the two lines is still missing. Stop on anything else: both sides are full and no step here '
                'removes one chosen line. Keep the item as it is or start again.' + x.floor_note('Orb of Augmentation', wanted),
-               'Orb of Augmentation')
+               'Orb of Augmentation', odds=x.odds('missing', wanted))
     finish(p, len(wanted), ', one after the other' if len(wanted) == 2 else '')
     if len(wanted) == 2:
         p = Plan('From a magic item with one of the two lines',
                  f'Magic {base} with exactly one line and the other side empty: {either}. It needs {gate}.')
         p.step(f"Use an Orb of Augmentation: {x.rule('Orb of Augmentation')}. The new line lands on the empty side. Needed: "
                'the missing line of the pair. Stop on anything else: both sides are full.' +
-               x.floor_note('Orb of Augmentation', wanted), 'Orb of Augmentation')
+               x.floor_note('Orb of Augmentation', wanted), 'Orb of Augmentation', odds=x.odds('missing', wanted))
         finish(p, 1, '')
     return routes
 
@@ -463,7 +478,11 @@ def _end_state(x, p):
     item, ok = x.item, True
     q = item['quality'] or 0
     if q and x.kind in ('flask', 'charm'):
-        if q > QUALITY_CAP:
+        if x.corrupted and QUALITY_CAP < q <= 23:
+            p.step(f'On a spare, first reach {QUALITY_CAP}% quality. Only the final corruption could explain the extra '
+                   f'{q-QUALITY_CAP} points in this scenario. Bauble count is unknown.',grade=4,link=CORRUPTION_GUIDE)
+            p.risk.append('The extra quality outcome comes from a community guide and is unverified for this patch.')
+        elif q > QUALITY_CAP:
             ok = False
             p.steps.append(f'Quality {q}% is above the default maximum of {QUALITY_CAP}% (PoE2DB). No step here produces it. '
                            'Treat it as part of the unknown corruption outcome or of the drop.')
@@ -488,6 +507,8 @@ def _end_state(x, p):
             extra.append(r['text'] + (' (listed only as an upgraded corruption modifier: the step that upgrades it is not modelled)'
                                      if rows else ' (not in the pinned corruption pool of this class)'))
     need = f'the item is corrupted and {kept} unchanged' + (', and it gains the implicit ' + ' and '.join(known) if known else '')
+    if x.kind in ('flask','charm') and q:
+        need+=f' with final quality {q}%'
     pool = ('' if x.kind == 'jewel' else f" The snapshot lists no corruption pool for {x.item['slot'].replace('_', ' ')}, so "
             'the other outcomes are not documented.')
     p.step(f'Last, use a Vaal Orb: "{RULES["Vaal Orb"]}" (PoE2DB text). Needed outcome: {need}.{pool} '
@@ -546,7 +567,8 @@ def _build(x, p, options=((),), target=None):
                  f'{_sides(options)}, sharing no modifier family with a line of the finished jewel.')
     pick = f' Any {adds} of them that fit two prefixes and two suffixes.' if target else ''
     p.step(f"Use an Orb of Transmutation: {x.rule('Orb of Transmutation')}. Needed, here and on every addition below: "
-           f'{names}.{pick}{spare} Stop on anything else and take a new normal base.', 'Orb of Transmutation')
+           f'{names}.{pick}{spare} Stop on anything else and take a new normal base.', 'Orb of Transmutation',
+           odds=None if extras or not wanted else x.odds('any', wanted))
     if use_aug:
         p.step(f"Use an Orb of Augmentation: {x.rule('Orb of Augmentation')}. The new line lands on the empty side. Skip this "
                'step only if every line still needed is on the occupied side.', 'Orb of Augmentation')
@@ -653,19 +675,18 @@ def _jewel_routes(x):
         # The liquid emotion on a two-line rare. The random removal can never reach a finished set of lines.
         p = Plan('Liquid emotion first, ordinary lines after', start)
         names = ' / '.join(x.want(m) for m in x.natural)
-        slack = x.slack()
         p.step(f"Use an Orb of Transmutation: {x.rule('Orb of Transmutation')}. Needed: {names}. Stop on anything "
-               'else and take a new normal base.', 'Orb of Transmutation')
+               'else and take a new normal base.', 'Orb of Transmutation', odds=x.odds('any', x.natural) if x.natural else None)
         p.step(f"Use a Regal Orb at one line: {x.rule('Regal Orb')}. Any second line will do, except one in the modifier "
                f'family of the crafted line ({c["row"]["family"]}): stop on that.', 'Regal Orb')
         liquid(p, ' now', 'One of the two lines is removed. If both were wanted, either branch keeps the route alive. If the '
-               'second line was a stray, the route needs the stray to go. If the wanted line goes instead, the stray stays: '
-               f"continue only if its side has a spare slot on the finished jewel (spare: {slack['P']} prefix, {slack['S']} "
-               'suffix), else stop.')
+               'second line was a stray, it must go. If a stray remains, stop and reassess. Recovery from that miss needs '
+               'an extra roll and is outside this budget.')
         if n > 1:
-            p.step(f'Use up to {_plural(n - 1, "Exalted Orb")}, one at a time: "{RULES["Exalted Orb"]}" (PoE2DB text). Needed '
-                   f'each time: a line still missing from {names}. One more is needed if the liquid emotion took the wanted '
-                   'line. A stray line on a side with no spare slot ends the route. Stop.', 'Exalted Orb', n - 1, grade=2)
+            for i in range(1,n):
+                p.step(f'Use an Exalted Orb ({i} of {n-1}). Hit one remaining line from {names}. '
+                       'Stop on any other result. This path requires the liquid emotion to have kept a wanted line.',
+                       'Exalted Orb', grade=2)
         if z:
             cranium(p, False)
         if options:
@@ -749,6 +770,23 @@ def _derive(c, item, with_odds=False):
                 and all(m['source'] == 'ordinary' for m in over[0])):
             x = Context(c, item, found, over[0])
             notes.extend(_describe(x, found))
+            if (item['flags']=={'corrupted'} and keep==4 and len(x.mods)==5 and not item['implicit']
+                    and all(m['row']['level']<=item['ilvl'] for m in x.mods)
+                    and len({m['row']['family'] for m in x.mods})==5):
+                # Enumerate which of the three same-side lines could be last.
+                for last in x.mods:
+                    if sides[last['row']['side']]!=3:continue
+                    prior=Context(c,item,found,[m for m in x.mods if m is not last])
+                    p=Plan('Corruption experiment · add '+last['row']['name'],f"Normal {base['name']}, item level {item['ilvl']}.")
+                    _build(prior,p)
+                    p.step('Last, use a Vaal Orb only on a spare with these four affixes. It would have to retain all four and add '
+                           +x.label(last)+'. Stop after this one irreversible attempt.','Vaal Orb',grade=4)
+                    p.links.append(CORRUPTION_GUIDE)
+                    p.risk.append('A fifth explicit modifier is a reported corruption outcome. This exact result is unverified. A miss requires another jewel.')
+                    routes.append(p.done('Every pasted explicit line accounted for only if the fifth modifier is added by corruption.'))
+                if routes:
+                    return dict(summary=f"Rare {base['name']} · five explicit modifiers · possible corruption orders",
+                                routes=routes,warnings=notes)
             p = Plan('Partial precursor only', f"Normal {base['name']}, {x.level_gate(x.natural)}.")
             _build(x, p, target=keep)
             p.steps.append(f'Stop there. The pasted jewel shows {len(over[0])} lines. No pinned rule or pool row adds a line beyond '
@@ -776,7 +814,7 @@ def _derive(c, item, with_odds=False):
         got, why = (_magic_routes(x), []) if item['rarity'] == 'magic' else _jewel_routes(x)
         if with_odds and item['rarity']=='magic' and len(x.natural)==2 and got:
             from source_odds import magic_pair
-            got[0]['magic_pair']=magic_pair(c,item['slot'],x.ilvl,x.base['base_id'],[m['row'] for m in x.natural])
+            if not x.corrupted:got[0]['magic_pair']=magic_pair(c,item['slot'],x.ilvl,x.base['base_id'],[m['row'] for m in x.natural])
         for r in got:
             if len(readings) > 1:
                 r['title'] = f'Reading {k} · ' + r['title']
@@ -809,6 +847,11 @@ def derive(c, text, *, with_odds=False):
     if item is None:
         return None
     out = _derive(c, item, with_odds)
+    for r in out['routes']:
+        marks = r.pop('_marks')
+        if with_odds and item['slot'] and item['ilvl']:
+            from utility_odds import ledger
+            r['ledger'] = ledger(c, item, r, marks)
     notes = item['warnings'] + out['warnings']
     try:
         from starts import snapshot

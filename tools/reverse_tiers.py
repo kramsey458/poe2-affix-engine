@@ -177,11 +177,16 @@ def _custom_route(c, data, original, pool, reading, minimums):
         rows.append(dict(index=i,step=step,source=m['pool'],original=m.get('tier'),selected=selected,
                          options=options,reason=reason,before=_probability(original,step,m['side'])))
     if minimums:
-        r = _route(c,data,targets)
-        if r['gaps']:
+        if original.get('anchor'):
+            from rare_finish import candidate
+            r = candidate(c,data,targets)
+            if r:r['parent_reading']=original['parent_reading']
+        else:
+            r = _route(c,data,targets)
+        if not r or r['gaps']:
             raise ValueError('The adjusted source order could not be established.')
         r['source_mods'] = mods
-        r['title'] = 'Adjusted tier targets'
+        r['title'] = 'Finish from an existing rare · adjusted tiers' if r.get('anchor') else 'Adjusted tier targets'
         r['risk'] = ('Selected ordinary minimums accept better tiers. Essence grades and unchanged targets stay fixed. '
                      'Starting requirements and roll ranges may differ from the pasted item. '+r['risk'])
     else:

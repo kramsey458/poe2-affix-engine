@@ -5,6 +5,7 @@ import { pickBase } from './base-picker.js';
 // Everything shown comes from ctx.api. No odds are computed or estimated here.
 import { h, clear, link, notice, sideName, icon, popup, action } from './dom.js';
 import { chance, quantity, adaptivePanel, policyPanel, sideComparison, importedTarget, replaySteps, loopSummary, craftingLoop, magicPair } from './decisions.js';
+import { retryPanel, utilitySteps } from './retry.js';
 import { illustration, emblem } from './art.js';
 
 const SIDE_LIMIT = 3;
@@ -168,7 +169,7 @@ function outlook(r,held,stop,change){
         loop.opening?h('p',null,loop.opening.name+' · '+quantity(live.restart.attempts)):null,
         dict(live.restart.expected).map(([name,v])=>h('p',null,name+' · '+quantity(v)))):null):null,
     cost?h('details',{class:'more'},h('summary',null,'Mean cost until success'),
-      dict(cost.expected).map(([name,v])=>h('p',null,name+' · '+v.lo.toPrecision(4)+(v.lo!==v.hi?'–'+v.hi.toPrecision(4):'')))):null,
+      dict(cost.expected).map(([name,v])=>h('p',null,name+' · '+quantity(v)))):null,
     ledger&&!cost?h('p',{class:'fine'},'Total cost across retries is unknown.'):null,
     tierSuggestion(r,change));
 }
@@ -181,7 +182,7 @@ function checkpointSummary(point,r,reset){
     return summary;
   }
   const bill=dict(point.bill),done=!bill.length;
-  const label=point.step===0?'Starting item confirmed':'Locked through step '+(point.step+1);
+  const label=point.step===0&&!point.utility?'Starting item confirmed':'Locked through step '+(point.step+1);
   const finish=point.finish;
   const unknown=finish.lo===0&&finish.hi===1;
   const line=([name,n])=>h('div',{class:'cost'},emblem(name),h('span',null,name),h('b',null,typeof n==='number'?'× '+n:quantity(n)));
@@ -195,7 +196,7 @@ function checkpointSummary(point,r,reset){
   if(!finish.lo)summary.append(notice(unknown?'A remaining step has unknown odds.':'Upper bound only. The true rate could be lower.','warn'));
   if(point.until){
     const reach=point.until;
-    const next=({well:'the Well',fracture:'the fracture',bloodmark:'the Bloodmark'})[reach.kind]||'step '+(reach.step+1);
+    const next=({well:'the Well',corrupt:'corruption',fracture:'the fracture',bloodmark:'the Bloodmark'})[reach.kind]||'step '+(reach.step+1);
     summary.append(h('details',{class:'more',open:true},h('summary',null,'Reach '+next+' · '+chance(reach.chance)),
       h('p',{class:'fine'},'The last number before an unknown roll. These costs only get you to that step.'),
       reach.restart?h('div',null,h('p',null,'Mean spend to get there on identical starts'),
@@ -324,11 +325,15 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     }},icon('next'));
     const requiredOnly=routes.findIndex(x=>x.title?.startsWith('Mandatory targets only'));
     const sub=r.title||'';
-    const headingText=title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible crafting order':'Crafting plan';
+    const headingText=r.substitution?r.title:r.anchor?'Finish an existing rare':r.corruption?'Corruption experiment':title==='Upgrade'?'Bow upgrade':title==='Reverse'?'Possible crafting order':'Crafting plan';
     const header=h('div',{class:'row plan-cap'},h('h2',null,icon('route'),headingText),
       count>1?h('div',{class:'pager'},nav(-1,'Previous route'),
         h('button',{class:'bare',type:'button',onclick:compare,'aria-label':'Choose route '+(i+1)+' of '+count},'Route '+(i+1)+' of '+count),
         nav(1,'Next route')):null);
+    const alternative=r.anchor?r.parent_reading:routes.findIndex(v=>v.anchor&&v.parent_reading===i);
+    if(r.substitution)body.append(notice(r.substitution,'warn'));
+    if(r.anchor)body.append(notice('Requires every tagged line below, including any crafted modifier. Only later additions are priced.','warn'));
+    if(alternative>=0)body.append(action(r.anchor?'See how the special lines might be made':'Already have the special lines? Start with that rare','swap',()=>show(alternative),'subtle full'));
     if(title==='Reverse'){
       ctx.readout(data,r,change);
       if(!data.reconstruction)body.append(h('p',null,data.summary));
@@ -341,13 +346,14 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     const generalRisk=r.source_mods&&!r.gaps?.length&&(r.risk?.startsWith('This is a possible order.')||adjusted(r).length);
     if(r.replacement)body.append(notice('Experimental replacement. Use a spare. Save the Essence until all required lines are in place.','warn'));
     else if(r.removal)body.append(notice('Irreversible removal. Use a spare. The replacement may be worse.','warn'));
-    else if((data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
+    else if(!r.substitution&&(data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
     let ready=false,point=null;
     function update(value){
       point=value;
       if(ready)refreshSummary();
     }
     if(r.source_mods)body.append(sourceSteps(r,rolls[i],change,exact[i],progress[i],update));
+    else if(data.utility&&r.ledger)body.append(utilitySteps(r,progress[i],update));
     else if(o)body.append(designSteps(r,replan,progress[i],update));
     else if(r.replacement||r.removal)body.append(recoverySteps(r,replan));
     else if(r.preview){
@@ -401,6 +407,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     cta.append(icon('arrow'));
     function refreshSummary(){
       const locked=point!=null;
+      const retry=reverse&&point?.failedAt==null?retryPanel(r,i,point?.step??-1,reverse.price,point?.first):null;
       if(analysis)analysis.hidden=locked;
       if(policies)policies.hidden=locked;
       recipe.hidden=locked;
@@ -411,13 +418,14 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
           panel.querySelector('.stage button')?.focus({preventScroll:true});
         },'subtle');
         side.replaceChildren(checkpointSummary(point,r,reset));
+        if(retry)side.append(retry);
         if(point.remaining?.length){
           const opt=adaptivePanel(r.loop?.policies||r.loop?.post_regal,point.remaining,progress[i].path.length>0);
           if(opt)side.append(h('div',{class:'shell'},opt));
         }
         return;
       }
-      side.replaceChildren(...[outlook(r,held,stop,change),mats.length?supplies:null,
+      side.replaceChildren(...[outlook(r,held,stop,change),retry,mats.length?supplies:null,
       h('div',{class:'route-tools'},h('div',{class:'advice'},icon('caution'),h('span',null,caution)),cta,
         copyButton(r,i+1),o&&!held&&!stop&&!o.random.length?action('Continue from my result','rotate',replan,'subtle'):null)].filter(Boolean));
     }
@@ -477,7 +485,7 @@ export function mountPlanner(root, ctx) {
       if (seq !== out.seq) return;
       out.has = true;
       const text=mode==='reverse'?revText.value.trim():null;
-      const reverse=text?{readout,current:()=>seq===out.seq,
+      const reverse=text?{readout,price:payload=>ctx.api.retry({text,...payload}),current:()=>seq===out.seq,
         calculate:adjust=>ctx.api.reverse({text,adjust})}:null;
       clear(out.body).append(renderResult(data, title, addMaterials, ctx, reading=>runPlan('replan',reading),reverse));
       if(reverse&&data.routes?.some(r=>r.flex)){

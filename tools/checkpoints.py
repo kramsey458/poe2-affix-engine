@@ -61,21 +61,44 @@ def risk(rows,held,counts,active,action):
 
 
 def attach(c,result):
+    # Utility instructions include their own start and use zero-based steps.
+    # Only allow a lock after an actual paid action on a complete route.
+    if result.get('utility'):
+        for r in result['routes']:
+            ledger=r.get('ledger')
+            if r.get('source_mods') or not ledger or not ledger.get('finish'):continue
+            entries=ledger['steps']
+            if sum((Counter(e['materials']) for e in entries),Counter())!=Counter(r['materials']):continue
+            r['checkpoints']=[dict(step=e['step'],utility=True,**remaining(entries[i+1:]))
+                              for i,e in enumerate(entries)]
     data=result.get('reconstruction')
     if not data:return
     rows=None
     for r in result['routes']:
         pair=r.get('magic_pair')
         if pair and pair.get('parts') and not r.get('gaps') and r.get('flex'):
-            # Which of the two targets landed first is player input.
+            # The second hit depends on which side landed first. For an
+            # unobserved opening, keep both marginal bounds AND the joint event.
+            r['trial_ledger']=dict(finish=pair['chance'],steps=[
+                dict(step=1,chance=pair['reach'],materials={'Orb of Transmutation':1}),
+                dict(step=2,chance=pair['reach'],materials={'Orb of Augmentation':1})])
             r['after_first']={first:remaining([dict(chance=pair['parts'][other],
                 materials={'Orb of Augmentation':1})]) for first,other in [('P','S'),('S','P')]}
         ledger=r.get('ledger')
         start=r.get('start_info')
-        if not r.get('flex') or not start or not ledger or not ledger.get('finish') or r.get('gaps'):continue
+        # A matching converted start needs one bench fee. Record that fee
+        # separately so locking the starting item also removes it from retries.
+        priced=r.get('trial_ledger') or ledger
+        if start and start.get('conversion') and priced and priced.get('finish'):
+            priced['steps'].insert(0,dict(step=0,chance=dict(lo=1,hi=1),
+                materials={'Verisium':start['conversion']['verisium']},
+                basis='One conversion per matching base. Finding its starting modifiers is excluded.'))
+            priced['costs']=None
+        if not (r.get('flex') or r.get('corruption') or r.get('upgrade_batch')) or not start or not ledger or not ledger.get('finish') or r.get('gaps'):continue
         entries=ledger['steps']
         if not entries or any(not e.get('chance') or not e.get('materials') for e in entries):continue
         if sum((Counter(e['materials']) for e in entries),Counter())!=Counter(r['materials']):continue
+        if start.get('conversion'):entries=entries[1:]
         actions={a['step']:a for a in r['actions']}
         if any(e['step'] not in actions for e in entries):continue
         # Only actual successful currency steps are checkpoints. Optional

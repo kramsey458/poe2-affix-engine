@@ -50,6 +50,7 @@ class Utility(unittest.TestCase):
         if not count:
             return chosen
         for r in self.rows(slot, pool, side):
+            if slot=='Mana_Flasks' and r['family']=='FlaskHealsOthers':continue
             if '[' in r['effect'] or r['family'] in seen or RANGE.sub('#', r['effect']) in seen or r['family'] == U.LIMIT:
                 continue
             chosen.append(r)
@@ -127,6 +128,9 @@ class Utility(unittest.TestCase):
                 for high in (False, True):
                     out = self.derive(text('magic', base['name'], row['level'], [roll(row['effect'], high)], name=name,
                                            implicits=self.implicit(slot)))
+                    if slot=='Mana_Flasks' and row['family']=='FlaskHealsOthers':
+                        self.assertFalse(out['routes'],'Life-only modifier on a mana flask')
+                        continue
                     self.assertTrue(any(w.startswith(f"Read: {row['name']} ·") and f"modifier level {row['level']}," in w
                                         for w in out['warnings']), (slot, row, out['summary']))
                     self.assertEqual([r['grade'] for r in out['routes']], ['Research candidate'], (slot, row))
@@ -228,12 +232,16 @@ class Utility(unittest.TestCase):
         self.assertEqual(out['routes'], [])
         self.assertTrue(any('at least two lines' in w for w in out['warnings']))
 
-    def test_a_fifth_line_is_a_partial_precursor_never_a_recipe(self):
+    def test_a_fifth_line_requires_a_corruption_hypothesis(self):
         mods = self.jewel(3, 2)
         out = self.derive(text('rare', 'Emerald', 80, [roll(m['effect']) for m in mods], extra=['Corrupted']))
-        self.assertIn('Partial result, no recipe', out['summary'])
-        self.assertEqual([(r['title'], r['grade']) for r in out['routes']], [('Partial precursor only', 'Partial · not a recipe')])
-        self.assertNotIn('Vaal Orb', out['routes'][0]['materials'])
+        self.assertEqual(len(out['routes']),3)
+        for r in out['routes']:
+            self.assertEqual(r['grade'],'Experiment · irreversible')
+            self.assertEqual(r['materials']['Vaal Orb'],1)
+            self.assertIn('retain all four',r['steps'][-1])
+        plain=self.derive(text('rare','Emerald',80,[roll(m['effect']) for m in mods]))
+        self.assertNotIn('Vaal Orb',plain['routes'][0]['materials'])
         self.assertTrue(any('3 prefixes and 2 suffixes against 2 and 2' in w for w in out['warnings']))
 
     def test_the_jewel_that_also_fits_another_base_names_it(self):
@@ -371,8 +379,10 @@ class Utility(unittest.TestCase):
         self.assertIn('Last, use a Vaal Orb', steps[-1])
         self.assertIn('no corruption pool for Life Flasks', steps[-1])
         over = self.derive(body.replace('Implicits:', f'Quality: {U.QUALITY_CAP + 2}\nImplicits:'))
-        self.assertEqual({r['grade'] for r in over['routes']}, {'Partial · not a recipe'})
-        self.assertTrue(all(r['title'].startswith('Partial · ') for r in over['routes']))
+        self.assertEqual({r['grade'] for r in over['routes']}, {'Experiment · irreversible'})
+        self.assertTrue(all('final quality 22%' in r['steps'][-1] for r in over['routes']))
+        outside=self.derive(body.replace('Implicits:', 'Quality: 24\nImplicits:'))
+        self.assertEqual({r['grade'] for r in outside['routes']},{'Partial · not a recipe'})
         plain = self.derive(text('magic', base, 90, lines))
         self.assertEqual({r['grade'] for r in plain['routes']}, {'Research candidate'})
         self.assertNotIn('Vaal Orb', json.dumps(plain))
@@ -479,6 +489,107 @@ class Utility(unittest.TestCase):
         self.assertGreater(seen, 0)
         self.assertEqual(partial_magic, 0, 'every untagged magic flask, charm and jewel in the sample reads completely')
 
+
+
+class Ledger(unittest.TestCase):
+    """with_odds ledger. Synthetic weights below test the arithmetic only. They are not game data."""
+    @classmethod
+    def setUpClass(cls):
+        cls.db = connect()
+        cls.addClassCleanup(cls.db.close)
+        cls.slot = 'Life_Flasks'
+        cls.base = next(dict(r) for r in cls.db.execute("SELECT * FROM base_records WHERE category='Flask' ORDER BY name")
+                        if U.equipment_slot(r) == cls.slot and 'hidden' not in json.loads(r['tags'] or '[]'))
+        rows = [dict(r) for r in cls.db.execute("SELECT * FROM game_data WHERE pool='normal' AND slot=? AND level<=60 "
+                                                'ORDER BY level DESC,name', (cls.slot,))]
+        cls.pair = [next(r for r in rows if r['side'] == s) for s in 'PS']
+        cls.text = text('magic', cls.base['name'], 60, [roll(r['effect']) for r in cls.pair])
+
+    def check(self, route):
+        led = route['ledger']
+        spent = {}
+        for e in led['steps']:
+            self.assertTrue(0 <= e['step'] < len(route['steps']))
+            for k in ('chance', 'cumulative'):
+                self.assertTrue(0 <= e[k]['lo'] <= e[k]['hi'] <= 1, e)
+            self.assertTrue(e['basis'])
+            self.assertIn('given_side', e)
+            for m, n in e['materials'].items():
+                spent[m] = spent.get(m, 0) + n
+        self.assertEqual(spent, route['materials'])
+        if led['finish'] and led['steps']:
+            self.assertEqual(led['finish'], led['steps'][-1]['cumulative'])
+        return led
+
+    def test_default_has_no_ledger(self):
+        out = U.derive(self.db, self.text)
+        self.assertTrue(out['routes'])
+        for r in out['routes']:
+            self.assertEqual(set(r), KEYS)
+
+    def test_pinned_snapshot_states_no_rate_it_cannot_support(self):
+        out = U.derive(self.db, self.text, with_odds=True)
+        self.assertEqual(len(out['routes']), 2)
+        for r in out['routes']:
+            led = self.check(r)
+            self.assertEqual(set(r) - KEYS - {'magic_pair'}, {'ledger'})
+            from utility_odds import load_pool
+            if not any(w[5] for w in load_pool(self.db, self.slot, 60)):
+                self.assertEqual(led['finish'], dict(lo=0, hi=1))
+                self.assertIsNone(led['costs'])
+                self.assertIn('no usable ordinary weight', led['notes'][0])
+
+    def test_arithmetic_with_synthetic_weights(self):
+        import utility_odds
+        real = utility_odds.load_pool
+
+        def fake(c, slot, level):   # prefix rows weigh 1 each except the target (3). Suffix rows weigh 1 each.
+            return [r[:5] + (3 if r[3] == self.pair[0]['name'] and r[2] == self.pair[0]['level'] else 1,) for r in real(c, slot, level)]
+        with mock.patch.object(utility_odds, 'load_pool', fake):
+            out = U.derive(self.db, self.text, with_odds=True)
+            pool = [r for r in fake(self.db, self.slot, 60)]
+        hit = lambda m, r: r[:2] == (m['side'], m['family']) and r[2] >= m['level'] and any(
+            (t['level'], t['name'], t['effect']) == r[2:5] for t in U._tiers(U._table(self.db, self.slot), dict(
+                m, words=tuple(U.parse_effect(m['effect'])[0].split()))))
+        part = []
+        for m in self.pair:
+            side = [r for r in pool if r[0] == m['side']]
+            part.append(sum(r[5] for r in side if hit(m, r)) / sum(r[5] for r in side))
+        a, b = part
+        full, aug = out['routes']
+        led = self.check(full)
+        self.assertAlmostEqual(led['steps'][0]['chance']['lo'], min(a, b))
+        self.assertAlmostEqual(led['steps'][0]['chance']['hi'], max(a, b))
+        self.assertAlmostEqual(led['finish']['lo'], a * b)       # either order: the side split cancels
+        self.assertAlmostEqual(led['finish']['hi'], a * b)
+        cost = led['costs']['expected']
+        self.assertAlmostEqual(cost['Orb of Transmutation']['lo'], 1 / (a * b))
+        self.assertAlmostEqual(cost['Orb of Transmutation']['hi'], 1 / (a * b))
+        self.assertAlmostEqual(cost['Orb of Augmentation']['lo'], 1 / max(a, b))
+        self.assertAlmostEqual(cost['Orb of Augmentation']['hi'], 1 / min(a, b))
+        led = self.check(aug)
+        self.assertAlmostEqual(led['finish']['lo'], min(a, b))
+        self.assertAlmostEqual(led['finish']['hi'], max(a, b))
+
+    def test_rare_jewel_and_corruption_steps_stay_unknown(self):
+        vaal = U.derive(self.db, self.text + '\nCorrupted', with_odds=True)
+        for r in vaal['routes']:
+            led = self.check(r)
+            self.assertEqual(led['steps'][-1]['chance'], dict(lo=0, hi=1))
+            self.assertEqual(led['finish']['lo'], 0)
+            self.assertIsNone(led['costs'])
+        rows = [dict(r) for r in self.db.execute("SELECT * FROM game_data WHERE pool='normal' AND slot='Ruby' AND level<=60 ORDER BY level DESC,name")]
+        base = next(dict(r) for r in self.db.execute("SELECT * FROM base_records WHERE category='Jewel' ORDER BY name") if U.equipment_slot(r) == 'Ruby')
+        picks, fams = [], set()
+        for r in rows:
+            if r['family'] not in fams and sum(p['side'] == r['side'] for p in picks) < 1:
+                picks.append(r)
+                fams.add(r['family'])
+        out = U.derive(self.db, text('rare', base['name'], 60, [roll(r['effect']) for r in picks]), with_odds=True)
+        for r in out['routes']:
+            led = self.check(r)
+            self.assertTrue(all(e['chance'] == dict(lo=0, hi=1) for e in led['steps'][1:]))
+            self.assertIsNone(led['costs'])
 
 if __name__ == '__main__':
     unittest.main()

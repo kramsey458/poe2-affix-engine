@@ -504,7 +504,7 @@ def clipboard_text(text):
     for line in lines[idx+1:]:
         if divider(line):continue
         tags=source_flags(line)[1]
-        if 'implicit' in tags or 'rune' in tags:count+=1
+        if {'implicit','rune','enchant'}.intersection(tags):count+=1
         else:break
     return '\n'.join(lines[:idx+1]+[f'Implicits: {count}']+lines[idx+1:])
 
@@ -634,10 +634,20 @@ def _reverse_item(c,text):
             return dict(summary='Several base variants have this name.',warnings=[str(exc)],routes=routes,target=derive(c,text))
         data=alternatives[0]
     warnings=data['warnings'][:]
+    if data.get('resolved_by'):warnings.append('Same-name bases. Inferred from the header defence and quality. Confirm the exact base before spending.')
     if data['unresolved']:warnings.append('Unmatched stats · '+' / '.join(data['unresolved']))
     if data['flags']:warnings.append('Final state · '+', '.join(data['flags']))
     if len(data['readings'])>1:warnings.append('Multiple tiers fit. Compare the names in your advanced tooltip before choosing an order.')
     routes=[source_plan.route(c,data,mods) for mods in data['readings']]
+    # Keep the original route and its evidence gaps. A held rare is a different
+    # starting state, never a way to infer how a special modifier was made.
+    from rare_finish import candidate
+    for index,mods in enumerate(data['readings']):
+        if any('fractured' in m['tags'] or 'desecrated' in m['tags'] for m in mods) or routes[index]['gaps']:
+            alt=candidate(c,data,mods)
+            if alt:
+                alt['parent_reading']=index
+                routes.append(alt)
     if data['complete'] and data['rarity']=='magic' and not data['flags']:
         from source_odds import magic_pair
         for r in routes:
@@ -645,6 +655,12 @@ def _reverse_item(c,text):
             if r['magic_pair']:
                 # The two placements are dependent. The joint ledger covers either order.
                 r.pop('ledger',None)
+    if not data['complete']:
+        from target_variants import alternatives
+        other=alternatives(c,normalized,data)
+        if other:
+            routes=other+routes
+            warnings.append('The original reading remains unresolved. The alternative below has separate assumptions.')
     if not routes and data['unresolved']:
         routes=source_plan.nearby(c,data)
         if routes:warnings.append(routes[0]['substitution'])
