@@ -141,31 +141,40 @@ function outlook(r,held,stop,change){
   const pair=r.magic_pair;
   const fixed=(r.outline?.via&&!r.outline.random.length)||ledger?.finish?.lo===1;
   const setupChance=!loop?.acquired&&loop?.setup?.chance?loop.setup.chance:null;
-  const rate=pair?pair.chance:fixed&&setupChance?setupChance:loop?.root!=null?loop.finish:ledger?.finish;
+  const normalChance=!loop?.acquired&&loop?.from_normal?.chance?loop.from_normal.chance:null;
+  const rate=pair?pair.chance:loop?.root!=null?loop.finish:ledger?.finish;
   const cost=ledger?.costs;
   const live=loop?.acquired?loop.nodes[loop.root]:null;
-  const value=stop?'No spend':fixed?(setupChance?chance(setupChance):loop?.acquired?'Guaranteed':'Guaranteed from start'):chance(rate);
-  const explanation=fixed?(setupChance?'From a normal base (Transmute + Augment for the magic start). Once you have that start, the Essence step is guaranteed.':
-    loop?.acquired?'From your current item. The Essence adds the exact tier (numeric roll inside the tier still varies).':
-    'Once you have the required starting item, the remaining step is guaranteed (numeric roll still varies).'):
+  const value=stop?'No spend':fixed?(loop?.acquired?'Guaranteed':'Guaranteed (if legal)'):chance(rate);
+  const normalRate=stop||!setupChance?null:fixed?setupChance:normalChance||setupChance;
+  const normalLine=stop||!setupChance?null:
+    fixed?'From a normal base · '+chance(setupChance):
+    normalChance?'From a normal base · '+chance(normalChance):
+    'Magic start from normal · '+chance(setupChance);
+  const explanation=fixed?(loop?.acquired?
+    'From your current item. The Essence adds the exact tier (numeric roll inside the tier still varies).':
+    'Once you have the required starting item, the remaining step is guaranteed if legal (numeric roll still varies).'):
     stop?'Check the item state before continuing.':
     changed?(pair?'Both accepted magic tiers, in either order.':'Accepted tiers in this order, from the required start.'):
     pair?'Both named magic tiers, in either order.':
     ledger?'Exact named tiers in this order. Other orders or higher tiers may also work.':
     loop?'All required tiers from the stated start, with no misses.':'No finish rate is available for this route.';
+  const poolEstimate=!stop&&((!fixed&&rate&&rate.lo>0)||(normalRate&&normalRate.lo>0));
+  const upperBound=!stop&&((!fixed&&rate&&rate.lo===0&&rate.hi<1)||(normalRate&&normalRate.lo===0&&normalRate.hi<1));
   return h('section',{class:'shell outlook'},
     h('div',{class:'row'},h('h2',null,stop?'Decision':'Finish chance'),h('span',{class:'review'},icon('info'),held?'Experiment':'Unverified')),
     h('div',{class:'probability'+(value==='Odds unknown'?' unknown':'')},value),
-    changed?h('p',{class:'original-rate'},'Exact route · '+(r.flex.original_finish?.lo===1?'Guaranteed from start':chance(r.flex.original_finish))):null,
+    normalLine?h('p',{class:'original-rate normal-base-rate'},normalLine):null,
+    changed?h('p',{class:'original-rate'},'Exact route · '+(r.flex.original_finish?.lo===1?'Guaranteed (if legal)':chance(r.flex.original_finish))):null,
     h('p',null,explanation),
-    r.flex&&rate&&rate.lo>0&&!fixed?h('p',{class:'ceiling'},'Pool model estimate. Actual odds unverified.'):null,
-    rate&&rate.lo===0&&rate.hi<1?h('p',{class:'ceiling'},'Upper bound only. Actual odds unknown.'):null,
+    poolEstimate?h('p',{class:'ceiling'},'Pool model estimate. Actual odds unverified.'):null,
+    upperBound?h('p',{class:'ceiling'},'Upper bound only. Actual odds unknown.'):null,
     loop?.tier_only?h('p',{class:'ceiling'},'Exact roll odds are unknown.'):null,
     live?h('details',{class:'more'},h('summary',null,'Expected spend from this item'),
       h('p',{class:'fine'},'Until the first miss or completion. No past cost.'),
       loop.opening?h('p',null,loop.opening.name+' · 1'):null,
       dict(live.spend).map(([name,v])=>h('p',null,name+' · '+quantity(v))),
-      live.restart&&!(rate.lo===0&&rate.hi===1)?h('div',null,
+      live.restart&&!(rate?.lo===0&&rate?.hi===1)?h('div',null,
         h('h3',null,'Repeating on identical starts'),
         h('p',{class:'fine'},'Replacement items excluded. ≥ is a lower bound only.'),
         h('p',null,'Mean starts · '+quantity(live.restart.attempts)),
@@ -395,19 +404,37 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     };
     center.replaceChildren(...[panel,analysis,recipe,other,notes].filter(Boolean));
     wrap.querySelector('.strategies')?.remove();
+    wrap.querySelector('.discovery-panel')?.remove();
     if(policies)wrap.append(policies);
+    let discovery=null;
     const disc=data.discoveries;
-    if(disc&&(disc.ilvl_windows?.length||disc.grade_dominance?.length||disc.capacity_manipulation?.dominates_total_omens||disc.family_blocking?.length)){
+    if(disc){
+      const cap=disc.capacity_manipulation;
+      const showCap=!!(cap&&(cap.saves_target_omens??cap.dominates_total_omens));
       const items=[];
       for(const w of disc.ilvl_windows||[])items.push(h('p',null,h('strong',null,'Item-level window · '),w.summary));
       for(const g of (disc.grade_dominance||[]).slice(0,3))items.push(h('p',null,h('strong',null,'Lower-grade advantage · '),g.summary));
-      if(disc.capacity_manipulation?.dominates_total_omens)items.push(h('p',null,h('strong',null,'Capacity manipulation · '),disc.capacity_manipulation.summary));
+      if(showCap)items.push(h('p',null,h('strong',null,'Capacity manipulation (Omen trade-off) · '),cap.summary));
       for(const fb of disc.family_blocking||[]){
         const top=fb.top_blockers?.[0];
         if(top)items.push(h('p',null,h('strong',null,'Top '+fb.side+' blocker · '),top.family+(top.compound?' (compound)':'')+' removes '+(Math.round(top.weight_share_removed*1000)/10)+'% of pool weight ('+(Math.round(top.relative_gain*100)/100)+'× hit rate).'));
       }
-      wrap.append(h('details',{class:'shell'},h('summary',null,icon('chart'),'Discovered strategies & levers ('+items.length+')'),
-        h('div',{class:'flow'},...items,h('p',{class:'fine'},'Rule- and pool-derived levers for patch '+disc.patch+'. Sensitivity weights are used only where PoE2DB records raw=1.'))));
+      if(items.length){
+        const usedBeta=!!(
+          disc.used_beta_sensitivity||
+          (disc.ilvl_windows||[]).some(w=>w?.used_beta_sensitivity)||
+          (disc.grade_dominance||[]).some(g=>g?.used_beta_sensitivity)||
+          (disc.family_blocking||[]).some(fb=>fb?.used_beta_sensitivity)||
+          (showCap&&cap?.used_beta_sensitivity)
+        );
+        discovery=h('details',{class:'shell discovery-panel'},
+          h('summary',null,icon('chart'),'Discovered strategies & levers ('+items.length+')'),
+          h('div',{class:'flow'},
+            usedBeta?notice('Includes Craft of Exile beta sensitivity weights for PoE2DB raw=1 tiers (unverified server odds).','warn'):null,
+            ...items,
+            h('p',{class:'fine'},'Rule- and pool-derived levers for patch '+disc.patch+'.'+(usedBeta?' Craft of Exile beta sensitivity weights are used where PoE2DB records raw=1.':' PoE2DB raw tier weights only (no beta sensitivity fallback used).'))));
+        wrap.append(discovery);
+      }
     }
     const supplies=h('section',{class:'shell supplies'},
       h('div',{class:'row'},h('h2',null,icon('box'),'Materials'),h('span',{class:'fine'},'One attempt')),
@@ -429,6 +456,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
       const retry=reverse&&point?.failedAt==null?retryPanel(r,i,point?.step??-1,reverse.price,point?.first):null;
       if(analysis)analysis.hidden=locked;
       if(policies)policies.hidden=locked;
+      if(discovery)discovery.hidden=locked;
       recipe.hidden=locked;
       footer.hidden=locked&&count===1;
       if(locked){

@@ -248,11 +248,6 @@ def _prepare_windows(
         ):
             raise ValueError("Invalid pool_tags")
 
-        if "U" not in tags:
-            raise ValueError(
-                "Every window must contain a U token"
-            )
-
         for token, tag in zip(shown, tags):
             if token in pools and pools[token] != tag:
                 raise ValueError(
@@ -315,7 +310,7 @@ def _composition(rows):
 
     return {
         m: counts[m] / n
-        for m in range(3)
+        for m in range(4)
     }
 
 
@@ -328,12 +323,12 @@ def _composition_summary(rows):
             "count": counts[m],
             "probability": counts[m] / n,
             "wilson_95": wilson_interval(counts[m], n),
-            "dirichlet_mean": (counts[m] + 1) / (n + 3),
+            "dirichlet_mean": (counts[m] + 1) / (n + 4),
             "dirichlet_95": beta_credible_interval(
-                counts[m], n, alpha=1.0, beta=2.0
+                counts[m], n, alpha=1.0, beta=3.0
             ),
         }
-        for m in range(3)
+        for m in range(4)
     }
 
 
@@ -664,6 +659,8 @@ def _uniform_test(
         "alternative_log_likelihood": alt_ll,
         "alternative_converged": alternative["converged"],
         "boundary_tokens": boundary,
+        "null_hypothesis": "uniform weights within pool",
+        "description": "Likelihood-ratio test of uniform (equal) weights against freely fitted Plackett-Luce weights.",
         "method": "Approximate likelihood-ratio / Wilson-Hilferty",
     }
 
@@ -875,7 +872,7 @@ def two_pool_hit_probability(
     )
 
     distribution = _validate_distribution(
-        fit["m_dist"], maximum=2
+        fit["m_dist"], maximum=3
     )
 
     point = _two_pool_hit(
@@ -885,6 +882,37 @@ def two_pool_hit_probability(
         distribution,
         with_reroll,
     )
+
+    diagnostics = fit.get("diagnostics") or {}
+    target_pools = sorted({fit["token_pools"][t] for t in target})
+    uninformative_targets = [
+        t for t in sorted(target)
+        if t in (diagnostics.get(fit["token_pools"][t], {}).get("uninformative_tokens") or ())
+    ]
+    unseen_targets = [
+        t for t in sorted(target)
+        if t not in uninformative_targets
+        and t in (diagnostics.get(fit["token_pools"][t], {}).get("zero_count_tokens") or ())
+        and t not in (diagnostics.get(fit["token_pools"][t], {}).get("anchors") or {})
+    ]
+    disconnected_pools = [
+        p for p in target_pools
+        if len(diagnostics.get(p, {}).get("components") or ()) > 1
+    ]
+
+    reasons = []
+    if uninformative_targets:
+        reasons.append(
+            f"target token(s) {uninformative_targets} are uninformative (no informative comparisons)"
+        )
+    if unseen_targets:
+        reasons.append(
+            f"target token(s) {unseen_targets} have 0 observed appearances"
+        )
+    if disconnected_pools:
+        reasons.append(
+            f"pool(s) {disconnected_pools} have >1 connected comparison component (relative scale unidentified)"
+        )
 
     samples = [
         _two_pool_hit(
@@ -897,12 +925,18 @@ def two_pool_hit_probability(
         for replicate in fit["bootstrap_samples"]
     ]
 
-    return {
+    out = {
         "probability": point,
-        "ci95": _ci95(samples) if samples else None,
+        "ci95": None if reasons else (_ci95(samples) if samples else None),
         "bootstrap_replicates": len(samples),
         "with_reroll": bool(with_reroll),
     }
+    if reasons:
+        out["identifiability_warning"] = (
+            "Bootstrap CI withheld because " + "; ".join(reasons)
+            + ". A bootstrap interval on unidentified or 0-count tokens would be falsely narrow."
+        )
+    return out
 
 
 # ============================================================
@@ -1010,6 +1044,8 @@ def infer_plackett_luce_weights(
         "statistic": statistic,
         "df": df,
         "p_value": _chi2_sf_wh(statistic, df),
+        "null_hypothesis": "uniform weights within each pool",
+        "description": "Combined likelihood-ratio test of uniform weights against freely fitted Plackett-Luce weights.",
     }
 
     rng = random.Random(seed)
@@ -1081,6 +1117,7 @@ def infer_plackett_luce_weights(
         "weight_ci95": weight_intervals,
         "m_dist": _composition(rows),
         "composition": _composition_summary(rows),
+        "uniformity_test": tests,
         "goodness_of_fit": tests,
         "diagnostics": fitted,
         "token_pools": pools,
@@ -1132,7 +1169,7 @@ HISTORICAL_RING_STUDY = {
     "starting_conditions": "Rings revealed at the Well of Souls without Omen of Abyssal Echoes or lord guarantees.",
     "key_findings": [
         "Zero of 563 windows showed 0 desecrated-only options (at-least-one desecrated option rule).",
-        "Roughly 37% of individual choices were desecrated-only and 63% were ordinary-pool modifiers.",
+        "38.5% of individual choices (651 of 1,689) were desecrated-only and 61.5% (1,038 of 1,689) were ordinary-pool modifiers.",
         "Prefix and suffix ordinary-option counts per window differed slightly: P=(1, 37, 198), S=(4, 41, 282).",
         "Desecrated-only option weights were non-uniform, with possible shared attribute blocking.",
     ],
@@ -1177,7 +1214,8 @@ def evaluate_observation(payload):
     if kind == "historical_ring_study":
         return historical_ring_summary(payload.get("side", "P"))
 
-    patch = str(payload.get("patch") or ACTIVE_PATCH).strip()
+    raw_patch = payload.get("patch")
+    patch = str(raw_patch).strip() if raw_patch is not None and str(raw_patch).strip() else "unknown"
     calibrated = patch == ACTIVE_PATCH
     source = str(payload.get("source") or "User-supplied crafting log").strip()[:200]
     slot = str(payload.get("slot") or "").strip()[:80]
@@ -1231,6 +1269,32 @@ def evaluate_observation(payload):
             n_boot=n_boot,
             seed=seed,
         )
+        uninformative_tokens = {
+            pool: list(fit["diagnostics"][pool]["uninformative_tokens"])
+            for pool in ("U", "O")
+        }
+        components_by_pool = {
+            pool: [list(comp) for comp in fit["diagnostics"][pool]["components"]]
+            for pool in ("U", "O")
+        }
+        disconnected_components = {
+            pool: components_by_pool[pool]
+            for pool in ("U", "O")
+            if len(components_by_pool[pool]) > 1
+        }
+        diagnostics_json = {
+            pool: {
+                "log_likelihood": fit["diagnostics"][pool]["log_likelihood"],
+                "iterations": fit["diagnostics"][pool]["iterations"],
+                "converged": fit["diagnostics"][pool]["converged"],
+                "components": components_by_pool[pool],
+                "component_count": len(components_by_pool[pool]),
+                "uninformative_tokens": uninformative_tokens[pool],
+                "zero_count_tokens": list(fit["diagnostics"][pool]["zero_count_tokens"]),
+                "anchors": dict(fit["diagnostics"][pool]["anchors"]),
+            }
+            for pool in ("U", "O")
+        }
         out = {
             **meta,
             "kind": "windows",
@@ -1245,7 +1309,13 @@ def evaluate_observation(payload):
             },
             "m_dist": {str(k): v for k, v in fit["m_dist"].items()},
             "composition": {str(k): v for k, v in fit["composition"].items()},
-            "goodness_of_fit": fit["goodness_of_fit"],
+            "uniformity_test": fit["uniformity_test"],
+            "goodness_of_fit": fit["uniformity_test"],
+            "diagnostics": diagnostics_json,
+            "uninformative_tokens": uninformative_tokens,
+            "disconnected_components": disconnected_components,
+            "extra_components": fit["bootstrap_extra_components"],
+            "bootstrap_extra_components": fit["bootstrap_extra_components"],
             "bootstrap_nonconverged": fit["bootstrap_nonconverged"],
         }
         target_tokens = payload.get("target_tokens")

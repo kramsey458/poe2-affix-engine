@@ -356,5 +356,125 @@ class TestStatus(unittest.TestCase):
             self.assertIsNone(desktop.safe_url(bad), bad)
 
 
+class TestPagesWorker(unittest.TestCase):
+    def test_embedded_dispatch_json_handles_refused_status(self):
+        worker_src = (Path(desktop.__file__).resolve().parent / 'pages_worker.js').read_text(encoding='utf-8')
+        self.assertNotIn('err.code', worker_src)
+        self.assertIn('pyodideReady = null', worker_src)
+        m = re.search(r'(ROUTES = \{.*?\ndef dispatch_json\(name, payload_json\):.*?)\n`\);', worker_src, re.S)
+        self.assertIsNotNone(m, 'Could not locate embedded Python dispatch_json in pages_worker.js')
+        ns = {'json': json, 'desktop': desktop}
+        exec(m.group(1), ns)
+        dispatch_json = ns['dispatch_json']
+
+        refused = json.loads(dispatch_json('reverse', json.dumps({'text': ''})))
+        self.assertEqual(refused['__status__'], 422)
+        self.assertIsInstance(refused['__error__'], str)
+        self.assertTrue(refused['__error__'])
+
+        missing = json.loads(dispatch_json('nonexistent_route', None))
+        self.assertEqual(missing['__status__'], 404)
+        self.assertIn('__error__', missing)
+
+        ok = json.loads(dispatch_json('status', None))
+        self.assertNotIn('__error__', ok)
+        self.assertEqual(ok['patch'], '1.0.0b')
+
+
+class TestApiContracts(unittest.TestCase):
+    def test_plan_discoveries_design_owned_and_current(self):
+        base_id = 'Metadata/Items/Weapons/TwoHandWeapons/Bows/FourBow8Endgame'
+        goals = [
+            dict(family='IncreaseSocketedGemLevel', level=36, optional=False),
+            dict(family='IncreasedAttackSpeed', level=37, optional=False),
+        ]
+        # Clean Design mode populates discoveries.
+        status, out = post('/api/plan', dict(slot='Bows', base=base_id, ilvl=78, goals=goals))
+        self.assertEqual(status, 200, out)
+        self.assertIn('discoveries', out)
+        self.assertEqual(out['discoveries']['slot'], 'Bows')
+        self.assertTrue(out['discoveries']['grade_dominance'])
+
+        # Owned rare mode computes used P/S counts accurately from goals dict.
+        owned_goals = [
+            dict(family='LocalPhysicalDamagePercent', level=60, optional=False),
+            dict(family='PhysicalDamage', level=54, optional=False),
+            *goals,
+        ]
+        status, out = post('/api/plan', dict(
+            slot='Bows', base=base_id, ilvl=78, goals=owned_goals,
+            owned=dict(rarity='rare', families=['LocalPhysicalDamagePercent', 'PhysicalDamage']),
+        ))
+        self.assertEqual(status, 200, out)
+        self.assertIn('discoveries', out)
+        self.assertIsNotNone(out['discoveries']['capacity_manipulation'])
+        self.assertEqual(out['discoveries']['capacity_manipulation']['open_opposite_slots'], 1)
+
+        # Pasted current item skips passive discovery.
+        current_item = (
+            'Rarity: Rare\nTest Bow\nWarmonger Bow\nItem Level: 78\nImplicits: 0\n'
+            '140% increased Physical Damage\nAdds 20 to 35 Physical Damage\n'
+        )
+        status, out = post('/api/plan', dict(
+            slot='Bows', base=base_id, ilvl=78, goals=owned_goals, current=current_item,
+        ))
+        self.assertEqual(status, 200, out)
+        self.assertNotIn('discoveries', out)
+
+    def test_retry_normal_mode_omits_magic_start_monte_carlo(self):
+        from test_reverse_tiers import RARE
+        status, out = post('/api/retry', dict(
+            text=RARE, route=0, after=-1,
+            observations={'5': {'percent': 25}}, rounds=1, normal='pool',
+        ))
+        self.assertEqual(status, 200, out)
+        self.assertIn('normal', out)
+        self.assertNotIn('monte_carlo', out)
+
+        status, out = post('/api/retry', dict(
+            text=RARE, route=0, after=4,
+            observations={'5': {'percent': 25}}, rounds=3, echoes=True,
+        ))
+        self.assertEqual(status, 200, out)
+        self.assertIn('monte_carlo', out)
+
+    def test_discover_malformed_inputs_return_422(self):
+        valid_target = dict(side='S', family='IncreasedAttackSpeed', level=37)
+        bad_payloads = [
+            dict(slot='Bows', ilvl=78, targets=['not_a_dict']),
+            dict(slot='Bows', ilvl=78, targets=[dict(side='X', family='IncreasedAttackSpeed', level=37)]),
+            dict(slot='Bows', ilvl=78, targets=[dict(side='S', family=123, level=37)]),
+            dict(slot='Bows', ilvl=78, targets=[dict(side='S', family='', level=37)]),
+            dict(slot='Bows', ilvl=78, targets=[dict(side='S', family='IncreasedAttackSpeed', level='37')]),
+            dict(slot='Bows', ilvl=78, targets=[dict(side='S', family='IncreasedAttackSpeed', level=True)]),
+            dict(slot='Bows', ilvl=78, targets=[dict(side='S', family='IncreasedAttackSpeed', level=0)]),
+            dict(slot='Bows', ilvl=78, targets=[valid_target], used='bad'),
+            dict(slot='Bows', ilvl=78, targets=[valid_target], used=dict(P=5)),
+            dict(slot='Bows', ilvl=78, targets=[valid_target], held=123),
+            dict(slot='Bows', ilvl=78, targets=[valid_target], floor='abc'),
+            dict(slot='Bows', ilvl=78, targets=[valid_target], rule='other'),
+            dict(slot='Bows', ilvl=78, targets=[valid_target], budget={'Exalted Orb': -1}),
+            dict(slot='Bows', ilvl=78, targets=[valid_target], base_id=123),
+        ]
+        for body in bad_payloads:
+            status, out = post('/api/discover', body)
+            self.assertEqual(status, 422, body)
+            self.assertIsInstance(out['error'], str)
+
+    def test_observations_malformed_inputs_return_422(self):
+        bad_payloads = [
+            dict(kind='trials', hits='a', tries=10),
+            dict(kind='windows', windows=[123]),
+            dict(kind='windows', windows=[dict(options=['a', 'b', 'c'])], n_bootstrap='bad'),
+            dict(kind='windows', windows=[dict(options=['a', 'b', 'c'])], seed='bad'),
+            dict(kind='historical_ring_study', side='X'),
+            dict(kind='unknown'),
+        ]
+        for body in bad_payloads:
+            status, out = post('/api/observations', body)
+            self.assertEqual(status, 422, body)
+            self.assertIsInstance(out['error'], str)
+
+
 if __name__ == '__main__':
     unittest.main()

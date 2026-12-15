@@ -119,7 +119,22 @@ export function retryPanel(r,index,after,price,first){
       const budget=data.normal||data;
       const hypothetical=basis?.value==='scenario'||data.steps.some(e=>e.source==='scenario');
       const label=hypothetical?'What-if estimate':sample?'Trial-based estimate':'Pool model';
-      const mc=data.monte_carlo;
+      const mc=!data.normal?data.monte_carlo:null;
+      const mcSims=mc?.budget?.simulations??mc?.simulations;
+      const mcWins=mc?.budget?(mc.budget.wins??(mcSims>0?Math.round(mc.budget.success_prob_within_budget*mcSims):null)):null;
+      const budgetRate=(count,sims,prob,allowFull)=>{
+        if(!(sims>0)||count==null)return Math.round(prob*1000)/10+'%';
+        const tally=count.toLocaleString('en')+' of '+sims.toLocaleString('en');
+        if(count===0&&sims>3){
+          const bound=Number((300/sims).toPrecision(2));
+          return tally+' (< '+bound+'%)';
+        }
+        if(count===sims&&sims>3&&!allowFull){
+          const floor=Math.round((100-Number((300/sims).toPrecision(2)))*1000)/1000;
+          return tally+' (> '+floor+'%)';
+        }
+        return tally+' ('+(Math.round(prob*1000)/10)+'%)';
+      };
       answer.replaceChildren(h('h3',null,label),
         row(data.normal?'Finish from one normal base':'Finish on this item',chance(budget.finish)),
         row(data.normal?'Mean normal bases per finish':'Mean matching starts',quantity(budget.starts)),
@@ -137,12 +152,13 @@ export function retryPanel(r,index,after,price,first){
         h('h4',null,'Mean spend on this item'),...list(budget.spend),
         h('h4',null,'Mean per finish with replacement starts'),...list(budget.repeat),
         ...(mc?.spend_quantiles?[h('h4',null,'Simulated spend quantiles per finish (p50 / p90 / p95)'),
-          ...Object.entries(mc.spend_quantiles).map(([m,q])=>row(m,q.p50+' / '+q.p90+' / '+q.p95)),
-          fine('Seeded Monte Carlo ('+mc.simulations+' rollouts, seed '+mc.seed+'). Branch-dependent spend on point rates.')]:[]),
+          ...Object.entries(mc.spend_quantiles).map(([m,q])=>row(m,q.p50+' / '+q.p90+' / '+q.p95))]:[]),
         ...(mc?.budget?[h('h4',null,'Within your currency budget'),
-          row('Success probability',Math.round(mc.budget.success_prob_within_budget*1000)/10+'%'),
-          row('Abandonment risk',Math.round(mc.budget.abandon_prob*1000)/10+'%'),
+          row('Success probability',budgetRate(mcWins,mcSims,mc.budget.success_prob_within_budget,true)),
+          row('Abandonment risk',budgetRate(mcSims>0&&mcWins!=null?mcSims-mcWins:null,mcSims,mc.budget.abandon_prob,false)),
           ...Object.entries(mc.budget.expected_spend_before_abandon).map(([m,v])=>row('Expected '+m+' spent',String(Math.round(v*100)/100)))]:[]),
+        ...(mc?.spend_quantiles||mc?.budget?[fine('Seeded Monte Carlo ('+mc.simulations.toLocaleString('en')+' rollouts, seed '+mc.seed+'). Branch-dependent spend on point rates.')]:[]),
+        ...(data.normal&&Object.keys(budgetObj).length?[fine('Finite-budget Monte Carlo simulation applies only when starting from the magic start, not from normal bases.')]:[]),
         fine('Earlier costs and finding replacements are excluded. This assumes full charges at each reached step.'),
         ...(sample?[fine('Trial rates replace the pool estimate for those steps. They can be wider. Shown at 95% per step using Wilson intervals. Combined ranges show sensitivity, without a joint confidence guarantee.')]:[]),
         fine('These estimates do not verify game rates or change the route above.'));

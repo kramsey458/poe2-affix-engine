@@ -29,6 +29,9 @@ jobs:
       - name: Build offline SQLite database and catalogue
         run: python tools/build.py
 
+      - name: Run unit tests
+        run: python -m unittest discover -s tools
+
       - name: Build static GitHub Pages bundle
         run: python tools/build_pages.py --out _site
 

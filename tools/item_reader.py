@@ -167,22 +167,83 @@ def rune_ok(c,slot,text,names=()):
             if all(min(lo,hi)*copies<=v<=max(lo,hi)*copies for (lo,hi),(v,_) in zip(bounds,values)): return True
     return False
 
+# Patch 1.0.0 buffed Body, Mind, Glacial, Desert, and Storm Runes (https://pathofexile2.com/community/post/683).
+# Pre-1.0.0 PoB/poe.ninja exports may carry the older per-socket values for matching slot classes and exact grades.
 HISTORICAL_RUNES = (
-    # Patch 1.0.0 buffed Body, Glacial, Desert, Storm and Mind Runes; PoB/poe.ninja exports may carry pre-1.0 values.
-    ('Mind Rune', r'^Leeches (3|4|5|6)% of Physical Damage as Mana$', None),
-    ('Body Rune', r'^\+(30|45|60|75) to maximum Life$', None),
-    ('Body Rune', r'^Leeches (3|4|5|6)% of Physical Damage as Life$', None),
-    ('Glacial Rune', r'^Gain (6|8|10|12)% of Damage as Extra Cold Damage$', None),
-    ('Desert Rune', r'^Gain (6|8|10|12)% of Damage as Extra Fire Damage$', None),
-    ('Storm Rune', r'^Gain (6|8|10|12)% of Damage as Extra Lightning Damage$', None),
+    ('armour', r'^\+([0-9]+) to maximum Life$', {
+        'lesser body rune': (30,),
+        'body rune': (45,),
+        'greater body rune': (60,),
+    }),
+    ('martial', r'^Leeches ([0-9]+)% of Physical Damage as Mana$', {
+        'lesser mind rune': (3,),
+        'mind rune': (4,),
+        'greater mind rune': (4, 5),
+    }),
+    ('martial', r'^Leeches ([0-9]+)% of Physical Damage as Life$', {
+        'lesser body rune': (3,),
+        'body rune': (4,),
+        'greater body rune': (4, 5),
+    }),
+    ('caster', r'^Gain ([0-9]+)% of Damage as Extra Cold Damage$', {
+        'lesser glacial rune': (6,),
+        'glacial rune': (8,),
+        'greater glacial rune': (10,),
+    }),
+    ('caster', r'^Gain ([0-9]+)% of Damage as Extra Fire Damage$', {
+        'lesser desert rune': (6,),
+        'desert rune': (8,),
+        'greater desert rune': (10,),
+    }),
+    ('caster', r'^Gain ([0-9]+)% of Damage as Extra Lightning Damage$', {
+        'lesser storm rune': (6,),
+        'storm rune': (8,),
+        'greater storm rune': (10,),
+    }),
 )
 
-def historical_rune_ok(text, names):
-    """True when an exported rune line matches a documented pre-1.0.0 rune value for a named rune on the item."""
+_ARMOUR_SLOTS = {'Bucklers', 'Crest_Shields', 'Tower_Shields', 'Targes', 'Foci', 'Focus'}
+_ARMOUR_PREFIXES = ('Body_Armours', 'Helmets', 'Gloves', 'Boots', 'Shields')
+_MARTIAL_SLOTS = {'Bows', 'Crossbows', 'Quarterstaves', 'Spears', 'Flails', 'Daggers', 'Claws', 'Talismans', 'Traps'}
+_MARTIAL_PREFIXES = ('One_Hand_', 'Two_Hand_')
+_CASTER_SLOTS = {'Wands', 'Staves'}
+
+
+def _rune_slot_class(slot):
+    if not isinstance(slot, str):
+        return None
+    if slot in _ARMOUR_SLOTS or slot.startswith(_ARMOUR_PREFIXES):
+        return 'armour'
+    if slot in _MARTIAL_SLOTS or slot.startswith(_MARTIAL_PREFIXES):
+        return 'martial'
+    if slot in _CASTER_SLOTS:
+        return 'caster'
+    return None
+
+
+def historical_rune_ok(slot, text, names):
+    """True when an exported rune line matches a documented pre-1.0.0 value for this slot class and exact rune grades."""
     if not names or re.match(r'^Bonded:\s*', text, re.I):
         return False
-    for rune_key, pattern, _ in HISTORICAL_RUNES:
-        if any(rune_key.casefold() in n.casefold() for n in names) and re.fullmatch(pattern, text, re.I):
+    slot_class = _rune_slot_class(slot)
+    if slot_class is None:
+        return False
+    from collections import Counter
+    norm_names = [' '.join(n.split()).casefold() for n in names if isinstance(n, str)]
+    for cls, pattern, grade_values in HISTORICAL_RUNES:
+        if cls != slot_class:
+            continue
+        m = re.fullmatch(pattern, text, re.I)
+        if not m:
+            continue
+        observed = int(m.group(1))
+        counts = Counter(n for n in norm_names if n in grade_values)
+        if not counts:
+            continue
+        possible = {0}
+        for rune_name, cnt in counts.items():
+            possible = {total + val * cnt for total in possible for val in grade_values[rune_name]}
+        if observed in possible:
             return True
     return False
 
@@ -229,8 +290,34 @@ def base_boundary(base,rows):
         all(implicit_matches(t,x) for t,x in zip(expected,order)) for order in permutations(actual))
 
 
+_SKILL_STOPWORDS = {
+    'a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'into',
+    'level', 'minion', 'of', 'on', 'or', 'skill', 'the', 'to', 'trigger', 'with',
+}
+
+
+def _skill_tokens(text):
+    return {w for w in re.findall(r'[a-z]+', text.lower()) if len(w) >= 3 and w not in _SKILL_STOPWORDS}
+
+
+def _skill_matches_trigger(skill_name, trigger_line):
+    m = re.match(r'^Trigger\s+(.+)$', trigger_line, re.I)
+    if not m:
+        return False
+    phrase = re.split(r'\b(?:when|on|if|while|after)\b', m.group(1), maxsplit=1, flags=re.I)[0]
+    s_tokens = _skill_tokens(skill_name)
+    t_tokens = _skill_tokens(phrase)
+    for sw in s_tokens:
+        for tw in t_tokens:
+            if sw == tw:
+                return True
+            if min(len(sw), len(tw)) >= 5 and (sw.startswith(tw) or tw.startswith(sw)):
+                return True
+    return False
+
+
 def base_boundary_granted_skill(base, rows):
-    """True when the only implicit mismatch is a native Grants Skill omitted by PoB or an extra Grants Skill from a Trigger explicit."""
+    """True when the only implicit mismatch is a native Grants Skill omitted by PoB or one extra Grants Skill from a Trigger explicit."""
     expected = base['db_implicit'].split(' / ') if base['db_implicit'] else []
     actual = [r['text'] for r in rows if r['kind'] == 'separate' and 'rune' not in r['tags'] and 'enchant' not in r['tags']]
     exp_non_skill = [t for t in expected if not t.startswith('Grants Skill: ')]
@@ -244,10 +331,18 @@ def base_boundary_granted_skill(base, rows):
     act_skills = [x for x in actual if x.startswith('Grants Skill: ')]
     if exp_skills and not act_skills:
         return True
-    if act_skills and not exp_skills:
+    if len(act_skills) == len(exp_skills) + 1:
         explicit_texts = [r['text'] for r in rows if r['kind'] != 'separate']
-        if any(re.match(r'^Trigger\b', t, re.I) for t in explicit_texts):
-            return True
+        triggers = [t for t in explicit_texts if re.match(r'^Trigger\s+', t, re.I)]
+        if not triggers:
+            return False
+        for i, extra in enumerate(act_skills):
+            rest = act_skills[:i] + act_skills[i + 1:]
+            if not any(all(implicit_matches(t, x) for t, x in zip(exp_skills, order)) for order in permutations(rest)):
+                continue
+            m = re.fullmatch(r'Grants Skill:\s*Level\s+[0-9]+\s+(.+)', extra, re.I)
+            if m and any(_skill_matches_trigger(m.group(1), tr) for tr in triggers):
+                return True
     return False
 
 
@@ -343,7 +438,7 @@ def read_item(c,text,base_id=None):
                     warnings.append('Enchant line read as a recorded corruption outcome. The item before the corruption is not known.')
                 else: unsafe.append('Enchant line present. Its origin is not modelled. Structural reconstruction held.')
             elif 'rune' in tags and not rune_ok(c,slot,line,runes):
-                if historical_rune_ok(line, runes):
+                if historical_rune_ok(slot, line, runes):
                     warnings.append('Exporter rune line matches a pre-1.0.0 Body/Glacial/Mind/Elemental Rune value (buffed in 1.0.0); explicit affixes are unaffected.')
                 else:
                     unsafe.append('A rune line matches no socketable effect recorded for this class. Structural reconstruction held.')

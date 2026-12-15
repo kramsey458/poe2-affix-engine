@@ -294,25 +294,30 @@ def api_plan(c, payload):
             result['bases'] = base_tradeoffs.compare(c, payload)
             if base['verified'] and whole_item.mark_class(slot['slot']) and slot['slot'] not in whole_item.pools.slots():
                 result['forge'] = forge_compare.compare(c, slot['slot'], level, goals)
-        try:
-            import mdp_planner
-            owned = payload.get('owned') or {}
-            held = tuple(owned.get('families') or ())
-            used = None
-            if owned.get('rarity') == 'rare':
-                used = {'P': sum(1 for g in goals if g['family'] in held and g['side'] == 'P'),
-                        'S': sum(1 for g in goals if g['family'] in held and g['side'] == 'S')}
-            open_targets = [
-                {'side': g['side'], 'family': g['family'], 'level': g['level']}
-                for g in goals if g['family'] not in held
-            ]
-            if open_targets:
-                result['discoveries'] = mdp_planner.discover_strategies(
-                    c, slot['slot'], base.get('id'), level, open_targets,
-                    held=held, used=used, budget=payload.get('stock') or None,
-                )
-        except Exception:
-            pass
+        if not (payload.get('current') or '').strip():
+            try:
+                import inspect as _inspect
+                import mdp_planner
+                owned = payload.get('owned') or {}
+                held = tuple(owned.get('families') or ())
+                held_set = set(held)
+                used = None
+                if owned.get('rarity') == 'rare':
+                    used = {'P': sum(1 for fam, g in goals.items() if fam in held_set and g['side'] == 'P'),
+                            'S': sum(1 for fam, g in goals.items() if fam in held_set and g['side'] == 'S')}
+                open_targets = [
+                    {'side': g['side'], 'family': fam, 'level': g['level']}
+                    for fam, g in goals.items() if fam not in held_set
+                ]
+                if open_targets:
+                    kwargs = dict(held=held, used=used, budget=payload.get('stock') or None)
+                    if 'baseline_ilvl' in _inspect.signature(mdp_planner.discover_strategies).parameters:
+                        kwargs['baseline_ilvl'] = level
+                    result['discoveries'] = mdp_planner.discover_strategies(
+                        c, slot['slot'], base.get('id'), level, open_targets, **kwargs,
+                    )
+            except ValueError:
+                pass
         return result
     except ValueError as err:
         raise Refused(422, str(err))
@@ -360,6 +365,7 @@ def api_retry(c, payload):
                     or (mode=='scenario' and not start.get('scenario'))):
                 raise ValueError('This route requires its listed starting item.')
             report['normal']=from_normal(start,report,mode=='scenario')
+            report.pop('monte_carlo',None)
         return report
     except (ValueError,OverflowError) as e:
         raise Refused(422,str(e))
@@ -370,22 +376,48 @@ def api_discover(c, payload):
     fields(payload, {'slot','base_id','ilvl','targets','held','used','rule','floor','budget'})
     from mdp_planner import discover_strategies
     slot = text_field(payload, 'slot', 80, required=True)
+    base_id = payload.get('base_id')
+    if base_id is not None and not isinstance(base_id, str):
+        raise Refused(422, 'Base ID must be text.')
     ilvl = payload.get('ilvl')
     if type(ilvl) is not int or not 1 <= ilvl <= 100:
         raise Refused(422, 'Item level must be an integer from 1 to 100.')
     targets = payload.get('targets')
     if not isinstance(targets, list) or not targets or len(targets) > 6:
         raise Refused(422, 'Provide 1 to 6 targets.')
+    for t in targets:
+        if (not isinstance(t, dict)
+                or t.get('side') not in ('P', 'S')
+                or not isinstance(t.get('family'), str) or not t['family'].strip()
+                or type(t.get('level')) is not int or not 1 <= t['level'] <= 100):
+            raise Refused(422, 'Each target must specify side (P or S), family (text), and integer level (1 to 100).')
+    held_raw = payload.get('held')
+    if held_raw is not None and (not isinstance(held_raw, list) or any(not isinstance(h, str) for h in held_raw)):
+        raise Refused(422, 'Held families must be a list of strings.')
+    used = payload.get('used')
+    if used is not None and (not isinstance(used, dict)
+                             or any(k not in ('P', 'S') or type(v) is not int or not 0 <= v <= 3 for k, v in used.items())):
+        raise Refused(422, 'Used counts must map P/S to whole numbers from 0 to 3.')
+    rule = payload.get('rule', 'highest')
+    if rule not in ('highest', 'all'):
+        raise Refused(422, 'Rule must be "highest" or "all".')
+    floor_raw = payload.get('floor', 0)
+    if type(floor_raw) is not int or floor_raw < 0:
+        raise Refused(422, 'Floor must be a non-negative integer.')
+    budget = payload.get('budget')
+    if budget is not None and (not isinstance(budget, dict)
+                               or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in budget.items())):
+        raise Refused(422, 'Budget must be a mapping of currency name to non-negative integer.')
     try:
         return discover_strategies(
-            c, slot, payload.get('base_id'), ilvl, targets,
-            held=tuple(payload.get('held') or ()),
-            used=payload.get('used'),
-            rule=payload.get('rule', 'highest'),
-            floor=int(payload.get('floor', 0)),
-            budget=payload.get('budget'),
+            c, slot, base_id, ilvl, targets,
+            held=tuple(held_raw or ()),
+            used=used,
+            rule=rule,
+            floor=floor_raw,
+            budget=budget,
         )
-    except ValueError as err:
+    except (ValueError, KeyError, TypeError) as err:
         raise Refused(422, str(err))
 
 
@@ -397,7 +429,7 @@ def api_observations(c, payload):
     from observations import evaluate_observation
     try:
         return evaluate_observation(payload)
-    except ValueError as err:
+    except (ValueError, KeyError, TypeError) as err:
         raise Refused(422, str(err))
 
 

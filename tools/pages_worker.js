@@ -57,7 +57,7 @@ def dispatch_json(name, payload_json):
         result = desktop.run_api(fn, payload)
         return json.dumps(result, allow_nan=False)
     except desktop.Refused as err:
-        return json.dumps({'__error__': str(err), '__status__': err.code})
+        return json.dumps({'__error__': str(err), '__status__': err.status})
     except Exception as err:
         return json.dumps({'__error__': str(err), '__status__': 500})
 `);
@@ -69,7 +69,11 @@ self.onmessage = async (event) => {
   const { id, name, body } = event.data;
   try {
     if (!pyodideReady) {
-      pyodideReady = initEngine();
+      pyodideReady = initEngine().catch((err) => {
+        pyodideReady = null;
+        self.postMessage({ type: 'status', message: '' });
+        throw err;
+      });
     }
     const pyodide = await pyodideReady;
     const dispatch = pyodide.globals.get('dispatch_json');

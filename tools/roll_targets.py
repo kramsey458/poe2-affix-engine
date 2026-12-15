@@ -525,7 +525,7 @@ if __name__ == '__main__':
             'ORDER BY level', (a.slot, a.family))]
     try:
         if not a.roll_min:
-            print(json.dumps([dict(t, controls=controls(t)) for t in rows], indent=1, ensure_ascii=False))
+            print(json.dumps([dict(t, controls=controls(t, rows)) for t in rows], indent=1, ensure_ascii=False))
         else:
             print(json.dumps(classify(rows, a.level, a.ilvl, a.roll_min), indent=1, ensure_ascii=False))
     except ValueError as err:

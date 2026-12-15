@@ -1,8 +1,8 @@
 """Price a fixed sequence from an observed checkpoint. No profile or trial storage."""
 from collections import Counter
-from math import isfinite, sqrt
+from math import expm1, isfinite, log1p, sqrt
 import random
-from craft_loop import estimate, Q
+from craft_loop import estimate, Q, trials
 
 ECHO='Omen of Abyssal Echoes'
 LIGHT='Omen of Light'
@@ -45,44 +45,48 @@ def add_cost(amounts,name,low,high):
     amounts[name]=a+low,None if b is None or high is None else b+high
 
 
+QUANTILE_MIN_P = 0.005
+QUANTILE_MAX_ATTEMPTS_PER_SIM = 2000
+BUDGET_MAX_ATTEMPTS_PER_SIM = 500
+MAX_TOTAL_ATTEMPTS = 200_000
+
+
 def _mc_quantiles_and_budget(steps, rounds, echoes, budget=None, n_sims=4000, seed=42):
     """Seeded Monte Carlo evaluation of branch-dependent spend quantiles (p50, p90, p95)
     and optional finite-budget success/abandonment metrics.
     Uses point probabilities when lo==hi; returns None if any step has an unresolved interval.
+    All rollouts enforce strict per-simulation and aggregate iteration caps so low probabilities
+    or uncapped currencies can never hang.
     """
     if not steps or any(abs(s['rate']['hi'] - s['rate']['lo']) > 1e-12 for s in steps):
         return None
     if any(s['rate']['hi'] <= 0 for s in steps):
         return None
-    # Guard against astronomically tiny probabilities that would stall unbounded finish rollouts.
-    joint_p = 1.0
-    for s in steps:
-        joint_p *= s['success']['hi']
-    rng = random.Random(seed)
-    currencies = sorted({m for s in steps for m in s['charges']})
 
-    def one_attempt():
-        spent = Counter()
-        for s in steps:
-            p = s['rate']['hi']
-            lim = rounds if s['well'] else 1
-            base_costs = {k: v for k, v in s['charges'].items() if k not in (LIGHT, ANNUL)}
-            # Recover per-click cost from charges / expected_clicks
-            few = sum((1.0 - p) ** j for j in range(lim))
-            unit_costs = {k: max(1, round(v['hi'] / few)) for k, v in base_costs.items()} if few > 0 else {}
-            hit = False
-            for r in range(lim):
-                for k, amt in unit_costs.items():
-                    spent[k] += amt
-                if rng.random() < p:
-                    hit = True
-                    break
-                if r + 1 < lim:
-                    spent[LIGHT] += 1
-                    spent[ANNUL] += 1
-            if not hit:
-                return False, spent
-        return True, spent
+    joint_p = 1.0
+    step_specs = []
+    attempt_spend = Counter()
+    reach = 1.0
+    for s in steps:
+        p = s['rate']['hi']
+        lim = rounds if s['well'] else 1
+        few = sum((1.0 - p) ** j for j in range(lim))
+        base_costs = {k: v for k, v in s['charges'].items() if k not in (LIGHT, ANNUL)}
+        unit_costs = {k: max(1, round(v['hi'] / few)) for k, v in base_costs.items()} if few > 0 else {}
+        step_specs.append((p, lim, tuple(unit_costs.items())))
+        for k, v in s['charges'].items():
+            attempt_spend[k] += reach * v['hi']
+        reach *= s['success']['hi']
+        joint_p *= s['success']['hi']
+
+    if joint_p <= 0:
+        return None
+
+    rng = random.Random(seed)
+    rand = rng.random
+    currencies = sorted({m for s in steps for m in s['charges']})
+    all_route_currencies = set(currencies)
+    step0_currencies = {k for k, _ in step_specs[0][2]}
 
     def pct(vals, q):
         if not vals:
@@ -92,21 +96,44 @@ def _mc_quantiles_and_budget(steps, rounds, echoes, budget=None, n_sims=4000, se
         return s[idx]
 
     out = {'seed': seed, 'simulations': n_sims}
-    if joint_p >= 1e-4:
+    if joint_p >= QUANTILE_MIN_P:
         per_cur = {k: [] for k in currencies}
         attempts_list = []
+        total_q_attempts = 0
+        capped_q_sims = 0
         for _ in range(n_sims):
-            total = Counter()
+            if total_q_attempts >= MAX_TOTAL_ATTEMPTS:
+                break
+            total = {k: 0 for k in currencies}
             tries = 0
-            while True:
+            finished = False
+            for _try in range(QUANTILE_MAX_ATTEMPTS_PER_SIM):
                 tries += 1
-                ok, spent = one_attempt()
-                total.update(spent)
-                if ok:
+                total_q_attempts += 1
+                attempt_ok = True
+                for p, lim, unit_items in step_specs:
+                    hit = False
+                    for r in range(lim):
+                        for k, amt in unit_items:
+                            total[k] += amt
+                        if rand() < p:
+                            hit = True
+                            break
+                        if r + 1 < lim:
+                            total[LIGHT] += 1
+                            total[ANNUL] += 1
+                    if not hit:
+                        attempt_ok = False
+                        break
+                if attempt_ok:
+                    finished = True
                     break
+            if not finished:
+                capped_q_sims += 1
             attempts_list.append(tries)
             for k in currencies:
                 per_cur[k].append(total[k])
+        out['simulations'] = len(attempts_list)
         out['attempts_quantiles'] = {
             'p50': pct(attempts_list, 0.50),
             'p90': pct(attempts_list, 0.90),
@@ -116,6 +143,23 @@ def _mc_quantiles_and_budget(steps, rounds, echoes, budget=None, n_sims=4000, se
             k: {'p50': pct(per_cur[k], 0.50), 'p90': pct(per_cur[k], 0.90), 'p95': pct(per_cur[k], 0.95)}
             for k in currencies
         }
+        if capped_q_sims:
+            out['quantiles_capped_sims'] = capped_q_sims
+            out['quantiles_note'] = (
+                f'{capped_q_sims} of {len(attempts_list)} rollouts reached the '
+                f'{QUANTILE_MAX_ATTEMPTS_PER_SIM}-attempt per-simulation cap.'
+            )
+    else:
+        out['attempts_quantiles'] = {
+            'p50': trials(joint_p, 0.50),
+            'p90': trials(joint_p, 0.90),
+            'p95': trials(joint_p, 0.95),
+        }
+        out['attempts_quantiles_method'] = 'exact_geometric'
+        out['spend_quantiles_note'] = (
+            f'Monte Carlo spend quantiles omitted because joint finish probability ({joint_p:.6g}) '
+            'is below 0.5%; attempts quantiles are exact closed-form geometric quantiles.'
+        )
 
     if budget:
         clean_budget = {}
@@ -123,47 +167,104 @@ def _mc_quantiles_and_budget(steps, rounds, echoes, budget=None, n_sims=4000, se
             if type(v) is not int or v < 0:
                 raise ValueError('Budget quantities must be non-negative integers.')
             clean_budget[k] = v
+
+        all_budget_keys = sorted(all_route_currencies | set(clean_budget))
+        route_budgeted = bool(set(clean_budget) & all_route_currencies)
+        step0_budgeted = bool(set(clean_budget) & step0_currencies)
+
+        if not route_budgeted:
+            out['budget'] = {
+                'limits': clean_budget,
+                'wins': n_sims,
+                'simulations': n_sims,
+                'success_prob_within_budget': 1.0,
+                'abandon_prob': 0.0,
+                'expected_spend_before_abandon': {
+                    k: (attempt_spend[k] / joint_p if k in attempt_spend else 0.0)
+                    for k in all_budget_keys
+                },
+                'budget_unconstrained': True,
+                'note': 'None of the budgeted currencies are consumed by the remaining steps; budget does not limit attempts.',
+            }
+            return out
+
+        # Single non-Well step with fixed per-attempt spend: use exact geometric formula when budget allows many attempts.
+        if len(step_specs) == 1 and step_specs[0][1] == 1 and step0_budgeted:
+            unit0 = dict(step_specs[0][2])
+            max_affordable = min(
+                clean_budget[k] // amt
+                for k, amt in unit0.items()
+                if k in clean_budget and amt > 0
+            )
+            if max_affordable == 0 or max_affordable > BUDGET_MAX_ATTEMPTS_PER_SIM:
+                if max_affordable == 0:
+                    p_win = 0.0
+                    e_attempts = 0.0
+                elif joint_p >= 1.0:
+                    p_win = 1.0
+                    e_attempts = 1.0
+                else:
+                    p_win = min(1.0, max(0.0, -expm1(max_affordable * log1p(-joint_p))))
+                    e_attempts = p_win / joint_p
+                out['budget'] = {
+                    'limits': clean_budget,
+                    'wins': round(p_win * n_sims),
+                    'simulations': n_sims,
+                    'method': 'exact_geometric',
+                    'success_prob_within_budget': p_win,
+                    'abandon_prob': 1.0 - p_win,
+                    'expected_spend_before_abandon': {
+                        k: unit0.get(k, 0) * e_attempts for k in all_budget_keys
+                    },
+                }
+                return out
+
         wins = 0
-        spend_sums = Counter()
+        spend_sums = {k: 0 for k in all_budget_keys}
+        actual_b_sims = 0
+        total_b_attempts = 0
+        capped_b_sims = 0
+        light_budgeted = LIGHT in clean_budget
+        annul_budgeted = ANNUL in clean_budget
         for _ in range(n_sims):
-            rem = Counter(clean_budget)
-            spent_total = Counter()
+            if total_b_attempts >= MAX_TOTAL_ATTEMPTS:
+                break
+            actual_b_sims += 1
+            rem = dict(clean_budget)
             finished = False
-            while True:
-                # Check if we can even start step 0
+            exhausted = False
+            for _attempt in range(BUDGET_MAX_ATTEMPTS_PER_SIM):
+                total_b_attempts += 1
                 can_continue = True
                 attempt_ok = True
-                for s in steps:
-                    p = s['rate']['hi']
-                    lim = rounds if s['well'] else 1
-                    few = sum((1.0 - p) ** j for j in range(lim))
-                    base_costs = {k: v for k, v in s['charges'].items() if k not in (LIGHT, ANNUL)}
-                    unit_costs = {k: max(1, round(v['hi'] / few)) for k, v in base_costs.items()} if few > 0 else {}
+                for p, lim, unit_items in step_specs:
                     hit = False
                     for r in range(lim):
-                        if any(k in clean_budget and rem[k] < amt for k, amt in unit_costs.items()):
-                            can_continue = False
-                            attempt_ok = False
-                            break
-                        for k, amt in unit_costs.items():
-                            if k in clean_budget:
-                                rem[k] -= amt
-                            spent_total[k] += amt
-                        if rng.random() < p:
-                            hit = True
-                            break
-                        if r + 1 < lim:
-                            if ((LIGHT in clean_budget and rem[LIGHT] < 1) or
-                                    (ANNUL in clean_budget and rem[ANNUL] < 1)):
+                        for k, amt in unit_items:
+                            if k in rem and rem[k] < amt:
                                 can_continue = False
                                 attempt_ok = False
                                 break
-                            if LIGHT in clean_budget:
+                        if not can_continue:
+                            break
+                        for k, amt in unit_items:
+                            if k in rem:
+                                rem[k] -= amt
+                            spend_sums[k] += amt
+                        if rand() < p:
+                            hit = True
+                            break
+                        if r + 1 < lim:
+                            if (light_budgeted and rem[LIGHT] < 1) or (annul_budgeted and rem[ANNUL] < 1):
+                                can_continue = False
+                                attempt_ok = False
+                                break
+                            if light_budgeted:
                                 rem[LIGHT] -= 1
-                            if ANNUL in clean_budget:
+                            if annul_budgeted:
                                 rem[ANNUL] -= 1
-                            spent_total[LIGHT] += 1
-                            spent_total[ANNUL] += 1
+                            spend_sums[LIGHT] += 1
+                            spend_sums[ANNUL] += 1
                     if not can_continue or not hit:
                         attempt_ok = False
                         break
@@ -171,16 +272,34 @@ def _mc_quantiles_and_budget(steps, rounds, echoes, budget=None, n_sims=4000, se
                     finished = True
                     break
                 if not can_continue:
+                    exhausted = True
                     break
             if finished:
                 wins += 1
-            spend_sums.update(spent_total)
-        out['budget'] = {
+            elif not exhausted:
+                capped_b_sims += 1
+
+        denom = max(1, actual_b_sims)
+        budget_out = {
             'limits': clean_budget,
-            'success_prob_within_budget': wins / n_sims,
-            'abandon_prob': 1.0 - wins / n_sims,
-            'expected_spend_before_abandon': {k: spend_sums[k] / n_sims for k in sorted(set(currencies) | set(clean_budget))},
+            'wins': wins,
+            'simulations': actual_b_sims,
+            'success_prob_within_budget': wins / denom,
+            'abandon_prob': 1.0 - wins / denom,
+            'expected_spend_before_abandon': {k: spend_sums[k] / denom for k in all_budget_keys},
         }
+        if not step0_budgeted or capped_b_sims:
+            budget_out['capped_sims'] = capped_b_sims
+            budget_out['max_attempts_per_sim'] = BUDGET_MAX_ATTEMPTS_PER_SIM
+            reasons = []
+            if not step0_budgeted:
+                reasons.append('step 0 consumes no budgeted currency')
+            if capped_b_sims:
+                reasons.append(
+                    f'{capped_b_sims} of {actual_b_sims} rollouts hit the {BUDGET_MAX_ATTEMPTS_PER_SIM}-attempt cap'
+                )
+            budget_out['note'] = 'Budget simulation was bounded (' + '; '.join(reasons) + ').'
+        out['budget'] = budget_out
     return out
 
 
