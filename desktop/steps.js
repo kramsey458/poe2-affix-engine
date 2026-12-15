@@ -1,7 +1,7 @@
 // The visible route uses the same targets and branch IDs as the detailed model.
 import {action, h, icon, sideName} from './dom.js';
 import {chance, magicPair} from './decisions.js';
-import {currencyLine, odds, rule, step, targetLine} from './step-view.js';
+import {currencyLine, odds, rule, step, targetLine, statText} from './step-view.js';
 import {illustration} from './art.js';
 
 export function affixGroup(side,rows,limit){
@@ -21,7 +21,67 @@ function alternativeTiers(item,mod){
   return labels.size?h('p',{class:'other-tiers'},'Also fits '+[...labels].join(' / ')):null;
 }
 
-export function matchedItem(data,r,edit){
+// Keep the pasted values intact. Tier ranks count down towards the best tier (T1).
+const settings=row=>[...row.options].sort((a,b)=>a.tier-b.tier);
+const allowed=tier=>'T'+tier+(tier===1?'':' or better');
+const tierChoice=opt=>'T'+opt.tier+' · '+opt.name+' · '+opt.effect;
+const flexKey=(el,key)=>{el.dataset.flexKey=key;return el;};
+
+function tierControls(flex,change){
+  const editable=flex.rows.filter(row=>row.options.length);
+  const bulk=(label,key,choices)=>flexKey(action(label,null,()=>change(choices,key),'tier-preset'),key);
+  const original={},lower={};
+  for(const row of editable){
+    const current=row.selected??row.original;
+    if(row.source!=='essence')original[row.index]=row.original;
+    lower[row.index]=settings(row).find(t=>t.tier>current)?.tier??row.selected;
+  }
+  const reset=flexKey(action('Reset exact','rotate',()=>change({},'reset'),'subtle'),'reset');
+  const relax=bulk('Lower all by 1','lower',lower);
+  relax.title='Move each target to the next available lower tier or Essence grade.';
+  relax.disabled=!editable.some(row=>lower[row.index]>(row.selected??row.original));
+  return h('div',{class:'tier-tools'},
+    h('div',{class:'row'},h('h2',null,icon('target'),'Tier minimums'),reset),
+    h('p',{class:'fine'},'T1 is strongest. Change what counts as a hit on this route.'),
+    h('div',{class:'tier-presets'},bulk('Original or better','original',original),relax),
+    h('p',{class:'tier-status',role:'status'}),
+    h('div',{class:'row tier-columns'},'Pasted modifiers',h('span',null,'Accept')));
+}
+
+function tierSetting(m,row,change,number){
+  if(!row?.options.length){
+    const reason=row?.reason||'This source requires its original modifier.';
+    if(number)return h('span',{class:'fixed-aim',title:reason},icon('target'),'Fixed source');
+    return h('details',{class:'locked-tier'},h('summary',{title:reason},'Fixed source'),h('p',null,reason));
+  }
+  const essence=row.source==='essence';
+  const key=(number?'aim-'+number+'-':'tier-')+row.index;
+  const select=flexKey(h('select',{'aria-label':(number?'Aim for · step '+number+' · ':'Minimum tier for ')+m.name,
+    class:'tier-select'+(row.selected!=null?' changed':''),
+    onchange:e=>change({[row.index]:e.target.value?Number(e.target.value):null},key,true)},
+    h('option',{value:''},'T'+row.original+' only'+(number?' · '+m.name+' (pasted)':'')),
+    settings(row).filter(opt=>!essence||opt.tier!==row.original||row.selected===row.original).map(opt=>
+      h('option',{value:String(opt.tier),title:tierChoice(opt),selected:row.selected===opt.tier},
+        (essence?'T'+opt.tier+' fixed':'T'+opt.tier+' or better')+(number?' · '+opt.name:'')))),key);
+  return number?h('label',{class:'aim-tier'},icon('target'),'Aim for',select):select;
+}
+
+export function tierSuggestion(r,change){
+  const pick=r.flex?.suggestion;
+  if(!pick)return null;
+  const row=r.flex.rows.find(x=>x.index===pick.index);
+  const opt=row&&settings(row).find(t=>t.tier===pick.tier);
+  if(!opt)return null;
+  const mod=row.options.find(t=>t.tier===(row.selected??row.original));
+  return h('div',{class:'tier-suggestion'},
+    h('h3',null,icon('trend'),'Suggested change · step '+(pick.step+1)),
+    h('p',null,'T'+mod.tier+' '+mod.name+' → T'+opt.tier+' '+opt.name),
+    h('strong',null,statText(opt.effect)),
+    h('p',{class:'fine'},Number(pick.factor.toPrecision(3))+'× the accepted model weight on this step only.'),
+    flexKey(action('Accept '+allowed(opt.tier),'check',()=>change({[pick.index]:pick.tier},'suggest',true),'full'),'suggest'));
+}
+
+export function matchedItem(data,r,edit,change){
   const item=data.reconstruction;
   const mods=r.source_mods||item?.readings?.[0]||[];
   const result=h('div',{class:'matched flow'});
@@ -31,14 +91,22 @@ export function matchedItem(data,r,edit){
         h('h2',null,item.base),h('p',null,item.slot.replaceAll('_',' '),h('span',{class:'dot'},'·'),'Item level '+item.level),
         action('Edit paste','edit',edit,'glass'))));
   }
-  if(mods.length)result.append(h('div',{class:'goals shell'},
-    h('div',{class:'row'},h('h2',null,r.substitution?'Alternative modifiers':'Matched modifiers'),
+  const flex=r.flex?.rows.some(row=>row.options.length)?r.flex:null;
+  if(mods.length)result.append(h('div',{class:'goals shell'+(flex?' tier-editor':'')},
+    flex?tierControls(flex,change):h('div',{class:'row'},h('h2',null,r.substitution?'Alternative modifiers':'Matched modifiers'),
       h('span',{class:'fine'},item?.complete?mods.length+' matched':'Check reading')),
     ['P','S'].map(side=>{
-      const rows=mods.filter(m=>m.side===side).map(m=>h('div',{class:'read-mod'},
-        h('div',{class:'affix-meta'},m.tier?h('b',{class:'tier-tag'},'T'+m.tier):null,m.name,
-          m.tags.map(t=>h('span',{class:'source-tag'},t))),
-        m.lines.map(line=>h('p',null,line)),alternativeTiers(item,m)));
+      const rows=mods.flatMap((m,index)=>{
+        if(m.side!==side)return [];
+        const row=flex?.rows.find(x=>x.index===index);
+        const changed=row?.options.find(opt=>opt.tier===row.selected&&opt.tier!==row.original);
+        return h('div',{class:'read-mod'},
+          h('div',{class:'pasted-lines'},h('div',{class:'affix-meta'},m.tier?h('b',{class:'tier-tag'},'T'+m.tier):null,m.name,
+            m.tags.map(t=>h('span',{class:'source-tag'},t))),
+            m.lines.map(line=>h('p',null,line)),alternativeTiers(item,m)),
+          flex?tierSetting(m,row,change):null,
+          changed?h('p',{class:'accepted-line'},icon('arrow'),h('span',null,changed.name+' · ',statText(changed.effect))):null);
+      });
       return rows.length?affixGroup(side,rows):null;
     })));
   return result;
@@ -55,7 +123,7 @@ const required=(m,r)=>targetLine(m,{minimum:true,floor:r.minimums?.[m.family]});
 const lines=list=>h('div',{class:'line-stack'},list);
 const goAgain=fn=>action('Continue from my result','rotate',fn,'subtle replan-link');
 const sideWord=side=>sideName(side).toLowerCase();
-const sourceTarget=m=>targetLine(m,{source:true});
+const sourceTarget=m=>targetLine(m,{source:true,minimum:m.minimum&&m.pool!=='essence'});
 const ordinaryTarget=m=>sourceTarget({...m,tags:m.tags?.filter(tag=>tag!=='fractured')});
 const startOdds=()=>odds(null,'Acquisition odds');
 
@@ -156,14 +224,30 @@ export function designSteps(r,replan){
   return road;
 }
 
-function sourceStart(r){
+function aimedTarget(r,mod,number,display,change){
+  const target=display(mod);
+  const row=r.flex?.rows.find(x=>x.index===mod.index);
+  if(!row){
+    if(mod.tags?.includes('crafted'))target.querySelector('.target-meta').append(
+      h('span',{class:'fixed-aim'},icon('target'),'Fixed source'));
+    return target;
+  }
+  const control=tierSetting(r.source_mods[row.index],row,change,number);
+  if(!row.options.length){
+    target.querySelector('.target-meta').append(control);
+    return target;
+  }
+  return h('div',{class:'aimed-target'},target,control);
+}
+
+function sourceStart(r,change){
   const info=r.start_info;
   if(!info)return step(1,title(r.start),null);
   const {rarity,base,level,targets,disposable}=info;
   const label=rarity+' '+base+' · item level '+level;
   const checks=disposable?'Exactly one disposable '+sideWord(disposable)+' outside all target families. No prior craft.':
     targets.length>1?'Find these modifiers together.':null;
-  return step(1,targets.length?lines(targets.map(ordinaryTarget)):title(label),startOdds(),
+  return step(1,targets.length?lines(targets.map(m=>aimedTarget(r,m,1,ordinaryTarget,change))):title(label),startOdds(),
     r.title.startsWith('Possible base')?hint(r.title):null,
     info.conversion?hint('At the Runeforging bench, convert '+info.conversion.base+' at item level '+level+'. Verify the result.'):null,
     info.conversion?currencyLine({Verisium:info.conversion.verisium}):null,
@@ -171,7 +255,7 @@ function sourceStart(r){
     before(checks));
 }
 
-function sourceAction(r,s,index){
+function sourceAction(r,s,index,firstHit,original,change){
   const number=index+2;
   const a=r.actions?.find(x=>x.step===index+1);
   const entry=r.ledger?.steps.find(x=>x.step===index+1);
@@ -193,14 +277,15 @@ function sourceAction(r,s,index){
   const pair=r.magic_pair&&['transmute','augment'].includes(a.kind)?r.magic_pair:null;
   const tag=pair?(a.kind==='transmute'?odds(chance(pair.reach),'Either first hit'):null):
     fixed?odds('Fixed tier'):odds(chance(entry?.chance),a.kind==='well'?'Reveal odds':null);
+  const priorSide=target?.minimum&&original.ledger?.steps.find(x=>x.step===index+1)?.given_side;
   const detail=entry?h('details',{class:'basis'},
-    h('summary',null,entry.given_side?chance(entry.given_side)+' if '+side+' · side chance unknown':'Chance details'),
+    h('summary',null,entry.given_side?(priorSide?chance(priorSide)+' → ':'')+chance(entry.given_side)+' if '+side+' · side chance unknown':'Chance details'),
     hint(entry.basis)):null;
   const after=a.after?' · '+a.after:'';
   let first,success,failure,extra;
   switch(a.kind){
     case 'transmute':
-      first=a.targets.length>1?'Either named tier can land first.':null;
+      first=a.targets.length>1?'Either target can land first.':null;
       success=a.targets.length>1?'Keep this tier and roll for the other one.':'Check exact values and stop.';
       failure='Start again on a fresh normal base.';
       break;
@@ -215,7 +300,7 @@ function sourceAction(r,s,index){
       break;
     case 'reserved_regal':
       success='Keep the rare item with just one disposable '+sideWord(a.reserved)+'.';
-      failure='Stop on any other tier or side. Do not use the Essence.';
+      failure='Stop on a wrong modifier or a tier outside the target. Save the Essence.';
       break;
     case 'exchange':
       first='Exactly one removable '+sideWord(a.reserved)+', disposable. Free crafted slot and no family conflict.';
@@ -228,8 +313,8 @@ function sourceAction(r,s,index){
       failure='Stop if the new line differs.';
       break;
     case 'exalt':
-      success='Keep this tier'+after+'.';
-      failure='Stop. A different tier can block the family.';
+      success='Keep the hit'+after+'.';
+      failure='Stop. A missed tier can block the family.';
       break;
     case 'well':
       first='Leave the '+side+' slot open for the bone.';
@@ -237,7 +322,7 @@ function sourceAction(r,s,index){
         h('div',{class:'optional-spend'},
           rule('Optional','For one reroll, activate before revealing. Excluded from route cost.'),
           currencyLine(['Omen of Abyssal Echoes'])),
-        rule('Reveal','At the Well of Souls, look for the named tier.'));
+        rule('Reveal','At the Well of Souls, look for '+(target.minimum?'this tier or better.':'the named tier.')));
       success='Choose it'+after+'.';
       failure='Reroll once if Echoes was active. If still absent, stop or see step '+(number+1)+'.';
       break;
@@ -269,17 +354,118 @@ function sourceAction(r,s,index){
       extra=hint(s);
   }
   const display=['regal','reserved_regal','exalt'].includes(a.kind)?ordinaryTarget:sourceTarget;
-  const goals=a.targets.map(m=>pair?h('div',null,display(m),
-    hint(chance(pair.parts[m.side])+' if rolling a '+sideWord(m.side))):display(m));
+  const goals=a.targets.filter(m=>a.kind!=='augment'||firstHit==null||m.index!==firstHit).map(m=>{
+    const line=aimedTarget(r,m,number,display,change);
+    if(!pair)return line;
+    const row=r.flex?.rows.find(x=>x.index===m.index);
+    const prior=row?.selected!=null?'Originally '+chance(row.before)+' → ':'';
+    return h('div',null,line,hint(prior+chance(pair.parts?.[m.side])+' if rolling a '+sideWord(m.side)));
+  });
   return step(number,lines(goals),tag,
     entry?.given_side?detail:null,before(first),currencyLine(price),extra,hit(success),miss(failure),
     entry?.given_side?null:detail);
 }
 
-export function sourceSteps(r){
-  const road=h('div',{class:'road'},sourceStart(r));
-  r.steps.forEach((s,i)=>road.append(sourceAction(r,s,i)));
-  if(r.magic_pair)road.append(magicPair(r.magic_pair));
+const passes=(row,tier)=>row.selected==null?tier===row.original:tier<=row.selected;
+
+function checkRoll(number,rows,roll,record,change,blocked){
+  const multiple=rows.length>1;
+  const choice=rows.find(row=>row.index===roll?.index);
+  const opt=choice?.options.find(t=>t.tier===roll.tier);
+  const valid=opt&&passes(choice,opt.tier);
+  const box=h('div',{class:'check-roll'+(opt?valid?' passed':' failed':'')});
+  const options=row=>settings(row).map(t=>
+    h('option',{value:row.index+'-'+t.tier,selected:choice===row&&opt===t},tierChoice(t)));
+  const label=number===1?'On my base':'I rolled';
+  const input=h('select',{'aria-label':label+' · step '+number+' · '+rows.map(row=>row.name).join(' or '),
+    disabled:blocked,onchange:()=>{
+      const [index,tier]=input.value.split('-').map(Number);
+      record(input.value?{index,tier}:null);
+    }},h('option',{value:''},blocked?'Check the earlier roll first':multiple?'Choose the first hit…':number===1?rows[0].name+' · choose a tier…':'Choose a tier…'),
+    rows.map(row=>multiple?h('optgroup',{label:row.name},options(row)):options(row)));
+  box.append(h('label',null,icon('dice'),label,input));
+  if(opt){
+    const limit=choice.selected??choice.original;
+    const requirement=choice.selected==null?'T'+limit+' only':allowed(limit);
+    box.append(valid?rule('Pass','T'+opt.tier+' meets this tier check.','hit'):
+      rule('Stop','T'+opt.tier+(opt.tier>limit?' is too low.':' differs from the exact tier.')+' Need '+requirement+'. Do not spend more.','miss'));
+    if(!valid){
+      const next=opt.tier;
+      box.append(flexKey(action('Accept '+allowed(next)+' instead','edit',
+        ()=>change({[choice.index]:next},'check-'+number+'-'+choice.index,true),'subtle'),
+        'check-'+number+'-'+choice.index));
+    }
+  }
+  return box;
+}
+
+export function sourceSteps(r,checks,change,original){
+  const road=h('div',{class:'road'});
+  const rows=(r.flex?.rows||[]).filter(x=>x.options.length).map(row=>({...row,name:r.source_mods[row.index].name}));
+  const pair=!!r.magic_pair;
+  const announce=h('p',{class:'roll-status',role:'status'});
+  function draw(focusKey){
+    let firstHit=null,highlight=null,failed=false;
+    const parts=[];
+    for(let i=0;i<=r.steps.length;i++){
+      const action=r.actions?.find(a=>a.step===i);
+      const stage=i?sourceAction(r,r.steps[i-1],i-1,firstHit,original,change):sourceStart(r,change);
+      const transmute=pair&&action?.kind==='transmute';
+      const augment=pair&&action?.kind==='augment';
+      const relevant=transmute?rows:augment?rows.filter(row=>row.index!==firstHit):rows.filter(row=>row.step===i);
+      const changed=relevant.filter(row=>row.selected!=null);
+      if(changed.length&&!pair){
+        const was=changed.map(row=>'T'+row.original+' '+row.name).join(' + ');
+        const entry=r.ledger?.steps.find(x=>x.step===i);
+        const compare=entry&&!entry.given_side&&entry.chance.lo!==1&&chance(changed[0].before)!=='Odds unknown';
+        const oldRate=compare?' · '+chance(changed[0].before)+' → '+chance(changed[0].after):'';
+        stage.querySelector('.stage-head').after(h('div',{class:'was-tier'},icon('compare'),'Originally '+was+oldRate));
+      }
+      const random=relevant.filter(row=>row.source!=='essence');
+      let complete=!!random.length;
+      const groups=(transmute||augment)?[random]:random.map(row=>[row]);
+      for(const group of groups){
+        if(!group.length)continue;
+        const key=i+'-'+(pair?'pair':group[0].index);
+        const roll=checks.get(key);
+        const row=group.find(x=>x.index===roll?.index);
+        const passed=row&&passes(row,roll.tier);
+        if(!passed)complete=false;
+        if(transmute&&passed)firstHit=row.index;
+        const blocked=failed||(augment&&firstHit==null);
+        const record=value=>{
+          for(const k of checks.keys())if(Number(k.split('-')[0])>i)checks.delete(k);
+          if(value)checks.set(key,value);else checks.delete(key);
+          draw(key);
+        };
+        const check=checkRoll(i+1,group,blocked?null:roll,record,change,blocked);
+        check.dataset.rollKey=key;
+        stage.append(check);
+        if(!blocked&&row&&!passed)failed=true;
+      }
+      if(complete&&!failed){
+        stage.classList.add('checked-step');
+        // A successful Well reveal bypasses the optional removal and retry.
+        highlight=i+(r.actions?.some(a=>a.step===i+1&&a.kind==='retry')?2:1);
+      }
+      parts.push(stage);
+    }
+    if(!failed&&parts[highlight]){
+      parts[highlight].classList.add('next-step');
+      const last=parts.findLast(stage=>stage.classList.contains('checked-step'));
+      last.querySelector('.check-roll:last-child .hit span').append(' Next · step '+(highlight+1)+'.');
+    }
+    if(r.magic_pair)parts.push(magicPair(r.magic_pair));
+    road.replaceChildren(...parts,announce);
+    if(focusKey){
+      const el=road.querySelector('[data-roll-key="'+focusKey+'"]');
+      el.querySelector('select').focus({preventScroll:true});
+      el.scrollIntoView({block:'nearest'});
+      announce.textContent=failed?'Stop. A tier did not pass.':highlight!=null?
+        'Tier check passed. '+(parts[highlight]?.classList.contains('next-step')?'Next step '+(highlight+1)+'.':'Check the remaining item conditions.'):'';
+    }
+  }
+  draw();
   return road;
 }
 
