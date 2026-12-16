@@ -1,4 +1,4 @@
-import { affixGroup, matchedItem, designSteps, sourceSteps, recoverySteps, tierSuggestion } from './steps.js';
+import { affixGroup, matchedItem, designSteps, sourceSteps, recoverySteps, tierSuggestion, readingNotes, checkList } from './steps.js';
 import { statText } from './step-view.js';
 import { pickBase } from './base-picker.js';
 // Planner panel: design or replan an item, reverse a finished item, or plan an SSF upgrade.
@@ -146,14 +146,15 @@ function outlook(r,held,stop,change){
   const rate=pair?pair.chance:loop?.root!=null?loop.finish:ledger?.finish;
   const cost=ledger?.costs;
   const live=loop?.acquired?loop.nodes[loop.root]:null;
-  const value=stop?'No spend':fixed?(loop?.acquired?'Guaranteed':'Guaranteed (if legal)'):chance(rate);
+  // A pre-1.0 order is shown without odds: the 1.0.0b weights do not describe the old pools.
+  const value=stop?'No spend':r.era?'Not rated':fixed?(loop?.acquired?'Guaranteed':'Guaranteed (if legal)'):chance(rate);
   const normalRate=stop||(!setupChance&&!normalChance)?null:fixed?setupChance:normalChance||setupChance;
   const normalLine=stop||(!setupChance&&!normalChance)?null:
     fixed&&setupChance?'From a normal base · '+chance(setupChance):
     normalChance?'From a normal base · '+chance(normalChance):
     loop?.setup?.single?'Start from normal (Transmute) · '+chance(setupChance):
     'Magic start from normal · '+chance(setupChance);
-  const explanation=fixed?(loop?.acquired?
+  const explanation=r.era&&!stop?'Pre-1.0 order. The 1.0.0b weights do not describe the pre-1.0 pools.':fixed?(loop?.acquired?
     'From your current item. The Essence adds the exact tier (numeric roll inside the tier still varies).':
     'Once you have the required starting item, the remaining step is guaranteed if legal (numeric roll still varies).'):
     stop?'Check the item state before continuing.':
@@ -165,7 +166,7 @@ function outlook(r,held,stop,change){
   const upperBound=!stop&&((!fixed&&rate&&rate.lo===0&&rate.hi<1)||(normalRate&&normalRate.lo===0&&normalRate.hi<1));
   return h('section',{class:'shell outlook'},
     h('div',{class:'row'},h('h2',null,stop?'Decision':'Finish chance'),h('span',{class:'review'},icon('info'),held?'Experiment':'Unverified')),
-    h('div',{class:'probability'+(value==='Odds unknown'?' unknown':'')},value),
+    h('div',{class:'probability'+(value==='Odds unknown'||value==='Not rated'?' unknown':'')},value),
     normalLine?h('p',{class:'original-rate normal-base-rate'},normalLine):null,
     changed?h('p',{class:'original-rate'},'Exact route · '+(r.flex.original_finish?.lo===1?'Guaranteed (if legal)':chance(r.flex.original_finish))):null,
     h('p',null,explanation),
@@ -246,11 +247,11 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
   let request=0,pending;
   const wrap=h('div',{class:'results'});
   const notes=h('details',{class:'pl-analysis'},h('summary',null,'Assumptions and limits'),
-    h('p',null,data.summary),warnings.map(w=>h('p',null,w)));
+    h('p',null,data.summary),warnings.map(w=>h('p',null,w)),arr(data.notes).map(w=>h('p',null,w)));
   const other=h('div',{class:'support flow'},basePanel(data.bases),forgePanel(data.forge));
   if(!routes.length){
     wrap.append(h('div',{class:'card flow'},h('h2',null,data.target?.options?.length?'Choose an editable target':'No matching route'),
-      h('p',null,data.summary),warnings.map(w=>notice(w,'warn')),
+      h('p',null,data.summary),readingNotes(data),
       data.target?importedTarget(data.target,ctx.planCatalogue,ctx.importTarget):null),other);
     return wrap;
   }
@@ -350,13 +351,13 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     const sibling=r.equivalent?r.parent_reading:routes.findIndex(v=>v.equivalent&&v.parent_reading===i);
     if(sibling>=0)body.append(action(r.equivalent?'Show original source requirements':'Match the stats without these source tags','swap',()=>show(sibling),'subtle full'));
     if(r.substitution)body.append(notice(r.substitution,'warn'));
-    for(const condition of r.conditions||[])body.append(notice(condition,'warn'));
+    if(r.conditions?.length)body.append(checkList('This order holds only if you confirm '+r.conditions.length+' things',r.conditions));
     if(r.anchor)body.append(notice('Requires every tagged line below, including any crafted modifier. Only later additions are priced.','warn'));
     if(alternative>=0)body.append(action(r.anchor?'See how the special lines might be made':'Already have the special lines? Start with that rare','swap',()=>show(alternative),'subtle full'));
     if(title==='Reverse'){
       ctx.readout(data,r,change);
       if(!data.reconstruction)body.append(h('p',null,data.summary));
-      for(const w of warnings)body.append(notice(w,'warn'));
+      body.append(...readingNotes(data,r));
     }
     if(title==='Upgrade')body.append(h('details',{class:'more'},h('summary',null,'Your bow and the comparison'),h('p',null,data.summary),warnings.map(x=>h('p',null,x))));
     if(/^Restart on a spare|^Mandatory targets only|^Tier-equivalent target/.test(sub))
@@ -365,7 +366,9 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     const generalRisk=r.source_mods&&!r.gaps?.length&&(r.risk?.startsWith('This is a possible order.')||adjusted(r).length);
     if(r.replacement)body.append(notice('Experimental replacement. Use a spare. Save the Essence until all required lines are in place.','warn'));
     else if(r.removal)body.append(notice('Irreversible removal. Use a spare. The replacement may be worse.','warn'));
-    else if(!r.substitution&&!r.conditions?.length&&(data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk)body.append(notice(r.risk||r.grade,'warn'));
+    // Recreate already lists a route's gaps once, with the reader's own blockers.
+    else if(!r.substitution&&!r.conditions?.length&&(data.utility||held||r.gaps?.length||(!o&&!r.preview))&&!generalRisk
+      &&!(title==='Reverse'&&r.gaps?.length&&r.risk===r.gaps.join(' ')))body.append(notice(r.risk||r.grade,'warn'));
     let ready=false,point=null;
     function update(value){
       point=value;

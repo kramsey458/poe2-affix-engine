@@ -462,3 +462,12 @@ button.remove:hover{color:var(--block);background:var(--block-dim)}
 .retry-panel .row,.retry-panel .cost{font-size:14px;flex-wrap:wrap;gap:5px;margin-top:6px}
 .retry-result .cost strong{margin-left:auto}
 .retry-panel select,.retry-panel input{width:100%;min-width:0}
+
+/* Recreate: where each part of the item comes from, and one quiet block for provenance and remarks. */
+.origin{color:var(--muted,#93a1b3);font-size:13px;margin-top:3px}
+.made .affix-meta{font-weight:600}
+.provenance{padding:13px 15px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:9px;background:var(--raised)}
+.provenance h3{margin:0;font-size:15px}
+.provenance ul,.check-list ul{margin:6px 0 0;padding-left:18px}
+.check-list b{display:block}
+.reading-notes p{margin:6px 0 0;font-size:14px}

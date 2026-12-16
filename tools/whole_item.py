@@ -531,14 +531,27 @@ def clipboard_text(text):
     if cut is None or len(levels)!=1 or levels[0]<=cut:return text
     idx=levels[0]
     if idx+1>=len(lines) or not divider(lines[idx+1]):return text
-    for i in range(cut,idx):
-        if lines[i].lower() in ('bow','bows','quiver','quivers'):
-            lines[i]='--------'
+    from item_reader import HEADER
+    head=[]
+    for line in lines[cut:idx]:
+        # Between the name and the item level a tooltip holds properties only: the class word
+        # ("Bow"), damage, defences, requirements. A line that is no known field is not a stat.
+        if not divider(line) and not HEADER.match(line):continue
+        line=re.sub(r'\s*\(augmented\)\s*$','',line)
+        line=re.sub(r'(?i)^evasion rating:','Evasion:',line)  # the header name a same-name base is told apart by
+        if line.lower().startswith('quality:'):line='Quality: '+re.sub(r'[+%\s]','',line.split(':',1)[1])
+        need=re.match(r'(?i)requires:.*?\blevel (\d+)',line)
+        head.append(line)
+        if need:head.append('LevelReq: '+need[1])
+    lines[cut:idx]=head
+    idx=cut+len(head)
+    lines=['Corrupted' if s.lower()=='twice corrupted' else s for s in lines]
     count=0
     for line in lines[idx+1:]:
         if divider(line):continue
         tags=source_flags(line)[1]
-        if {'implicit','rune','enchant'}.intersection(tags):count+=1
+        # A granted skill sits with the implicit lines and carries no tag.
+        if {'implicit','rune','enchant'}.intersection(tags) or line.startswith('Grants Skill: '):count+=1
         else:break
     return '\n'.join(lines[:idx+1]+[f'Implicits: {count}']+lines[idx+1:])
 
@@ -555,7 +568,8 @@ def read_start(c,text,base,ilvl,slot,goals,reading=None,actual=None):
             raise ValueError('The implicit stats do not match this base. Check the Implicits count and the original item.')
     if any(set(row['tags']) & {'fractured','desecrated'} or ('crafted' in row['tags'] and any('/' in m['family'] for m in row['matches'])) for row in item['rows']):
         import source_plan
-        source=source_plan.read(c,clipboard_text(text),base['id'])
+        # A craft continues under 1.0.0b. A pre-1.0 reading explains an old item and plans nothing.
+        source=source_plan.read(c,clipboard_text(text),base['id'],era='now')
         if not source['complete'] or item['rarity']!='rare':
             raise ValueError('Resolve the tagged modifiers in Recreate before continuing. '+ ' '.join(source['warnings']+source['unresolved']))
         readings={}
@@ -628,9 +642,93 @@ def read_start(c,text,base,ilvl,slot,goals,reading=None,actual=None):
 def reverse_item(c,text,adjust=None):
     from reverse_tiers import customize
     from checkpoints import attach
-    result=customize(c,_reverse_item(c,text),adjust)
+    result=_reverse_item(c,text)
+    if result.get('era'):return result
+    result=customize(c,result,adjust)
     attach(c,result)
     return result
+
+
+def origin(data,m):
+    """Where one modifier of a reading comes from, in one sentence."""
+    import source_plan
+    side=SIDE[m['side']]
+    if 'crafted' in m['tags']:
+        if m['pool']=='essence':return f"{m['name']}, used on the magic item. It makes the item rare and adds this {side}."
+        if m['pool']=='perfect_essence':return f"{m['name']}, used on the rare item. It replaces one modifier with this {side}."
+        return f"{m['name']}. Crafted {side}."
+    if 'desecrated' in m['tags']:
+        material=source_plan.bone(data['slot']) or 'A bone'
+        return (f"Desecrated {side}. {material} on the rare item, then chosen at the Well of Souls."+
+                (' The same tier also rolls as an ordinary modifier.' if m['pool']=='normal' else ''))
+    if 'fractured' in m['tags']:
+        if m['pool']=='bloodmark':return f"Bloodmark {side}. A Bloodvial reforge adds and fractures it."
+        return f"Fractured {side}. An ordinary roll that a Fracturing Orb or a Forgemark locked."
+    return f"Ordinary {side}. Rolled with a Transmutation, Augmentation, Regal or Exalted Orb."
+
+
+def made(data):
+    """The parts of the item that are not affixes: base, sockets, quality, final state. Shown as pasted."""
+    build=data.get('build') or {}
+    conversion=data.get('conversion')
+    rows=[dict(part='Base',shows=[f"{data['base']} · item level {data['level']}"]+list(build.get('implicits') or []),
+               how=(f"Runeforged from {conversion['base']} with {conversion['verisium']} Verisium. The implicit lines come with the base."
+                    if conversion else 'Find this base at this item level. The implicit lines come with the base.'))]
+    socketed=build.get('socketed') or []
+    if build.get('sockets') or socketed:
+        count=build.get('sockets')
+        rows.append(dict(part='Sockets',shows=[f"{count} socket{'' if count==1 else 's'}" if count else 'Socketed effects'],
+                         how='Sockets and socketed items never change the modifiers. Add them at any point.'))
+    for entry in socketed:
+        names=entry['names']
+        rows.append(dict(part='Bonded effect' if entry['bonded'] else 'Socketed',shows=[entry['text']],
+                         how=(' or '.join(names) if names else 'No socketable of this class is recorded with this effect.')+
+                             ('' if len(names)<2 else ' (each gives this line; several copies add up)')))
+    if build.get('quality'):
+        rows.append(dict(part='Quality',shows=[f"+{build['quality']}%"],
+                         how='Quality currency for this class. Quality never changes the modifiers.'))
+    enchants=list(build.get('enchants') or [])
+    if 'corrupted' in data['flags']:
+        rows.append(dict(part='Corruption',shows=['Corrupted']+enchants,
+                         how='A Vaal Orb as the last step. Its outcome is random and cannot be undone.'))
+    elif enchants:
+        rows.append(dict(part='Enchantment',shows=enchants,how='Not an affix. Its source is not modelled.'))
+    other=[f for f in data['flags'] if f!='corrupted']
+    if other:rows.append(dict(part='Final state',shows=[f.capitalize() for f in other],how='Not modelled. The item can no longer be changed in the ordinary way.'))
+    return rows
+
+
+def counterpart(c,data,mods):
+    """Design goals for the ordinary 1.0.0b tiers of one reading, for the Craft Guide.
+
+    A goal means that tier or better on a new craft. A line with no ordinary 1.0.0b tier is named, never dropped in silence."""
+    goals=[];notes=[];left=[]
+    for m in mods:
+        lines=' + '.join(m['lines'])
+        effects=[m['effect']]
+        if m.get('legacy'):effects=m['legacy']['now']
+        found=None
+        if '/' not in m['family']:
+            rows=c.execute("SELECT level,effect,name FROM game_data WHERE slot=? AND pool='normal' AND side=? AND family=? ORDER BY level",
+                           (data['slot'],m['side'],m['family'])).fetchall()
+            if m['pool']=='normal' and not m.get('legacy'):
+                found=next((r for r in rows if r['level']==m['level'] and r['name']==m['name']),None)
+            else:
+                found=next((r for r in rows if r['effect'] in effects),None)
+        if not found or found['level']>data['level']:
+            left.append(lines);continue
+        goals.append(dict(family=m['family'],level=found['level'],optional=False))
+        if m.get('legacy'):notes.append(f"{lines} becomes {found['name']} · {found['effect']} in 1.0.0b.")
+        elif m['tags']:notes.append(f"{lines} is entered as the ordinary tier {found['name']}. Its {' and '.join(m['tags'])} source is not a Design goal.")
+    if not goals:return None
+    payload=dict(slot=data['slot'],base=data['base_id'],ilvl=data['level'],goals=goals)
+    try:choices(c,payload)
+    except ValueError:return None
+    warnings=[f"Not a goal: {line} has no ordinary 1.0.0b tier at item level {data['level']}." for line in left]
+    warnings.append('A goal means that tier or better on a new 1.0.0b craft. It does not repeat how the pasted item was made.')
+    label=('1.0.0b counterpart' if data.get('era') else 'Ordinary tiers of this item')+' · '+str(len(goals))+' of '+str(len(mods))+' modifiers'
+    return dict(options=[dict(label=label,**payload,notes=notes)],warnings=warnings,
+                action='Plan the 1.0.0b counterpart in the Craft Guide' if data.get('era') else 'Plan these tiers in the Craft Guide')
 
 
 def _reverse_item(c,text):
@@ -652,9 +750,18 @@ def _reverse_item(c,text):
     except ValueError as exc:
         if 'Ambiguous base' not in str(exc):raise
         alternatives=[]
+        refused=None
         for base_id in str(exc).split(' from ')[-1].split(', '):
-            d=source_plan.read(c,normalized,base_id)
+            try:d=source_plan.read(c,normalized,base_id,era='now')
+            except ValueError as err:
+                refused=err;continue
             if d['complete']:alternatives.append(d)
+        if not alternatives:
+            # No 1.0.0b variant reads whole. The name may be one exact pre-1.0 base.
+            try:old=source_plan.read(c,normalized,era='old')
+            except ValueError:old=None
+            if old and old['complete'] and old['implicit_ok']:alternatives=[old]
+            elif refused:raise refused
         if len(alternatives)!=1:
             routes=[]
             for d in alternatives:
@@ -667,12 +774,47 @@ def _reverse_item(c,text):
                     routes.append(r)
             return dict(summary='Several base variants have this name.',warnings=[str(exc)],routes=routes,target=derive(c,text))
         data=alternatives[0]
-    warnings=data['warnings'][:]
-    if data.get('resolved_by'):warnings.append('Same-name bases. Inferred from the header defence and quality. Confirm the exact base before spending.')
-    if data['unresolved']:warnings.append('Unmatched stats · '+' / '.join(data['unresolved']))
-    if data['flags']:warnings.append('Final state · '+', '.join(data['flags']))
-    if len(data['readings'])>1:warnings.append('Multiple tiers fit. Compare the names in your advanced tooltip before choosing an order.')
+    # warnings: what stops a full reading. notes: what the reader saw or assumed. Each said once.
+    warnings=data['warnings'][:];notes=list(data.get('notes') or [])
+    era=data.get('era')
+    if data.get('resolved_by'):notes.append('Same-name bases. Inferred from the header defence and quality. Confirm the exact base before spending.')
+    clash=data.get('clash') or []
+    unread=[t for t in data['unresolved'] if t not in clash]
+    if unread:warnings.append('Unmatched stats · '+' / '.join(unread))
+    if clash:warnings.append('These lines each fit a modifier of this class, but not together under the prefix, suffix and family limits · '+' / '.join(clash))
+    if data['flags']:notes.append('Final state · '+', '.join(data['flags']))
+    if len(data['readings'])>1:notes.append('Multiple tiers fit. Each reading has its own route. Compare the names in your advanced tooltip before choosing an order.')
     routes=[source_plan.route(c,data,mods) for mods in data['readings']]
+    if data['unresolved'] and data['readings'] and not data['warnings']:
+        # Every other line was read. Show their order, and say which line it leaves out.
+        left='Not read: '+' / '.join(data['unresolved'])+'. The sequence covers the other modifiers only. The unread line also takes an affix slot.'
+        for index,mods in enumerate(data['readings']):
+            r=source_plan.route(c,dict(data,complete=True),mods)
+            r.pop('ledger',None)
+            r.update(title='Partial reconstruction',grade='Held experiment',gaps=[left]+r['gaps'],partial=True,
+                     risk=' '.join([left]+r['gaps']))
+            routes[index]=r
+    for r in routes:
+        for m in r.get('source_mods') or []:m['origin']=origin(data,m)
+    if era:
+        # The pre-1.0 tables explain the item. The 1.0.0b weights do not describe them, so no odds are shown.
+        for r in routes:
+            for key in ('ledger','side_choices'):r.pop(key,None)
+            r['era']=era['id']
+            r['risk']=r['risk']+' Pre-1.0 sequence. No odds are shown: the 1.0.0b weights do not describe the pre-1.0 pools.' 
+        result=dict(summary=f"{data['base']} · item level {data['level']} · {data['rarity']}",routes=routes,
+                    warnings=list(dict.fromkeys(warnings)),notes=list(dict.fromkeys(notes)),reconstruction=data,
+                    made=made(data),era=dict(era,
+                        title='Made before patch 1.0.0' if data['complete'] else 'Probably made before patch 1.0.0',
+                        note=(f"Made before patch 1.0.0. This item fits the pre-1.0 tables ({era['league']}, game version "
+                              f"{era['game_version']}) and not the {era['current_patch']} tables. The sequence is how it was made then."
+                              if data['complete'] else
+                              f"The pre-1.0 tables ({era['league']}, game version {era['game_version']}) read more of this item "
+                              f"than the {era['current_patch']} tables, but not all of it. Treat the reading as partial.")))
+        if data['complete'] and data['rarity']=='rare' and not data['flags']:
+            target=counterpart(c,data,data['readings'][0])
+            if target:result['target']=target
+        return result
     # Keep the original route and its evidence gaps. A held rare is a different
     # starting state, never a way to infer how a special modifier was made.
     from rare_finish import candidate
@@ -701,11 +843,18 @@ def _reverse_item(c,text):
         if other:
             routes=other+routes
             warnings.append('The original reading remains unresolved. The alternative below has separate assumptions.')
-    if not routes and data['unresolved']:
-        routes=source_plan.nearby(c,data)
-        if routes:warnings.append(routes[0]['substitution'])
+    if data['unresolved'] and all(r.get('partial') for r in routes):
+        near=source_plan.nearby(c,data)
+        routes=near+routes
+    for r in routes:
+        for m in r.get('source_mods') or []:m.setdefault('origin',origin(data,m))
     result=dict(summary=f"{data['base']} · item level {data['level']} · {data['rarity']}",
-                routes=routes,warnings=warnings,reconstruction=data)
+                routes=routes,warnings=warnings,notes=notes,reconstruction=data,made=made(data))
+    if data['complete'] and data['rarity']=='rare' and not data['flags'] and any(
+            set(m['tags'])-{'crafted'} for mods in data['readings'] for m in mods):
+        # A tagged line cannot be imported as it stands. Offer its ordinary tiers to the Craft Guide instead.
+        target=counterpart(c,data,data['readings'][0])
+        if target:result['target']=target
     if data['complete'] and not data['flags'] and not any(
             set(m['tags'])-{'crafted'} for mods in data['readings'] for m in mods):
         target=derive(c,text)

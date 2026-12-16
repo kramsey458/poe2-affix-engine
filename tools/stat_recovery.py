@@ -33,6 +33,8 @@ VARIANTS = 16   # display-equivalent inputs tried per pass
 DECIMAL, SINGULAR, LEVEL = 'decimal-display', 'singular-wording', 'tier-above-level'
 _number = re.compile(fit.NUM)
 _one = re.compile(r'(?<![\d.])1(?![\d.]) ([A-Za-z]+)')
+_an = re.compile(r'\b[Aa]n? additional\b')
+_word = re.compile(r'[A-Za-z]+')
 
 
 class _Unverified(Exception):
@@ -57,7 +59,8 @@ def _places(x):
 def _catalogue(c, slot):
     """Every affix wording of the class with its bounds, all pools: {template: [ranges, ...]}."""
     out = {}
-    for (effect,) in c.execute("select distinct effect from game_data where slot=? and side in ('P','S') "
+    import legacy
+    for (effect,) in c.execute("select distinct effect from " + legacy.table() + " where slot=? and side in ('P','S') "
                                "and effect!='' and family!=''", (slot,)):
         template, ranges = fit.parse_effect(effect)
         out.setdefault(template, []).append(ranges)
@@ -101,10 +104,15 @@ def _plural(text, rows):
     if known(text):
         return []
     out = []
-    for m in _one.finditer(text):
-        proxy = text[:m.end(1)] + 's' + text[m.end(1):]
-        if known(proxy):
-            out.append(proxy)
+    # "an additional Arrow" is "1 additional Arrow". The counted noun is one of the next three words.
+    for base in dict.fromkeys([text, _an.sub('1 additional', text)]):
+        if base != text and known(base):
+            out.append(base)
+        for m in _one.finditer(base):
+            for word in list(_word.finditer(base, m.start(1)))[:3]:
+                proxy = base[:word.end()] + 's' + base[word.end():]
+                if known(proxy) and proxy not in out:
+                    out.append(proxy)
     return out
 
 
@@ -192,7 +200,8 @@ def _pass(c, slot, level, texts, tags, capacity, variants):
 def _reach(c, slot, level, mod):
     """The highest ordinary tier of the modifier's family and wording that the item level allows."""
     template = fit.parse_effect(mod['effect'])[0]
-    for effect, n in c.execute("select distinct effect,level from game_data where slot=? and pool='normal' and "
+    import legacy
+    for effect, n in c.execute("select distinct effect,level from " + legacy.table() + " where slot=? and pool='normal' and "
                                "family=? and side=? and level<=? order by level desc",
                                (slot, mod['family'], mod['side'], level)):
         if fit.parse_effect(effect)[0] == template:

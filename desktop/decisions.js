@@ -38,7 +38,13 @@ export function sideComparison(model){
 // Explicit choice before replacing the shared Design / Continue target.
 export function importedTarget(data, catalog, accept){
   const options=data.options||[];
-  if(!options.length)return h('div',{class:'flow'},(data.warnings||[]).map(w=>notice(w,'warn')));
+  if(!options.length){
+    // One box, however many reasons. A reason per box reads as a wall of errors.
+    const reasons=data.warnings||[];
+    return h('div',{class:'flow'},reasons.length>1?h('details',{class:'more'},
+      h('summary',null,'Not offered as an editable target ('+reasons.length+' reasons)'),reasons.map(w=>h('p',{class:'fine'},w)))
+      :reasons.map(w=>notice(w,'warn')));
+  }
   const select=()=>{
     const list=h('div',{class:'flow'},
       h('p',null,'This replaces your design and clears the item in Continue a craft. Your original paste stays in Recreate an item.'),
@@ -65,7 +71,7 @@ export function importedTarget(data, catalog, accept){
         action('Use these '+lines.length+' modifiers','check',()=>{d.close();accept(o);},'primary')));
     }
   };
-  return h('div',{class:'transfer'},action(options.length===1?'Edit this target':'Choose a tier combination','edit',select,'plain full'),
+  return h('div',{class:'transfer'},action(data.action||(options.length===1?'Edit this target':'Choose a tier combination'),'edit',select,'plain full'),
     options.length>1?h('p',{class:'fine'},options.length+' readings fit this item. Choose one to plan the full craft.'):null);
 }
 

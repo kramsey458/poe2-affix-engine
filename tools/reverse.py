@@ -12,9 +12,22 @@ def parse(line):
         return '#'
     return ' '.join(token.sub(take,line.lower()).split()),ranges
 
+_AN=re.compile(r'\b[Aa]n? additional\b')
+def counted(text):
+    """The game writes a count of one in words: "an additional Arrow". The records count: "1 additional Arrows"."""
+    return _AN.sub('1 additional',text)
+
+def same_shape(a,b,values):
+    """Equal wording, or singular against plural when the line shows a count of exactly one."""
+    if a==b:return True
+    if not any(v==1 for v in values):return False
+    x,y=a.split(' '),b.split(' ')
+    return len(x)==len(y) and all(p==q or p==q+'s' or q==p+'s' for p,q in zip(x,y))
+
 def lookup(c,slot,line,level):
+    import legacy
     key,values=parse(line)
-    for pool,side,group,threshold,name,effect,url in c.execute('SELECT DISTINCT pool,side,family,level,name,effect,source FROM game_data WHERE slot=? ORDER BY pool,level',(slot,)):
+    for pool,side,group,threshold,name,effect,url in c.execute('SELECT DISTINCT pool,side,family,level,name,effect,source FROM '+legacy.table()+' WHERE slot=? ORDER BY pool,level',(slot,)):
         shape,bounds=parse(effect)
         if shape!=key or len(values)!=len(bounds): continue
         if not all(min(lo,hi)<=v<=max(lo,hi) and v==w for (lo,hi),(v,w) in zip(bounds,values)): continue

@@ -13,7 +13,7 @@ Open the **[Affix Workbench on GitHub Pages](https://kramsey458.github.io/poe2-a
 Run `python tools/build.py` and then `python tools/desktop.py`. Open [the local workbench](http://127.0.0.1:8765/).
 
 * **The [craft guide](CraftGuide.md)** shows the best next click for your item, then the next one after whatever you rolled. It plans repairs, fracturing and starting over, and it only uses the currency you switch on. Its odds are estimates from database weights.
-* **Recreate an item** accepts an English item or a Path of Building character export. Choose a rare or magic item to inspect alternative tier readings, source tags, possible order, and unresolved steps. A PoB export is unpacked in the browser. A finished item cannot reveal its actual click history.
+* **Recreate an item** accepts an English item, the text from poe.ninja's Copy button or a Path of Building character export. An item made before patch 1.0.0 is read with the [pre-1.0 tables](Reconstruction.md#items-made-before-patch-100) and says so. Choose a rare or magic item to inspect alternative tier readings, source tags, possible order, and unresolved steps. A PoB export is unpacked in the browser. A finished item cannot reveal its actual click history.
 * **Design an item** lets you choose a base, level and one to six targets. The craft guide opens first. Switch to **Fixed routes** to compare hit-or-stop orders: load the physical bow with three prefixes and two suffixes, open **View crafting loop & odds** to step through hits, and compare spending on the same starting item in **Compare orbs, roll order and recovery**.
 * **Continue a craft** reads your pasted item and continues the guide from there. Keep the original if a restart is suggested.
 
@@ -91,6 +91,8 @@ The snapshot indexes 8,120 modifier rows across 24 equipment tables. The detaile
 ```sh
 python -m unittest discover -s tools
 node tools/test-index.cjs
+node tools/test-structure.cjs
+node tools/test-recreate.cjs
 ```
 
 Run the build first. Node.js 18+ is optional for the index test. Tests check the software against recorded data and synthetic cases. They cannot verify the live game server. Separate network refresh scripts may require Python's `requests` package and may change the snapshot. Run them in a separate checkout when comparing patches.

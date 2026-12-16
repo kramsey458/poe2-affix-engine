@@ -45,8 +45,9 @@ def elemental(c,text,item):
         base=lines.copy()
         for i in scaled:base[i]=re.sub(r'[0-9]+',undo,lines[i])
         if any('?' in base[i] for i in scaled):continue
-        before=read(c,'\n'.join(base),item['base']['base_id'])
-        if not before['complete']:continue
+        before=read(c,'\n'.join(base),item['base']['base_id'],era='now')
+        # The unscaled implicit must be the base's own. A remark on the implicit is not enough here.
+        if not before['complete'] or not before.get('implicit_ok',True):continue
         for mods in before['readings']:
             key=tuple((m['family'],m['level'],m['name'],m['pool']) for m in mods)
             if key not in by_tier:by_tier[key]=(before,mods,[],[base[i]+' → '+lines[i] for i in scaled])

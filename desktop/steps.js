@@ -1,5 +1,5 @@
 // The visible route uses the same targets and branch IDs as the detailed model.
-import {action, h, icon, sideName} from './dom.js';
+import {action, h, icon, notice, sideName} from './dom.js';
 import {chance, magicPair} from './decisions.js';
 import {currencyLine, odds, rule, step, targetLine, statText} from './step-view.js';
 import {illustration} from './art.js';
@@ -103,13 +103,52 @@ export function matchedItem(data,r,edit,change){
         return h('div',{class:'read-mod'},
           h('div',{class:'pasted-lines'},h('div',{class:'affix-meta'},m.tier?h('b',{class:'tier-tag'},'T'+m.tier):null,m.name,
             m.tags.map(t=>h('span',{class:'source-tag'},t))),
-            m.lines.map(line=>h('p',null,line)),alternativeTiers(item,m)),
+            m.lines.map(line=>h('p',null,line)),
+            m.origin?h('p',{class:'origin'},m.origin):null,
+            m.legacy?h('p',{class:'origin'},m.legacy.text):null,alternativeTiers(item,m)),
           flex?tierSetting(m,row,change):null,
           changed?h('p',{class:'accepted-line'},icon('arrow'),h('span',null,changed.name+' · ',statText(changed.effect))):null);
       });
       return rows.length?affixGroup(side,rows):null;
     })));
+  if(data.made?.length)result.append(madeParts(data.made));
   return result;
+}
+
+// Base, sockets, quality and final state: the parts of the item that are not affixes.
+function madeParts(rows){
+  return h('div',{class:'goals shell made'},h('div',{class:'row'},h('h2',null,'Base, sockets and quality')),
+    rows.map(row=>h('div',{class:'read-mod'},
+      h('div',{class:'affix-meta'},row.part),
+      row.shows.map(line=>h('p',null,line)),
+      h('p',{class:'origin'},row.how))));
+}
+
+// Several statements of one kind share one box.
+export function checkList(heading,lines){
+  if(!lines.length)return null;
+  if(lines.length===1)return notice(lines[0],'warn');
+  return h('div',{class:'notice notice-warn check-list'},h('b',null,heading),h('ul',null,lines.map(line=>h('li',null,line))));
+}
+
+// One provenance block, one list of real blockers, one folded list of remarks. Never a box per message.
+export function readingNotes(data,r){
+  // A partial route names its unread line itself. Do not say it twice.
+  const blockers=[...new Set([...(data.warnings||[]).filter(w=>!(r?.partial&&w.startsWith('Unmatched stats'))),...(r?.gaps||[])])];
+  const notes=data.notes||[];
+  const out=[];
+  if(data.era){
+    const changes=data.era.changes||[];
+    out.push(h('section',{class:'provenance flow'},h('h3',null,data.era.title||'Made before patch 1.0.0'),
+      h('p',null,data.era.note),
+      h('p',{class:'fine'},'No odds are shown. The 1.0.0b weights do not describe the pre-1.0 pools.'),
+      changes.length?h('details',{class:'more'},h('summary',null,'What 1.0.0b changed ('+changes.length+')'),
+        h('ul',null,changes.map(line=>h('li',null,line)))):null));
+  }
+  if(blockers.length)out.push(checkList('Check '+blockers.length+' things before you rely on this',blockers));
+  if(notes.length)out.push(h('details',{class:'more reading-notes'},
+    h('summary',null,notes.length===1?'1 reading note':notes.length+' reading notes'),notes.map(line=>h('p',null,line))));
+  return out;
 }
 
 const title=text=>h('h3',null,text);
@@ -413,6 +452,9 @@ function sourceAction(r,s,index,firstHit,original,change){
   const a=r.actions?.find(x=>x.step===index+1);
   const entry=r.ledger?.steps.find(x=>x.step===index+1);
   if(!a||a.kind==='check')return step(number,title('Check before continuing'),null,hint(s));
+  if(a.kind==='separate'&&a.finish?.length)return step(number,title('Finish the item'),null,
+    h('ul',{class:'kept-stats'},a.finish.map(line=>h('li',null,line))),
+    hint('Sockets, socketed items and quality never change the modifiers. Their cost is not counted.'));
   if(a.kind==='separate')return step(number,title('Check implicits and sockets'),null,
     h('ul',{class:'kept-stats'},a.lines.map(line=>h('li',null,line))),
     hint('Acquisition and activation are outside the affix cost.'));

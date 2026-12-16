@@ -5,7 +5,8 @@ from pathlib import Path
 
 import base_pools as pools
 from floor_audit import evidence, mark_class
-from reverse import lookup, parse
+import legacy
+from reverse import counted, lookup, parse, same_shape
 from starts import connect, snapshot
 
 HEADER = re.compile(r"^(?:Item Class|Rarity|Item Level|Quality|Sockets|LevelReq|Rune|Requires|"
@@ -22,13 +23,14 @@ HEADER = re.compile(r"^(?:Item Class|Rarity|Item Level|Quality|Sockets|LevelReq|
 BREAKS = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x85\u2028\u2029]')
 BANNERS = {'fractured item':None,'synthesised item':'synthesised','synthesized item':'synthesised'}
 SOCKETED = {'socketable','bonded'}
-TAGS = {'crafted','desecrated','fractured','implicit','enchant','rune','corrupted','scourge'}
+TAGS = {'crafted','desecrated','fractured','implicit','enchant','rune','corrupted','scourge','mutated'}
 FLAGS = {'corrupted','mirrored','unidentified','split','synthesised','sanctified'}
 ORDINARY = {'Bow':'Bows','Quiver':'Quivers','Amulet':'Amulets','Ring':'Rings','Belt':'Belts','Charm':'Charms'}
 ARMOUR = {'Helmet':'Helmets','Body Armour':'Body_Armours','Gloves':'Gloves','Boots':'Boots'}
 DEFENCE = {'Evasion':'dex','Energy Shield':'int','Evasion/Energy Shield':'dex_int'}
 
 def equipment_slot(base):
+    if isinstance(base,dict) and base.get('legacy'):return base['legacy']['slot']
     extra=pools.equipment().get(base['base_id'])
     if extra and extra['slot'] in pools.slots():return extra['slot']
     category=base['category']
@@ -53,6 +55,7 @@ def base_info(c, names, base_id, classes=(), lines=()):
     # ambiguity between different IDs. Never silently turn a Runeforged into a normal base.
     if not names: raise ValueError('No base name in item header.')
     name=names[-1].casefold()
+    if legacy.active(): return legacy_base(name,classes)
     records=c.execute('''select b.base_id,b.name,b.category,b.subtype,a.status,a.db_drop_level,
         a.db_aps,a.db_crit,a.db_phys,a.db_implicit,a.db_page,b.defences,b.requirements from base_records b
         left join base_audit a using(base_id)''')
@@ -93,6 +96,20 @@ def base_info(c, names, base_id, classes=(), lines=()):
     if resolved: b['resolved_by']='header defence value'
     return b
 
+def legacy_base(name,classes=()):
+    """The pre-1.0 base of this header name. The affix table follows its class, so same-class twins are one base."""
+    found=legacy.base_records(name)
+    exact=[r for r in found if r['name'].casefold()==name]
+    if exact: found=exact
+    elif found:
+        longest=max(len(r['name']) for r in found)
+        found=[r for r in found if len(r['name'])==longest]
+    if len(found)>1 and classes:
+        found=[r for r in found if classes[0] in (r['category'].lower(),r['category'].lower()+'s')] or found
+    if not found or len({r['legacy']['slot'] for r in found})>1:
+        raise ValueError('Unrecognized or conflicting base. Include the base name in the header.')
+    return found[0]
+
 DEFENCE_FIELDS={'Armour':'armour','Evasion':'evasion','EnergyShield':'energy shield'}
 DEFENCE_WORDS=re.compile(r'armour|evasion|energy shield|defences',re.I)
 
@@ -130,7 +147,7 @@ def magic_name_ok(c,slot,name,base):
     m=re.search(r'(?<!\w)'+re.escape(base.casefold())+r'(?!\w)',name.casefold())
     if not m: return False
     known={'P':set(),'S':set()}
-    for n,side in c.execute("select distinct name,side from game_data where slot=? and pool='normal'",(slot,)):
+    for n,side in c.execute("select distinct name,side from "+legacy.table()+" where slot=? and pool='normal'",(slot,)):
         if side in known and n: known[side].add(' '.join(n.casefold().split()))
     before=' '.join(name.casefold()[:m.start()].split())
     after=' '.join(name.casefold()[m.end():].split())
@@ -140,29 +157,29 @@ def rune_ok(c,slot,text,names=()):
     """A rune line is trusted only as a whole number of copies of one socketable record of this class."""
     bonded=bool(re.match(r'^Bonded: *',text,re.I))
     text=re.sub(r'^Bonded: *','',text,flags=re.I)
-    text=re.sub(r'fire an additional Arrow$', 'fire 1 additional Arrows',text,flags=re.I)
-    shape,values=parse(text)
+    shape,values=parse(counted(text))
     if any(x!=y for x,y in values): return False
+    shown=[x for x,_ in values]
     # Sum different grades only when the export identifies the exact runes.
     if 1<len(names)<=6:
         parts=[]
         for name in names:
-            options=[parse(r[0]) for r in c.execute("SELECT DISTINCT effect FROM game_data WHERE slot=? AND pool=? AND name=?",(slot,'bonded' if bonded else 'socketable',name)) if r[0]]
-            relevant=[v for k,v in options if k==shape]
+            options=[parse(counted(r[0])) for r in c.execute("SELECT DISTINCT effect FROM "+legacy.table()+" WHERE slot=? AND pool=? AND name=?",(slot,'bonded' if bonded else 'socketable',name)) if r[0]]
+            relevant=[v for k,v in options if same_shape(k,shape,shown)]
             if len(relevant)>1:break
             if relevant:parts.append(relevant[0])
         else:
             if parts and all(sum(lo for lo,hi in group)<=v<=sum(hi for lo,hi in group)
                              for group,(v,_) in zip(zip(*parts),values)):return True
-    for (effect,) in c.execute("select distinct effect from game_data where slot=? and pool in ('socketable','bonded')",(slot,)):
+    for (effect,) in c.execute("select distinct effect from "+legacy.table()+" where slot=? and pool in ('socketable','bonded')",(slot,)):
         if bonded:
             # Multi-line bonded records are joined without a space by the original export.
             pieces=re.split(r'(?<=[a-zA-Z])(?=[+]\d|Adds? \d)',effect or '')
             if len(pieces)>1 and any(implicit_matches(part,text) or
                     any(implicit_matches(re.sub(r'\d+',lambda m:str(int(m[0])*copies),part),text)
                         for copies in range(2,7)) for part in pieces):return True
-        actual,bounds=parse(effect or '')
-        if actual!=shape or len(bounds)!=len(values): continue
+        actual,bounds=parse(counted(effect or ''))
+        if len(bounds)!=len(values) or not same_shape(actual,shape,shown): continue
         for copies in range(1,7):
             if all(min(lo,hi)*copies<=v<=max(lo,hi)*copies for (lo,hi),(v,_) in zip(bounds,values)): return True
     return False
@@ -250,7 +267,9 @@ def historical_rune_ok(slot, text, names):
 def corruption_enchant(c,slot,text):
     """True when the line is a recorded corruption outcome for this class. Says nothing about the item before it."""
     return any(implicit_matches(effect,text) for (effect,) in c.execute(
-        "select distinct effect from game_data where slot=? and pool in ('corrupted','corruption_upgrade')",(slot,)) if effect)
+        "select distinct effect from "+legacy.table()+" where slot=? and pool in ('corrupted','corruption_upgrade')",(slot,)) if effect)
+
+RUNE_MISS='A rune line matches no socketable effect recorded for this class. Structural reconstruction held.'
 
 def source_flags(line):
     tags=set()
@@ -264,9 +283,8 @@ def source_flags(line):
     return line,sorted(tags)
 
 def implicit_matches(template, text):
-    text=re.sub(r'^Has 1 Charm Slot$', 'Has 1 Charm Slots',text,flags=re.I)
-    text=re.sub(r'^Grants 1 additional Skill Slot$', 'Grants 1 additional Skill Slots',text,flags=re.I)
-    text=re.sub(r'(?i)Pierce 1 additional target$', 'Pierce 1 additional targets',text)
+    # A count of one is shown in the singular or in words: "Has 1 Charm Slot", "fire an additional Arrow".
+    text=counted(text);template=counted(template)
     if template.startswith('Grants Skill: '):
         text=re.sub(r'^Grants Skill: Level [0-9]+ ', 'Grants Skill: ',text)
         # A minion skill is exported under its gem name: "Skeletal Warrior Minion".
@@ -275,7 +293,7 @@ def implicit_matches(template, text):
     shape,bounds=parse(template)
     actual,values=parse(text)
     whole=lambda n:n==n.to_integral_value()
-    return (shape==actual and len(values)==len(bounds)
+    return (len(values)==len(bounds) and same_shape(shape,actual,[x for x,_ in values])
             and all(lo<=x<=hi and x==y and (whole(x) or (shape=="# life regeneration per second" and whole(x*10)) or not (whole(lo) and whole(hi)))
                     for (lo,hi),(x,y) in zip(bounds,values)))
 
@@ -404,6 +422,7 @@ def read_item(c,text,base_id=None):
         raise ValueError('Expected the implicit count after the item level.')
     runes=[s.split(':',1)[1].strip() for s in lines if s.lower().startswith('rune:')]
     rows=[]
+    rune_misses=[]
     enchants=0
     corrupt=any(s.lower()=='corrupted' for s in lines)
     remaining=implicit_count or 0
@@ -441,7 +460,8 @@ def read_item(c,text,base_id=None):
                 if historical_rune_ok(slot, line, runes):
                     warnings.append('Exporter rune line matches a pre-1.0.0 Body/Glacial/Mind/Elemental Rune value (buffed in 1.0.0); explicit affixes are unaffected.')
                 else:
-                    unsafe.append('A rune line matches no socketable effect recorded for this class. Structural reconstruction held.')
+                    rune_misses.append(line)
+                    unsafe.append(RUNE_MISS)
             rows.append(dict(text=line,tags=tags,matches=[],kind='separate'))
             continue
         flags|={t for t in tags if t in ('corrupted','scourge')}
@@ -469,12 +489,17 @@ def read_item(c,text,base_id=None):
     if any('fractured' in r['tags'] for r in rows):
         warnings.append('Fracture present. Mark checks, when shown, only test possible prior history, not eligibility for a new mark.')
     if remaining: raise ValueError('Fewer implicit lines than declared.')
+    # What a caller needs to tell a line boundary problem from a base or socket record that differs.
+    native=[r for r in rows if r['kind']=='separate' and 'rune' not in r['tags'] and 'enchant' not in r['tags']]
+    checks=dict(lines=boundary,implicit=True,runes=rune_misses,unsafe=[u for u in unsafe if u!=RUNE_MISS],
+                implicit_count=len(native)==len(b['db_implicit'].split(' / ') if b['db_implicit'] else []))
     if b['status']=='ordinary' and not base_boundary(b,rows):
         if base_boundary_granted_skill(b, rows):
             warnings.append('Confirm the native or triggered Grants Skill implicit in-game; the export added or omitted a Grants Skill line.')
         else:
             warnings.append('The implicit lines do not match the base. Check the implicit count before planning.')
             boundary=False
+            checks['implicit']=False
     if unsafe:
         boundary=False
         warnings.extend(unsafe)
@@ -482,7 +507,7 @@ def read_item(c,text,base_id=None):
     if any(r['kind']=='unresolved' for r in rows):
         warnings.append('Some lines have no single-record literal match. They may be merged or hybrid stats, advanced text, special effects or unsupported.')
     return dict(patch=snapshot()['patch'],base=b,slot=slot,ilvl=ilvl,rarity=rarity[0],flags=flags,explicit_boundary=boundary,
-                warnings=list(dict.fromkeys(warnings)),rows=rows,
+                warnings=list(dict.fromkeys(warnings)),rows=rows,checks=checks,
                 scope='Individual line candidates only. A matching effect does not prove its origin or crafting order.')
 
 def _floor(c,item):

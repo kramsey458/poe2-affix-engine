@@ -26,7 +26,7 @@ Choose **Fixed routes** above the plan for the hit-or-stop comparisons described
 
 ### Recreate a more attainable item
 
-1. Paste the English item text or a Path of Building export into **Recreate**. Pick the correct reading when the same values fit more than one tier. Check the advanced tooltip before choosing.
+1. Paste the English item text, the text from poe.ninja's Copy button or a Path of Building export into **Recreate**. Pick the correct reading when the same values fit more than one tier. Check the advanced tooltip before choosing.
 2. In a supported crafting order, choose **Aim for** on the step you want to change. The default matches the pasted tier exactly. A minimum of T4 accepts eligible T1, T2, T3 and T4 in that same modifier family, on that side, with the same stat wording. A T4 hybrid still needs both of its stats. The exact values inside a tier can vary.
 3. Compare the revised target, materials and odds with the original. **Original or better** accepts stronger ordinary tiers. **Lower all by 1** steps down to the next available options. **Reset exact** restores the pasted targets. When a matching Essence grade exists, its currency and fixed effect change together. A fixed source has no interchangeable tier in this plan.
 4. Select the actual tier under **I rolled** for the displayed modifier, or **On my base** for a starting requirement. A lower roll can still meet your chosen minimum. A different family, source, or side cannot pass just because its tier is high. Stop and reassess any other outcome. These controls record your choice and do not read the game.
@@ -118,6 +118,8 @@ Pick an equipment table, a side, an item level and optional literal text. The te
 | Script injection | No `innerHTML`, `eval` or inline script. All text enters the page as text nodes. The content security policy is `default-src 'none'` with scripts, styles, images and connections from the app's own origin only. |
 | Links | Only `https` links to `poe2db.tw` or `craftofexile.com` become links, checked on the server and again in the page. |
 
+Recreate shows where each part of the item comes from: every modifier with its source, then base, sockets, socketed items, quality and corruption. An item made before patch 1.0.0 is read with the pre-1.0 tables and says so in one block. See [what stops a reading and what does not](Reconstruction.md#what-stops-a-reading-and-what-does-not).
+
 ## Layout
 
 ```
@@ -155,6 +157,8 @@ A pending view needs no code and no import.
 ```sh
 python -m unittest discover -s tools -p "test_desktop.py"
 ```
+
+`node tools/test-recreate.cjs` renders the Recreate readout against a DOM stub and counts its warning boxes.
 
 Run from the repository root with `discover`. The tests feed raw requests to the real handler through an in-memory socket. They open no port and start no server. They cover the asset table, path traversal, host, origin and fetch-site checks, methods, body bounds, read-only access, input validation, the synthetic sample, agreement with `item_reader.inspect`, literal search and the status panel list.
 

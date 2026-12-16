@@ -47,6 +47,9 @@ def rebuild(c):
     c.execute("DROP VIEW IF EXISTS video_inventory")
     c.execute("CREATE VIEW video_inventory AS SELECT a.*,b.classification,b.study_access FROM video_observations a LEFT JOIN video_leads b USING(ytid)")
     c.execute("CREATE INDEX game_lookup ON game_data(slot,pool,side,level)")
+    # Pre-1.0 tables: only for reading an item made before patch 1.0.0. Never for a 1.0.0b plan.
+    import legacy
+    legacy.rebuild(c)
     for name in ("compared","weight_audit"):
         c.execute(f"CREATE UNIQUE INDEX {name}_lookup ON {name}(slot,side,family,level)")
     n=c.execute("""SELECT count(*) FROM game_data g
