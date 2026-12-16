@@ -38,6 +38,7 @@ ROUTES = {
     'catalog': desktop.api_catalog,
     'options': desktop.api_options,
     'plan': desktop.api_plan,
+    'guide': desktop.api_guide,
     'reverse': desktop.api_reverse,
     'retry': desktop.api_retry,
     'discover': desktop.api_discover,

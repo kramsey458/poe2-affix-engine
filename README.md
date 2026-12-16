@@ -12,9 +12,10 @@ Open the **[Affix Workbench on GitHub Pages](https://kramsey458.github.io/poe2-a
 
 Run `python tools/build.py` and then `python tools/desktop.py`. Open [the local workbench](http://127.0.0.1:8765/).
 
+* **The [craft guide](CraftGuide.md)** shows the best next click for your item, then the next one after whatever you rolled. It plans repairs, fracturing and starting over, and it only uses the currency you switch on. Its odds are estimates from database weights.
 * **Recreate an item** accepts an English item or a Path of Building character export. Choose a rare or magic item to inspect alternative tier readings, source tags, possible order, and unresolved steps. A PoB export is unpacked in the browser. A finished item cannot reveal its actual click history.
-* **Design an item** lets you choose a base, level and one to six targets. For an example, load the physical bow with three prefixes and two suffixes. Open **View crafting loop & odds** to step through hits. In **Compare orbs, roll order and recovery**, compare spending on the same starting item.
-* **Continue a craft** checks the item against the current design. Keep the original if a restart is suggested.
+* **Design an item** lets you choose a base, level and one to six targets. The craft guide opens first. Switch to **Fixed routes** to compare hit-or-stop orders: load the physical bow with three prefixes and two suffixes, open **View crafting loop & odds** to step through hits, and compare spending on the same starting item in **Compare orbs, roll order and recovery**.
+* **Continue a craft** reads your pasted item and continues the guide from there. Keep the original if a restart is suggested.
 
 Already have part of a craft? In Design, lock the matching modifiers and set your item rarity. In Recreate, lock through a successful step to recalculate remaining odds and currency. See [progress locks and risk](Desktop.md#start-with-the-item-you-own).
 
@@ -37,9 +38,9 @@ python tools/build.py
 python tools/desktop.py --port 0 --open
 ```
 
-Try **Design an item** with the four-affix bow. Compare which two affixes must already be on the magic base and which line is left to chance. Under **Continue a craft**, load the four-affix scenario. The extra mana suffix changes how much room remains. **Recreate an item** separates possible sources from substitutes. **Upgrade my bow** compares a bow with candidate replacements under an item-level ceiling.
+Try **Design an item** with the four-affix bow and follow the craft guide. Under **Fixed routes**, compare which two affixes must already be on the magic base and which line is left to chance. Under **Continue a craft**, load the four-affix scenario. The extra mana suffix changes how much room remains. **Recreate an item** separates possible sources from substitutes. **Upgrade my bow** compares a bow with candidate replacements under an item-level ceiling.
 
-This is a research prototype. The candidate routes assume the specified starting item already exists. Material counts cover the modeled path and exclude the cost of finding the start and repeated misses. The program has no game account connection. See [the workbench guide](Desktop.md) for formats and limits.
+This is a research prototype. The craft guide counts failed bases and repeated misses. Fixed routes assume the specified starting item already exists, and their material counts exclude finding it and repeated misses. The program has no game account connection. See [the workbench guide](Desktop.md) for formats and limits.
 
 ## Try it offline
 
@@ -79,6 +80,7 @@ In the first command, 70 is the actual item level and 60 is the modifier level. 
 | What changes between map tiers? | [T1–T16 research coverage](Progression.md) |
 | How do marks and magic starts affect order? | [Conquerors](Conquerors.md) and [rule register](data/rules.json) |
 | Which ideas still need tests? | [Review ledger](review.md), [candidate routes](routes.md), [discovery](discovery.md), [mechanics](mechanics.md) and [SSF tradeoffs](scarcity.md) |
+| What should I click next, and after a miss? | [Craft guide](CraftGuide.md): model, worked example, evidence and limits |
 | How are probabilities handled? | [Weight policy](Weights.md), [finite budgets](Probability.md) and [bounded solver](tools/logic.py) |
 | Where did an observation come from? | [Evidence notes](evidence.md), [video events](data/events.json), [community leads](data/community.json) and [patch index](data/patch-index.json) |
 

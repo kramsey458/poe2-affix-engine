@@ -18,6 +18,12 @@ Recreate can price the remaining steps from a confirmed checkpoint, compare an e
 
 Actual server rates for unresolved pools, repeatable acquisition of starting items and universal reconstruction remain open. Explicit-only alternatives and held starts do not count as full reproductions of the pasted item.
 
+## Craft guide
+
+Design and Continue open with a [click-by-click guide](CraftGuide.md) (`tools/craft_policy.py`, `tools/craft_guide.py`, `POST /api/guide`). It solves the whole craft from a normal base or a pasted item: additions, Chaos, Annulment, directional Omens, Whittling, fracturing, matching Essences and starting over. It reports averages, cost drivers, replays against a limited stash, and a stress test of two unpublished rules.
+
+The odds are calculated from snapshot weights, with Craft of Exile beta values where the main source has none. No result has been tested in game. Desecration, Forgemarks and exact rolls are not modelled.
+
 ## Strategy discovery and empirical observations
 
 - **Strategy discovery (`tools/mdp_planner.py`, `POST /api/discover`)**: Automatically evaluates item-level windows, lower-grade vs higher-grade Exalted Orb dominance (under both `'highest'` and `'all'` floor-exception rules), capacity manipulation (deliberate opposite-side filler to eliminate directional Omens), and single/compound family blocking across any supported equipment slot.
@@ -30,7 +36,7 @@ Actual server rates for unresolved pools, repeatable acquisition of starting ite
 | Recreate a finished item | Supported English bow and quiver tooltips can yield tier-equivalent routes. | Turn alternative readings into editable objectives. Show the unresolved lines, minimum levels and tradeoffs of each interpretation. |
 | Design a full item | Pick three to six ordinary tier targets and optional goals. | Support roll thresholds and alternatives. Show the constraints on starts and all consequential misses. |
 | Choose between strategies | Compare base requirements, ordinary tiers, conditional mark floors and no-miss material counts. | Replay steps against a common state. Compare material use by branch, include starting-item difficulty and distinguish unknown weights from verified outcomes. |
-| Continue after a miss | Paste a compatible item against the same target. A few blocked states have experimental recovery. | Demonstrate a complete run with a meaningful miss. Explicitly distinguish safe stops, replacement risk and restart on a spare. |
+| Continue after a miss | The craft guide gives a next click after every modelled outcome, from a normal base or a pasted item. Checked against replays, not in game. | Demonstrate a complete run with a meaningful miss. Explicitly distinguish safe stops, replacement risk and restart on a spare. |
 | Progress through maps | Compare Ice Shot weapon inputs, keeping the current bow and gathering finishers. | Compare realistic starts across the mapping progression. Explain omitted gear effects and preserve alternatives that a scarce inventory changes. |
 | Transfer to other slots | The design engine has bow, quiver, ring, boot and glove examples. | Demonstrate unrelated item workflows through the same state transitions. Surface unsupported classes and special pools. |
 | Discover a better method | Full-slot side-control deduction exists in the planner. | Show one reproducible advantage, a simpler baseline, a failure case, evidence, prior-art search and independent challenges. |

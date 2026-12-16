@@ -110,13 +110,13 @@ class TestAssets(unittest.TestCase):
                 continue
             self.assertFalse(re.search(r'(?:https?:)?//[a-z0-9.-]+\.[a-z]{2,}', text.replace('// ', '')), name)
         html = (desktop.ASSET_DIR / 'index.html').read_text(encoding='utf-8')
-        self.assertEqual(re.findall(r'(?:src|href)="([^"]+)"', html), ['icon.svg', 'app.css', 'planner.css', 'base-picker.css', 'app.js', 'icon.svg'])
+        self.assertEqual(re.findall(r'(?:src|href)="([^"]+)"', html), ['icon.svg', 'app.css', 'planner.css', 'guide.css', 'base-picker.css', 'app.js', 'icon.svg'])
         self.assertNotIn('style=', html)
         self.assertNotRegex(html, r'\son[a-z]+=')
         self.assertEqual(html.count('<script'), 1)
         scripts = ''.join((desktop.ASSET_DIR / n).read_text(encoding='utf-8') for n, _ in desktop.ASSETS.values() if n.endswith('.js'))
         self.assertEqual(re.findall(r'fetch\(([^,)]+)', scripts), ['PATHS[name]'])
-        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js', './steps.js', './step-view.js', './base-picker.js', './decisions.js', './retry.js', './art.js'})
+        self.assertEqual(set(re.findall(r"from '([^']+)'", scripts)), {'./api.js', './dom.js', './item.js', './search.js', './compare.js', './planner.js', './steps.js', './step-view.js', './base-picker.js', './decisions.js', './retry.js', './art.js', './guide.js'})
 
 
 class TestGuards(unittest.TestCase):

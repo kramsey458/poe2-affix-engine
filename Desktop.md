@@ -18,6 +18,12 @@ It needs Python 3.11 or newer and the local `ice-shot.sqlite` built by `python t
 
 Choose **Design**, **Recreate**, **Continue**, or **Upgrade** in the top navigation. **Tools** opens the item reader, modifier browser and bow comparison. On a small screen open **Menu**. Your pasted text and choices are local to this page and clear on reload.
 
+### Follow the craft guide
+
+**Design** and **Continue** open on the [craft guide](CraftGuide.md). Make the click it shows, press what you rolled, and it picks the next click for that exact item. **Your item** follows along and can be corrected by hand. **Toolbox and scarcity** controls which currency it may use. Those settings last until you reload.
+
+Choose **Fixed routes** above the plan for the hit-or-stop comparisons described below. **Optional** targets, minimum rolls and **My materials** apply to fixed routes only.
+
 ### Recreate a more attainable item
 
 1. Paste the English item text or a Path of Building export into **Recreate**. Pick the correct reading when the same values fit more than one tier. Check the advanced tooltip before choosing.
@@ -50,7 +56,8 @@ Under **Optimize & compare strategies**, open **Optimize each roll from the rare
 | Inspect an item | available | `item_reader.inspect(c, text, base_id)` |
 | Compare bows | available | [Weapon input model](Upgrade.md) |
 | Browse modifiers | available | one parameterized query on `game_data`, ordinary pool only |
-| Planner | prototype | [Complete targets](tools/whole_item.py), [source replay](tools/recipe_backwards.py) and [SSF bow comparisons](tools/progression.py) |
+| Craft guide | prototype | [Solver](tools/craft_policy.py) and [guide](tools/craft_guide.py) |
+| Fixed routes and upgrades | prototype | [Complete targets](tools/whole_item.py), [source replay](tools/recipe_backwards.py) and [SSF bow comparisons](tools/progression.py) |
 
 The top bar shows the local patch. Open the patch information for the snapshot date, review status and catalogue size. If the local patch data cannot be verified, the workbench pauses planning.
 
@@ -106,7 +113,7 @@ Pick an equipment table, a side, an item level and optional literal text. The te
 | DNS rebinding | The `Host` header must be `127.0.0.1:port` or `localhost:port`. |
 | Cross-site calls | `Origin`, when sent, must be the app's own. POST requires it. `Sec-Fetch-Site`, when sent, must be `same-origin` (or `none` for opening a page). Every API call needs the `X-Workbench: 1` header, which a foreign page cannot send without a preflight, and preflights are refused. No CORS header is ever sent. |
 | Large or slow requests | POST needs `Content-Length` of at most 64 KiB and `application/json`. Chunked bodies are refused. Each socket read times out after 5 seconds. |
-| File access | Assets come from a fixed table of eight names in `desktop/`. A request path is only ever a dictionary key. |
+| File access | Assets come from the fixed `ASSETS` table of files in `desktop/`. A request path is only ever a dictionary key. |
 | Database | Opened per request through `starts.connect()` in `mode=ro`, with `PRAGMA query_only=ON`. All queries are parameterized. |
 | Script injection | No `innerHTML`, `eval` or inline script. All text enters the page as text nodes. The content security policy is `default-src 'none'` with scripts, styles, images and connections from the app's own origin only. |
 | Links | Only `https` links to `poe2db.tw` or `craftofexile.com` become links, checked on the server and again in the page. |
@@ -114,20 +121,25 @@ Pick an equipment table, a side, an item level and optional literal text. The te
 ## Layout
 
 ```
-tools/desktop.py        server, guards, the four API functions
+tools/desktop.py        server, guards and API functions
+tools/craft_guide.py    craft guide requests and wording
+tools/craft_policy.py   craft guide solver and replays
 tools/test_desktop.py   request tests through the real handler, no socket
 desktop/index.html      shell
 desktop/app.css         theme
 desktop/app.js          status, tabs, panel registry
 desktop/api.js          the only fetch call
 desktop/dom.js          text-safe DOM helpers
+desktop/planner.js      design, recreate, continue and upgrade
+desktop/guide.js        craft guide
+desktop/guide.css       craft guide theme
 desktop/item.js         item reader view
 desktop/search.js       gear search view
 desktop/compare.js      compare two bow tooltips
 desktop/icon.svg        icon
 ```
 
-API routes include `POST /api/compare` with `{current, candidate}`, `GET /api/status`, `GET /api/options`, `POST /api/inspect` with `{text, base_id}`, `POST /api/search` with `{slot, side, ilvl, query}`. Errors return `{error}` with a 4xx status.
+API routes include `POST /api/guide` with `{slot, base, ilvl, goals, toolbox, item or text}`, `POST /api/compare` with `{current, candidate}`, `GET /api/status`, `GET /api/options`, `POST /api/inspect` with `{text, base_id}`, `POST /api/search` with `{slot, side, ilvl, query}`. Errors return `{error}` with a 4xx status.
 
 ## Add a view
 

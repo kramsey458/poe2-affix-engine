@@ -27,8 +27,9 @@ const instructions = [
   ['Choose an item','Start with an example or change the base. Item level is the number printed on the item, separate from the character level needed to equip it.'],
   ['Recreate an item','Paste an English tooltip or a Path of Building export in Recreate. Pasting runs the analysis. For typed text, press Ctrl+Enter. Compare any alternate tiers against the advanced tooltip.'],
   ['Choose your modifiers','Click a stat to change its minimum tier or make it optional. Each prefix and suffix uses a slot. Choose one to six modifiers within the slot limits.'],
-  ['Read a plan','Check what must already be on the item. Look for the random steps. The material list assumes each roll succeeds.'],
-  ['After a miss','Use Continue a craft to keep the same target and paste the actual result. If a step is uncertain, keep your item and check the evidence first.']
+  ['Follow the craft guide','Make the click it shows, then press what you rolled. It picks the next click for that exact item, including repairs and when to start over. Use the toolbox to switch off currency you do not have.'],
+  ['Compare fixed routes','Each route is one order of steps. Check what must already be on the item. The material list assumes each roll succeeds.'],
+  ['Continue from a paste','Use Continue a craft to keep the same target and paste the item as it is now. If a step is uncertain, keep your item and check the evidence first.']
 ];
 async function start(){
   const ctx = {api, options:null, go:id=>navigate(id), actions:$('page-actions')};

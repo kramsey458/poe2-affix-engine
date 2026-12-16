@@ -1,0 +1,41 @@
+{
+ "patch": "1.0.0b",
+ "checked": "2026-12-15",
+ "source": "PoE2DB item pages",
+ "notes": [
+  "floor is the published Minimum Modifier Level. null means the page lists none.",
+  "drop_level is the listed drop level of the currency. It is not a drop rate and not proof of availability.",
+  "Minimum Modifier Level: \"Added random Modifiers are at least this level or higher, except if a specific Modifier type would be excluded entirely from being able to roll.\"",
+  "Minimum Modifier Level: \"Currency with a Minimum Modifier Level cannot be used on items with an item level below the Minimum Modifier Level.\""
+ ],
+ "items": [
+  {"name": "Orb of Transmutation", "floor": null, "drop_level": 1, "text": "Upgrades a Normal item to a Magic item with 1 modifier", "url": "https://poe2db.tw/us/Orb_of_Transmutation"},
+  {"name": "Greater Orb of Transmutation", "floor": 44, "drop_level": 46, "text": "Upgrades a Normal item to a Magic item with 1 modifier", "url": "https://poe2db.tw/us/Greater_Orb_of_Transmutation"},
+  {"name": "Perfect Orb of Transmutation", "floor": 70, "drop_level": 72, "text": "Upgrades a Normal item to a Magic item with 1 modifier", "url": "https://poe2db.tw/us/Perfect_Orb_of_Transmutation"},
+  {"name": "Orb of Augmentation", "floor": null, "drop_level": 1, "text": "Augments a Magic item with a new random modifier", "url": "https://poe2db.tw/us/Orb_of_Augmentation"},
+  {"name": "Greater Orb of Augmentation", "floor": 44, "drop_level": 46, "text": "Augments a Magic item with a new random modifier", "url": "https://poe2db.tw/us/Greater_Orb_of_Augmentation"},
+  {"name": "Perfect Orb of Augmentation", "floor": 70, "drop_level": 72, "text": "Augments a Magic item with a new random modifier", "url": "https://poe2db.tw/us/Perfect_Orb_of_Augmentation"},
+  {"name": "Regal Orb", "floor": null, "drop_level": 5, "text": "Upgrades a Magic item to a Rare item, adding 1 modifier", "url": "https://poe2db.tw/us/Regal_Orb"},
+  {"name": "Greater Regal Orb", "floor": 35, "drop_level": 72, "text": "Upgrades a Magic item to a Rare item, adding 1 modifier", "url": "https://poe2db.tw/us/Greater_Regal_Orb"},
+  {"name": "Perfect Regal Orb", "floor": 50, "drop_level": 79, "text": "Upgrades a Magic item to a Rare item, adding 1 modifier", "url": "https://poe2db.tw/us/Perfect_Regal_Orb"},
+  {"name": "Exalted Orb", "floor": null, "drop_level": 5, "text": "Augments a Rare item with a new random modifier", "url": "https://poe2db.tw/us/Exalted_Orb"},
+  {"name": "Greater Exalted Orb", "floor": 35, "drop_level": 72, "text": "Augments a Rare item with a new random modifier", "url": "https://poe2db.tw/us/Greater_Exalted_Orb"},
+  {"name": "Perfect Exalted Orb", "floor": 50, "drop_level": 79, "text": "Augments a Rare item with a new random modifier", "url": "https://poe2db.tw/us/Perfect_Exalted_Orb"},
+  {"name": "Chaos Orb", "floor": null, "drop_level": 12, "text": "Removes a random modifier and augments a Rare item with a new random modifier", "url": "https://poe2db.tw/us/Chaos_Orb"},
+  {"name": "Greater Chaos Orb", "floor": 35, "drop_level": 72, "text": "Removes a random modifier and augments a Rare item with a new random modifier", "url": "https://poe2db.tw/us/Greater_Chaos_Orb"},
+  {"name": "Perfect Chaos Orb", "floor": 50, "drop_level": 79, "text": "Removes a random modifier and augments a Rare item with a new random modifier", "url": "https://poe2db.tw/us/Perfect_Chaos_Orb"},
+  {"name": "Orb of Annulment", "floor": null, "drop_level": 35, "text": "Removes a random modifier from an item", "url": "https://poe2db.tw/us/Orb_of_Annulment"},
+  {"name": "Fracturing Orb", "floor": null, "drop_level": 1, "text": "Fracture a random modifier on a rare item with at least 4 Fracturable modifiers, locking it in place.", "url": "https://poe2db.tw/us/Fracturing_Orb"},
+  {"name": "Omen of Sinistral Coronation", "floor": null, "drop_level": 1, "text": "While this item is active in your inventory your next Regal Orb will add only prefix modifiers", "url": "https://poe2db.tw/us/Omen_of_Sinistral_Coronation"},
+  {"name": "Omen of Dextral Coronation", "floor": null, "drop_level": 1, "text": "While this item is active in your inventory your next Regal Orb will add only suffix modifiers", "url": "https://poe2db.tw/us/Omen_of_Dextral_Coronation"},
+  {"name": "Omen of Sinistral Exaltation", "floor": null, "drop_level": 1, "text": "While this item is active in your inventory your next Exalted Orb will add only prefix modifiers", "url": "https://poe2db.tw/us/Omen_of_Sinistral_Exaltation"},
+  {"name": "Omen of Dextral Exaltation", "floor": null, "drop_level": 1, "text": "While this item is active in your inventory your next Exalted Orb will add only suffix modifiers", "url": "https://poe2db.tw/us/Omen_of_Dextral_Exaltation"},
+  {"name": "Omen of Sinistral Erasure", "floor": null, "drop_level": 80, "text": "While this item is active in your inventory your next Chaos Orb will remove only prefix modifiers", "url": "https://poe2db.tw/us/Omen_of_Sinistral_Erasure"},
+  {"name": "Omen of Dextral Erasure", "floor": null, "drop_level": 80, "text": "While this item is active in your inventory your next Chaos Orb will remove only suffix modifiers", "url": "https://poe2db.tw/us/Omen_of_Dextral_Erasure"},
+  {"name": "Omen of Sinistral Annulment", "floor": null, "drop_level": 80, "text": "While this item is active in your inventory your next Orb of Annulment will remove only prefix modifiers", "url": "https://poe2db.tw/us/Omen_of_Sinistral_Annulment"},
+  {"name": "Omen of Dextral Annulment", "floor": null, "drop_level": 80, "text": "While this item is active in your inventory your next Orb of Annulment will remove only suffix modifiers", "url": "https://poe2db.tw/us/Omen_of_Dextral_Annulment"},
+  {"name": "Omen of Sinistral Crystallisation", "floor": null, "drop_level": 75, "text": "While this item is active in your inventory your next Alloy, Perfect or Corrupted Essence will remove only prefix modifiers", "url": "https://poe2db.tw/us/Omen_of_Sinistral_Crystallisation"},
+  {"name": "Omen of Dextral Crystallisation", "floor": null, "drop_level": 75, "text": "While this item is active in your inventory your next Alloy, Perfect or Corrupted Essence will remove only suffix modifiers", "url": "https://poe2db.tw/us/Omen_of_Dextral_Crystallisation"},
+  {"name": "Omen of Whittling", "floor": null, "drop_level": 75, "text": "While this item is active in your inventory your next Chaos Orb will remove the lowest level modifier", "url": "https://poe2db.tw/us/Omen_of_Whittling"}
+ ]
+}

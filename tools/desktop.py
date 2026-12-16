@@ -37,6 +37,8 @@ ASSETS = {
     '/decisions.js': ('decisions.js', 'text/javascript; charset=utf-8'),
     '/step-view.js': ('step-view.js', 'text/javascript; charset=utf-8'),
     '/steps.js': ('steps.js', 'text/javascript; charset=utf-8'),
+    '/guide.js': ('guide.js', 'text/javascript; charset=utf-8'),
+    '/guide.css': ('guide.css', 'text/css; charset=utf-8'),
     '/retry.js': ('retry.js', 'text/javascript; charset=utf-8'),
     '/planner.js': ('planner.js', 'text/javascript; charset=utf-8'),
     '/planner.css': ('planner.css', 'text/css; charset=utf-8'),
@@ -452,8 +454,19 @@ def api_progression(c, payload):
         raise Refused(422, str(err))
 
 
+def api_guide(c, payload):
+    checked_snapshot()
+    from craft_guide import guide
+    if not isinstance(payload, dict):
+        raise Refused(422, 'Unexpected request fields.')
+    try:
+        return guide(c, payload)
+    except (ValueError, KeyError) as err:
+        raise Refused(422, str(err) if isinstance(err, ValueError) else 'Check the request fields.')
+
+
 GET_ROUTES = {'/api/catalog': api_catalog, '/api/status': api_status, '/api/options': api_options}
-POST_ROUTES = {'/api/retry': api_retry, '/api/discover': api_discover, '/api/observations': api_observations, '/api/plan': api_plan, '/api/reverse': api_reverse, '/api/progression': api_progression, '/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
+POST_ROUTES = {'/api/guide': api_guide, '/api/retry': api_retry, '/api/discover': api_discover, '/api/observations': api_observations, '/api/plan': api_plan, '/api/reverse': api_reverse, '/api/progression': api_progression, '/api/compare': api_compare, '/api/inspect': api_inspect, '/api/search': api_search}
 
 
 def run_api(function, payload=None):

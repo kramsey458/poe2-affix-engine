@@ -488,7 +488,8 @@ def _end_state(x, p):
                            'Treat it as part of the unknown corruption outcome or of the drop.')
         else:
             where = '' if x.kind == 'flask' else ' The text names flasks only. Check that it accepts a charm before relying on it.'
-            p.step(f'Quality {q}%: "{RULES["Glassblower\'s Bauble"]}" (Glassblower\'s Bauble, PoE2DB text).{where} '
+            bauble = "Glassblower's Bauble"      # Python 3.11 allows no backslash inside an f-string field.
+            p.step(f'Quality {q}%: "{RULES[bauble]}" ({bauble}, PoE2DB text).{where} '
                    'The amount per use is not pinned, so no count is listed. Do this before any corruption.',
                    link=url("Glassblower's Bauble"), grade=2)
     if not x.corrupted:

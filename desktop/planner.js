@@ -7,6 +7,7 @@ import { h, clear, link, notice, sideName, icon, popup, action } from './dom.js'
 import { chance, quantity, adaptivePanel, policyPanel, sideComparison, importedTarget, replaySteps, loopSummary, craftingLoop, magicPair } from './decisions.js';
 import { retryPanel, utilitySteps } from './retry.js';
 import { illustration, emblem } from './art.js';
+import { craftGuide } from './guide.js';
 
 const SIDE_LIMIT = 3;
 const MAX_TEXT = 24000;
@@ -490,7 +491,7 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
 
 export function mountPlanner(root, ctx) {
   const uid = 'pl' + (++mounts);
-  const state = { mode: 'design', catalog: null, slot: '', base: '', ilvl: 77, goals: [], stock: [], seen: new Set() };
+  const state = { view: 'guide', mode: 'design', catalog: null, slot: '', base: '', ilvl: 77, goals: [], stock: [], seen: new Set() };
 
   // ----- outputs, one per workflow so results survive switching -----
   const outs = {};
@@ -504,7 +505,7 @@ export function mountPlanner(root, ctx) {
   function emptyState(mode){
     const messages={
       reverse:['Recreate from a paste','Copy the full English item tooltip in game, or paste a Path of Building code.','Review matched prefixes and suffixes. If several tiers fit, compare them with the advanced tooltip.','Follow a possible crafting order and check which chances are still unknown.'],
-      replan:['Continue from your roll','Paste the current item, including its modifiers.','Check the base, level and targets shared with Design.','Replan to see what still fits and when to keep the item.'],
+      replan:['Continue from your roll','Paste the current item, including its modifiers.','Check the base, level and targets shared with Design.','Press Replan to get the best next click for that item.'],
       upgrade:['Check an Ice Shot upgrade','Paste the displayed damage and attack speed from your bow.','Set the highest item level you can obtain.','Compare possible upgrades and the materials for each one.']
     };
     const info=messages[mode];
@@ -517,6 +518,23 @@ export function mountPlanner(root, ctx) {
     const body = h('div', { class: 'pl-out-body' }, emptyState(m.id));
     outs[m.id] = { stale, body, has: false, seq: 0, box: h('div', { class: 'output pl-out', hidden: true }, stale, body) };
   }
+  // The guide answers "what next, whatever I roll". Fixed routes list hit-or-stop orders to compare.
+  const switches=['design','replan'].map(mode=>{
+    const bar=h('div',{class:'view-switch',role:'group','aria-label':'Kind of plan'},
+      [['guide','Craft guide'],['routes','Fixed routes']].map(([id,label])=>
+        h('button',{type:'button','data-view':id,'aria-pressed':String(state.view===id),onclick:()=>{
+          if(state.view===id)return;
+          const had=outs.replan.has;
+          state.view=id;
+          for(const b of switches.flatMap(x=>[...x.children]))b.setAttribute('aria-pressed',String(b.dataset.view===id));
+          planStock.hidden=id==='guide';
+          touch('design','replan');
+          if(state.mode==='design')updateDesign();
+          else if(had)runPlan('replan');
+        }},label)));
+    outs[mode].box.prepend(bar);
+    return bar;
+  });
   const touch = (...modes) => { for (const m of modes) { const o=outs[m];o.seq++;o.stale.hidden=!o.has;if(!o.has)clear(o.body).append(emptyState(m)); } if(state.mode!=='design')root.querySelectorAll('button[type=submit]').forEach(b=>b.disabled=false); };
 
   async function run(mode, btn, busy, title, call) {
@@ -748,7 +766,7 @@ export function mountPlanner(root, ctx) {
   }
   const lockedGoals=()=>state.goals.filter(g=>g.locked);
   function lockBar(){
-    if(state.mode!=='design')return null;
+    if(state.mode!=='design')return '';
     const n=lockedGoals().length;
     if(!n)return h('p',{class:'own-help'},icon('unlock'),'Already have some of these? Lock each one to start there.');
     const rarity=h('select',{'aria-label':'Rarity of my starting item',onchange:e=>{
@@ -861,12 +879,24 @@ export function mountPlanner(root, ctx) {
         ['Three target suffixes', ['12% increased Attack Speed','27% increased Critical Hit Chance for Attacks']],
       ].map(([label, lines]) => h('button', {type:'button', onclick:() => loadQuiver(lines)}, label)))),
     h('p', { class: 'fine' }, 'This uses the same target as Design an item. Check that the base and item level match. Loading a scenario replaces both the target and pasted item.'));
-  const planStock = h('div', { class: 'pl-stock-slot' });
+  const planStock = h('div', { class: 'pl-stock-slot', hidden: true });   // The guide has its own stash check.
 
   function runPlan(mode,reading) {
     const problem = mode === 'replan' && !currentText.value.trim() ? 'Paste the current item or load the example before replanning.' : checkObjective();
     clear(planNote);
     if (problem) { planNote.append(notice(problem, 'block')); return; }
+    if(state.view==='guide'){
+      const out=outs[mode], seq=++out.seq, locked=mode==='design'?lockedGoals().filter(g=>!g.optional):[];
+      out.has=true;out.stale.hidden=true;
+      clear(out.body).append(craftGuide({api:ctx.api,alive:()=>seq===out.seq,
+        notes:state.goals.some(g=>g.roll_min)?['The guide counts any roll of an accepted tier. Your minimum rolls are not part of its odds.']:[],
+        payload:{slot:state.slot,base:state.base,ilvl:state.ilvl,
+          goals:state.goals.map(g=>({family:g.family,level:g.level,optional:!!g.optional})),
+          ...(mode==='replan'?{text:currentText.value.trim()}:
+            locked.length?{item:{rarity:state.rarity||'magic',targets:Object.fromEntries(locked.map(g=>[g.family,'have']))}}:{})}}));
+      if(mode==='replan'&&window.innerWidth<=820)out.box.scrollIntoView({block:'start'});
+      return;
+    }
     const payload = {
       slot: state.slot, base: state.base, ilvl: state.ilvl, reading,
       goals: state.goals.map((g) => ({ family: g.family, level: g.level, optional: !!g.optional, roll_min:g.roll_min })),

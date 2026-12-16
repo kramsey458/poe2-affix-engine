@@ -2,6 +2,8 @@
 
 This is an offline research prototype for Conquerors 1.0.0b. A route is a way to pursue matching tiers. Starting rarity, base availability, specific values within a tier, quality, sockets and corruption can matter independently. Recheck the item after each change.
 
+This page covers **Fixed routes** and reconstruction. The [craft guide](CraftGuide.md) uses a separate model that also plans repairs, fracturing and starting over.
+
 ## What each number answers
 
 **Design** starts from an acquired magic or rare item. Exclude occupied modifier families, check item level, apply side and base restrictions, then sum the weights of every remaining acceptable tier on that side. Divide by all eligible weights on that side. After each hit, rebuild the pool. The ordinary loop counts any acceptable order along the chosen side schedule. The chance of reaching a step determines its expected material spend. The clean path stops on the first miss.
