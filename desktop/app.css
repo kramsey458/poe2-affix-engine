@@ -4,6 +4,7 @@
  --text:#eef3f9;--muted:#a0afc2;--ice:#8cc8ff;--ice-strong:#bbddff;
  --ice-dim:#1b334b;--warn:#f3c37c;--warn-dim:#322a20;--block:#ffaaa1;--block-dim:#40242a;
  --mint:#64e5c5;--mint-dim:#153531;--violet:#c3abff;--ink:#0a2120;
+ --rarity-normal:#e3e8ef;--rarity-magic:#7aa2ff;--rarity-rare:#f0c869;--rarity-unique:#e58a4e;--rarity-corrupted:#ff6f66;
  --mono:"Cascadia Mono",Consolas,monospace;--sans:Inter,"Segoe UI",sans-serif;
  --pad:clamp(18px,1.44vw,27px);--gap:clamp(16px,1.25vw,24px);
  --edge:clamp(20px,2.7vw,72px);--width:1920px;color-scheme:dark;
@@ -89,11 +90,18 @@ body:has(dialog[open]){overflow:hidden}
 .empty .ico{color:var(--mint);width:32px;height:32px;margin-bottom:12px}
 .chip{display:inline-flex;align-items:center;font-size:13px;color:var(--text);padding:3px 8px;background:var(--raised);border-radius:5px}
 .chip-warn{color:var(--warn);background:var(--warn-dim)}.chip-block{color:var(--block);background:var(--block-dim)}
-.chip-ice{color:var(--ice);background:var(--ice-dim)}.chip-quiet{color:var(--muted)}
+.chip-ice{color:var(--ice);background:var(--ice-dim)}.chip-violet{color:var(--violet);background:#2b2647}.chip-quiet{color:var(--muted)}
 .chips{display:flex;gap:5px;flex-wrap:wrap}
+/* Item rarity in the game's colours. The only solid pills in the app, so they read at a glance. */
+.rarity{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:6px;background:var(--raised);color:var(--text);font:740 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.rarity-normal{background:var(--rarity-normal);color:#10161f}
+.rarity-magic{background:var(--rarity-magic);color:#08122e}
+.rarity-rare{background:var(--rarity-rare);color:#231803}
+.rarity-unique{background:var(--rarity-unique);color:#241003}
+.rarity-corrupted{background:var(--rarity-corrupted);color:#2b0705}
 .card > * + * { margin-top: 12px; }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.bow-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:18px; margin:18px 0; }
+.bow-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:18px; margin:0 0 18px; }
 .bow-pair textarea { min-height:195px; }
 .split { display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .input { position: sticky; top: 16px; }
@@ -140,20 +148,26 @@ textarea:focus-visible, input:focus-visible, select:focus-visible { outline-offs
 .family { display: block; color: var(--muted); font: 12px/1.4 var(--mono); }
 .group th { padding-top: 14px; border-top: 1px solid var(--line-strong); }
 .group th > * { margin-right: 9px; vertical-align: middle; }
+.group th .chips { display: inline-flex; }
 .family-name { color: var(--ice-strong); font: 600 13.5px/1.4 var(--mono); }
 .src { font-size: 13px; white-space: normal; }
 
 
 input[type=checkbox],input[type=radio]{accent-color:var(--mint);width:17px;height:17px;flex:none}
-.blockers{padding:0;list-style:none}.blocker{margin:8px 0}.blocker .tag{color:var(--warn);margin-right:12px}
+.blockers{margin:0;padding:0;list-style:none}.blocker{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 10px;margin:8px 0}.blocker .tag{color:var(--warn);font-size:13.5px;font-weight:620}
 .filter-row,.actions{display:flex;gap:12px;flex-wrap:wrap}
 .filter-row{align-items:flex-end}
 .filter-row>.field{flex:1 1 135px;min-width:0}
 .filter-row>.field:first-child{flex-basis:185px}
 .filter-row>.field.grow{flex:2 1 235px}
+.filter-row>.field>:is(select,input){min-height:41px}
 .card+.output{margin-top:16px}
+.split>.output{margin-top:0}
+.results{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:14px;margin:14px 0}
-.fact{display:grid;gap:4px;overflow-wrap:anywhere}
+.fact{display:grid;gap:2px;align-content:start;overflow-wrap:anywhere}
+.fact dt{color:var(--muted);font-size:13px;font-weight:560}
+.fact dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .blocker-block .tag{color:var(--block)}
 .grid .num{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:1150px){.split{grid-template-columns:minmax(0,1fr)}.input{position:static}}

@@ -11,6 +11,9 @@
 .guide-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,34%);gap:var(--gap);align-items:start}
 .guide-main,.guide-side{display:grid;gap:var(--gap);min-width:0}
 .next-click{border-color:#357369}
+.click-state{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.click-state .item-state,.glance .item-state,.tracker .item-state{min-height:0}
+.click-state .eyebrow{letter-spacing:.1em}
 .next-click h2:focus{outline:none}
 .guide-undo{display:flex;gap:6px}
 .craft-guide .facts-list{margin:10px 0 0;padding-left:18px;color:#bdccde;font-size:14px;line-height:1.55}
@@ -42,13 +45,17 @@
 .glance li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;position:relative;padding-bottom:16px}
 .glance li:last-child{padding-bottom:0}
 .glance li:not(:last-child):before{content:"";position:absolute;left:14px;top:30px;bottom:2px;width:1px;background:var(--line-strong)}
-.glance h3{font-size:15px;padding-top:2px}
+.glance .item-state{margin:3px 0 6px}
+.glance h3{font-size:15px}
 .craft-guide .glance-click{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:14px;color:#d3deeb;margin-top:3px}
 .glance-click span{display:inline-flex;gap:6px;align-items:center}
 .glance .currency{width:20px;height:20px}
 .craft-guide .glance .fine{font-size:13px;margin-top:3px}
 .tracker>*+*{margin-top:10px}
-.tracker .row select{width:auto;min-width:105px}
+.tracker .row select{width:auto;min-width:105px;font-weight:600}
+.tracker[data-rarity=normal] .row select{border-color:#8f99a8}
+.tracker[data-rarity=magic] .row select{border-color:var(--rarity-magic);color:#b9ccff}
+.tracker[data-rarity=rare] .row select{border-color:var(--rarity-rare);color:var(--rarity-rare)}
 .tracker select,.tracker input{font-size:13.5px;padding:7px 8px}
 .track{display:grid;grid-template-columns:minmax(0,1fr) 122px;gap:10px;align-items:center;font-weight:500;color:var(--text);padding-left:10px;border-left:2px solid var(--tint)}
 .track>*+*,.other-lines label>*{margin-top:0!important}

@@ -28,7 +28,7 @@ export function renderSearch(data) {
     const first = rows[0];
     body.push(h('tr', { class: 'group' }, h('th', { colspan: 3, scope: 'colgroup' },
       h('span', { class: 'family-name' }, first.family),
-      chip(sideName(first.side), 'quiet'),
+      chip(sideName(first.side), first.side === 'P' ? 'ice' : first.side === 'S' ? 'violet' : 'quiet'),
       chips(first.tags, 'tag'),
       link(first.url, 'PoE2DB'))));
     for (const row of rows) {
@@ -40,7 +40,7 @@ export function renderSearch(data) {
   }
   return h('section', { class: 'card' }, head,
     h('div', { class: 'scroll' }, h('table', { class: 'grid' },
-      h('thead', null, h('tr', null, ['What it gives', 'Tier name', 'Item level needed'].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', null, h('tr', null, ['What it gives', 'Tier name', 'Item level needed'].map((t, i) => h('th', { scope: 'col', class: i === 2 ? 'num' : null }, t)))),
       h('tbody', null, body))),
     about);
 }

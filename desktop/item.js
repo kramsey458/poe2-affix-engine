@@ -1,5 +1,5 @@
 // Item reader panel. Shows what item_reader.inspect found, with nothing added.
-import { h, clear, link, chip, chips, notice, sideName, tableName } from './dom.js';
+import { h, clear, link, chip, chips, notice, rarityPill, sideName, tableName } from './dom.js';
 
 const KIND = {
   candidate: ['Possible match', 'ice'],
@@ -32,7 +32,7 @@ function summary(data) {
   return h('section', { class: 'card' },
     h('div', { class: 'card-head' },
       h('h3', null, b.name),
-      chip(item.rarity, 'quiet'),
+      rarityPill(item.rarity),
       ordinary ? null : chip(`base: ${b.status || 'unaudited'}`, 'warn'),
       item.flags.map((f) => chip(f, 'warn'))),
     h('dl', { class: 'facts' },

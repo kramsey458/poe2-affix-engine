@@ -1,7 +1,7 @@
 // The visible route uses the same targets and branch IDs as the detailed model.
-import {action, h, icon, notice, sideName} from './dom.js';
+import {action, h, icon, notice, rarityPill, sideName} from './dom.js';
 import {chance, magicPair} from './decisions.js';
-import {currencyLine, odds, rule, step, targetLine, statText} from './step-view.js';
+import {currencyLine, itemLine, itemState, odds, rarityAfter, rarityNamed, rule, step, stageFoot, targetLine, statText} from './step-view.js';
 import {illustration} from './art.js';
 
 export function affixGroup(side,rows,limit){
@@ -63,7 +63,7 @@ function tierSetting(m,row,change,number){
     settings(row).filter(opt=>!essence||opt.tier!==row.original||row.selected===row.original).map(opt=>
       h('option',{value:String(opt.tier),title:tierChoice(opt),selected:row.selected===opt.tier},
         (essence?'T'+opt.tier+' fixed':'T'+opt.tier+' or better')+(number?' · '+opt.name:'')))),key);
-  return number?h('label',{class:'aim-tier'},icon('target'),'Aim for',select):select;
+  return number?h('label',{class:'aim-tier field'},h('span',null,icon('target'),'Aim for'),select):select;
 }
 
 export function tierSuggestion(r,change){
@@ -87,7 +87,7 @@ export function matchedItem(data,r,edit,change){
   const result=h('div',{class:'matched flow'});
   if(item){
     result.append(h('div',{class:'base-hero'},illustration(item.slot),
-      h('div',{class:'hero-copy'},h('div',{class:'eyebrow'},item.rarity+' item'),
+      h('div',{class:'hero-copy'},h('div',{class:'eyebrow'},rarityPill(item.rarity),'Pasted item'),
         h('h2',null,item.base),h('p',null,item.slot.replaceAll('_',' '),h('span',{class:'dot'},'·'),'Item level '+item.level),
         action('Edit paste','edit',edit,'glass'))));
   }
@@ -165,26 +165,78 @@ const sideWord=side=>sideName(side).toLowerCase();
 const sourceTarget=m=>targetLine(m,{source:true,minimum:m.minimum&&m.pool!=='essence'});
 const ordinaryTarget=m=>sourceTarget({...m,tags:m.tags?.filter(tag=>tag!=='fractured')});
 const startOdds=()=>odds(null,'Acquisition odds');
+const recordedHit=()=>h('div',{class:'step-odds certain'},h('b',null,icon('check'),'Recorded'),h('span',null,'Your hit'));
 
-function opening(r){
+// ----- Item state per step -----
+// A step shows [before, after]: the rarity and the prefix and suffix counts around one click.
+// A count stays empty where the route does not fix it. Nothing here is rolled or estimated.
+const SIDE={P:'P',S:'S',prefix:'P',suffix:'S'};
+const NORMAL={rarity:'normal',P:0,S:0};
+const counted=s=>s.P!=null&&s.S!=null;
+const counts=c=>c?{P:c.prefix??c.P,S:c.suffix??c.S}:{P:null,S:null};
+function gain(was,side,rarity=was.rarity){
+  const key=SIDE[side];
+  if(counted(was)&&key)return {...was,rarity,[key]:was[key]+1};
+  const mods=counted(was)?was.P+was.S+1:was.mods!=null?was.mods+1:null;
+  return {rarity,corrupted:was.corrupted,P:null,S:null,mods};
+}
+// The rarity a route starts from. Its start line names it. If not, the first orb that needs one does.
+const NEEDS={transmute:'normal',augment:'magic',regal:'magic',reserved_regal:'magic',essence:'magic',
+  exalt:'rare',exchange:'rare',fracture:'rare',well:'rare',bloodmark:'rare',upgrade_mark:'rare'};
+function startRarity(r){
+  return r.start_info?.rarity?.toLowerCase()||rarityNamed(r.start)||NEEDS[r.actions?.find(a=>NEEDS[a.kind])?.kind]||null;
+}
+function sourceStates(r){
+  const rarity=startRarity(r);
+  if(!rarity)return [];
+  const info=r.start_info;
+  let now={rarity,P:null,S:null};
+  if(info){
+    now.P=now.S=0;
+    for(const side of [...info.targets.map(m=>m.side),info.disposable])if(SIDE[side])now[SIDE[side]]++;
+  }
+  const out=[[now,now]];
+  r.steps.forEach((_,i)=>{
+    const a=r.actions?.find(x=>x.step===i+1);
+    const was=now;
+    const side=a?.targets?.[0]?.side;
+    switch(a?.kind){
+      case 'transmute':now=a.targets.length===1?gain(NORMAL,side,'magic'):{rarity:'magic',mods:1};break;
+      case 'augment':now=new Set(a.targets.map(m=>m.side)).size===2?{rarity:'magic',P:1,S:1}:gain(was,side,'magic');break;
+      case 'regal':case 'reserved_regal':case 'essence':now=gain(was,side,'rare');break;
+      case 'exalt':case 'well':now=gain(was,side);break;
+      case 'corrupt':now={...was,corrupted:true};break;
+      case 'replace_all':now={rarity:was.rarity,corrupted:true};break;
+    }
+    // The route's own count wins over the walk.
+    const told=/(\d+) prefix(?:es)? and (\d+) suffix/.exec(a?.after||'');
+    if(told&&now!==was)now={...now,P:Number(told[1]),S:Number(told[2]),mods:null};
+    out.push([was,now]);
+  });
+  return out;
+}
+
+function opening(r,state){
   const {outline:o,loop}=r;
   const label=o.rarity+' '+o.base+(o.ilvl?' · item level '+o.ilvl:'');
   const goals=loop?.start||o.starting_targets||[];
   if(o.owned){
-    return step(1,title('Keep your '+label),null,
-      h('ul',{class:'kept-stats'},o.start.map(line=>h('li',null,line))),
-      goals.length?h('details',{class:'basis'},h('summary',null,'Target tiers already covered'),
-        lines(goals.map(m=>required(m,r)))):null);
+    return step(1,title('Keep your '+label),null,{state:[state],
+      lead:h('ul',{class:'kept-stats'},o.start.map(line=>h('li',null,line))),
+      more:goals.length?h('details',{class:'basis'},h('summary',null,'Target tiers already covered'),
+        lines(goals.map(m=>required(m,r)))):null});
   }
-  const suffix=goals.length>1?' with both modifiers together.':goals.length===1?' with this modifier.':'.';
-  return step(1,lines(goals.length?goals.map(m=>required(m,r)):o.start.map(title)),startOdds(),
-    rule('Find',label[0].toUpperCase()+label.slice(1)+suffix,'hit'),
-    loop?.setup?h('details',{class:'basis'},
-      h('summary',null,(loop.setup.single?'Roll this tier from normal · ':'Roll both tiers from normal · ')+chance(loop.setup.chance)),
-      currencyLine(loop.setup.single?['Orb of Transmutation']:['Orb of Transmutation','Orb of Augmentation']),
-      hint(loop.setup.single?
-        'Transmute a fresh normal base (side-conditional chance: '+chance(loop.setup.given_side)+'). Keep this modifier and move to Step 2.':
-        'Separate cost per fresh base. This model spends both orbs each attempt. Keep only the pair.')):null);
+  const note=goals.length>1?'with both modifiers together':goals.length===1?'with this modifier':null;
+  const setup=loop?.setup;
+  return step(1,lines(goals.length?goals.map(m=>required(m,r)):o.start.map(title)),startOdds(),{state:[state],
+    act:itemLine('Find',label[0].toUpperCase()+label.slice(1),note),
+    more:setup?h('details',{class:'basis opening-roll'},
+      h('summary',null,h('span',null,(setup.single?'Roll this tier from normal · ':'Roll both tiers from normal · ')+chance(setup.chance)),
+        itemState(NORMAL,{...state,rarity:'magic'})),
+      currencyLine(setup.single?['Orb of Transmutation']:['Orb of Transmutation','Orb of Augmentation']),
+      hint(setup.single?
+        'Transmute a fresh normal base (side-conditional chance: '+chance(setup.given_side)+'). Keep this modifier and move to Step 2.':
+        'Separate cost per fresh base. This model spends both orbs each attempt. Keep only the pair.')):null});
 }
 
 function focusRoll(rolls,target){
@@ -208,13 +260,13 @@ function pickHit(target,r,node,choose){
   return pick;
 }
 
+// One compact risk row: what goes wrong, how often when known, and what survives.
 function brickRisk(risk){
   if(!risk)return null;
-  const label=risk.brick?chance(risk.brick):null;
-  return h('div',{class:'brick-risk'},
-    h('div',{class:'row'},h('strong',null,icon('caution'),risk.head||'Bricks this path'),label?h('b',null,label):null),
-    h('p',null,risk.text),
-    risk.replan?.hi>0?h('p',{class:'spare-odds'},'Spare slot · '+chance(risk.replan)+' for an unrelated roll that still leaves room. Replan.'):null);
+  return h('div',{class:'condition risk'},icon('caution'),h('b',null,'Risk'),
+    h('span',null,h('strong',null,risk.head||'Bricks this path'),
+      risk.brick?h('em',{class:'risk-odds'},chance(risk.brick)):null,' ',risk.text,
+      risk.replan?.hi>0?h('small',{class:'spare-odds'},'Spare slot · '+chance(risk.replan)+' for an unrelated roll that still leaves room. Replan.'):null));
 }
 const addRisk=n=>brickRisk({...n,text:'A weak tier blocks its family. A wrong stat in a required slot leaves too little room. Existing affixes stay on the item.'});
 const sourceRisk=(a,e)=>{
@@ -240,16 +292,41 @@ const sourceRisk=(a,e)=>{
 
 export function designSteps(r,replan,progress,update){
   const {outline:o,loop}=r;
-  const road=h('div',{class:'road'},opening(r));
   const augBeforeEssence=Boolean(o.via&&(o.augment_side||loop?.opening?.after_augment));
   const essenceTarget=o.opening_target||loop?.opening?.target;
   const essenceFloor=r.minimums?.[loop?.opening?.target?.family];
-  const makeEssence=(stepNum,firstText,...extra)=>step(stepNum,
-    essenceTarget?targetLine(essenceTarget,{floor:essenceFloor}):title(o.added),odds('Guaranteed'),
-    before(firstText),currencyLine([o.via]),
-    hit('Keep the starting lines. Check the new rare item.'),
-    rule('Risk','Uses the crafted slot. A low value can miss an exact roll goal.','miss'),...extra);
-  const rollCard=(stepNum,node,choose)=>{
+  const root=loop?.root!=null?loop.nodes[loop.root]:null;
+
+  // The start counts come from the first roll, or from the Essence result less its own line.
+  let held=counts(null);
+  if(root&&(!o.via||augBeforeEssence))held=counts(root.before);
+  else if(o.via&&loop?.opening?.after&&!loop.opening.after_augment){
+    held=counts(loop.opening.after);
+    if(SIDE[essenceTarget?.side]&&o.rarity!=='rare')held[SIDE[essenceTarget.side]]--;
+  }
+  const start={rarity:o.rarity,...held};
+  // Lesser to Greater Essences turn a magic item rare and add their line.
+  const essenceAfter=was=>{
+    const rarity=rarityAfter(was.rarity,[o.via]);
+    return rarity===was.rarity?was:gain(was,essenceTarget?.side,rarity);
+  };
+  // The item after one roll: the recorded side when there is one, else the only side it can land on.
+  const rolled=(node,rarity,target)=>{
+    const now=rarityAfter(rarity,node.materials);
+    const side=target?node.sides.find(s=>s.targets.includes(target))||node.sides.find(s=>SIDE[s.side]===SIDE[target.side]):
+      node.sides.length===1?node.sides[0]:null;
+    return side?.after?{rarity:now,...counts(side.after)}:gain({rarity,...counts(node.before)},null,now);
+  };
+
+  const road=h('div',{class:'road'},opening(r,start));
+  const makeEssence=(stepNum,firstText,was,foot)=>step(stepNum,
+    essenceTarget?targetLine(essenceTarget,{floor:essenceFloor}):title(o.added),odds('Guaranteed'),{
+      state:[was,essenceAfter(was)],
+      act:[before(firstText),currencyLine([o.via])],
+      result:[hit('Keep the starting lines. Check the new rare item.'),
+        rule('Risk','Uses the crafted slot. A low value can miss an exact roll goal.','risk')],
+      foot});
+  const rollCard=(stepNum,node,choose,rarity)=>{
     const targets=node.sides.flatMap(s=>s.targets);
     const split=node.sides.length>1;
     const multi=targets.length>1;
@@ -261,16 +338,23 @@ export function designSteps(r,replan,progress,update){
     const basis=multi?'Any target':null;
     const rate=chance(node.hit);
     const meaning=basis?(rate.startsWith('≤')?'Any hit · bound':rate==='Odds unknown'?'Any hit chance':'Any hit · model'):null;
-    return step(stepNum,group,odds(rate,meaning),picks,
-      split?hint('Either side can roll. Each row shows the chance given that side.'):null,
-      currencyLine([...node.materials].reverse()),
-      hit((single?'Check the tier and values.':'Select the modifier you rolled to lock it.')+(left>1?' '+(left-1)+' more '+(left===2?'hit':'hits')+' needed.':'')),
-      addRisk(node),
-      next.length?h('div',{class:'later'},hint('Still needed on a later roll'),lines(next.map(t=>required(t,r)))):null,
-      h('div',{class:'branch-actions'},single?action('Lock this hit','lock',()=>choose(targets[0]),'roll-choice confirm-hit'):null,goAgain(replan)));
+    return step(stepNum,group,odds(rate,meaning),{
+      state:[{rarity,...counts(node.before)},rolled(node,rarity)],
+      lead:[picks,split?hint('Either side can roll. Each row shows the chance given that side.'):null],
+      act:currencyLine([...node.materials].reverse()),
+      result:[hit((single?'Check the tier and values.':'Select the modifier you rolled to lock it.')+(left>1?' '+(left-1)+' more '+(left===2?'hit':'hits')+' needed.':'')),
+        addRisk(node)],
+      more:next.length?h('div',{class:'later'},hint('Still needed on a later roll'),lines(next.map(t=>required(t,r)))):null,
+      foot:[single?action('Lock this hit','lock',()=>choose(targets[0]),'confirm-hit'):null,goAgain(replan)]});
   };
+  // A hit the player has recorded. It can be changed, never rerolled here.
+  const hitCard=(stepNum,{node,target},rarity,undo,note)=>step(stepNum,required(target,r),recordedHit(),{
+    state:[{rarity,...counts(node.before)},rolled(node,rarity,target)],
+    act:currencyLine([...node.materials].reverse()),
+    result:hit(note),
+    foot:action('Change hit','rotate',undo,'subtle')});
 
-  if(augBeforeEssence&&loop?.root!=null){
+  if(augBeforeEssence&&root){
     const rolls=h('div',{class:'rolls'});
     const path=progress.path;
     const withEssence=node=>{
@@ -292,15 +376,15 @@ export function designSteps(r,replan,progress,update){
       const items=[];
       let focusTarget=null;
       if(!path.length){
-        const augCard=rollCard(2,node,target=>{path.push({node,target});progress.opened=false;draw(target.next,true);});
-        const preview=makeEssence(3,'Only apply after Step 2 hits. Check that the crafted slot is free.');
+        const augCard=rollCard(2,node,target=>{path.push({node,target});progress.opened=false;draw(target.next,true);},start.rarity);
+        const preview=makeEssence(3,'Only apply after Step 2 hits. Check that the crafted slot is free.',rolled(node,start.rarity));
         items.push(augCard,preview);
         focusTarget=augCard;
       }else{
         const first=path[0];
-        items.push(step(2,required(first.target,r),
-          action('Change hit','rotate',()=>{path.length=0;progress.opened=false;draw(loop.root,true);},'subtle'),
-          currencyLine([...first.node.materials].reverse()),hit('Recorded. Apply the Essence next.')));
+        items.push(hitCard(2,first,start.rarity,()=>{path.length=0;progress.opened=false;draw(loop.root,true);},
+          'Recorded. Apply the Essence next.'));
+        let now=rolled(first.node,start.rarity,first.target);
 
         const hasLater=first.target.next!=null;
         const canUndoLater=path.length>1;
@@ -313,26 +397,26 @@ export function designSteps(r,replan,progress,update){
           }
           rolls.querySelector('.lock-step')?.focus({preventScroll:true});
         },'subtle lock-step');
-        const via=makeEssence(3,'Check that the crafted slot is free.',lockBtn);
+        const via=makeEssence(3,'Check that the crafted slot is free.',now,lockBtn);
         via.classList.toggle('locked-step',progress.opened);
         items.push(via);
+        now=essenceAfter(now);
 
         for(let i=1;i<path.length;i++){
           const entry=path[i];
-          items.push(step(3+i,required(entry.target,r),
-            action('Change hit','rotate',()=>{path.length=i;draw(entry.node.id,true);},'subtle'),
-            currencyLine([...entry.node.materials].reverse()),hit('Recorded. Check the next roll.')));
+          items.push(hitCard(3+i,entry,now.rarity,()=>{path.length=i;draw(entry.node.id,true);},'Recorded. Check the next roll.'));
+          now=rolled(entry.node,now.rarity,entry.target);
         }
 
         if(id!=null){
-          const nextCard=rollCard(3+path.length,node,target=>{progress.opened=true;path.push({node,target});draw(target.next,true);});
+          const nextCard=rollCard(3+path.length,node,target=>{progress.opened=true;path.push({node,target});draw(target.next,true);},now.rarity);
           items.push(nextCard);
           focusTarget=nextCard;
         }else if(progress.opened){
-          const doneCard=step(3+path.length,title('All target tiers reached'),null,
-            keep('Check exact values before you stop.'),goAgain(replan));
-          items.push(doneCard);
-          focusTarget=doneCard;
+          const done=step(3+path.length,title('All target tiers reached'),null,{state:[now],
+            result:keep('Check exact values before you stop.'),foot:goAgain(replan)});
+          items.push(done);
+          focusTarget=done;
         }else{
           focusTarget=via;
         }
@@ -345,15 +429,19 @@ export function designSteps(r,replan,progress,update){
     return road;
   }
 
+  // Past this point the Essence, when there is one, comes first. Unmodelled rolls keep the rarity only.
+  const loose={rarity:start.rarity};
   let number=2;
   if(augBeforeEssence&&o.random.length){
-    road.append(step(number++,lines(o.random.map(title)),odds(null),hint(o.order.join(' → ')),
-      miss('Stop and check the result.'),goAgain(replan)));
-    road.append(makeEssence(number++,'Only apply after Step 2 hits. Check that the crafted slot is free.'));
+    road.append(step(number++,lines(o.random.map(title)),odds(null),{state:[loose],
+      lead:hint(o.order.join(' → ')),result:miss('Stop and check the result.'),foot:goAgain(replan)}));
+    road.append(makeEssence(number++,'Only apply after Step 2 hits. Check that the crafted slot is free.',loose));
     return road;
   }
+  let made=start;
   if(o.via){
-    road.append(makeEssence(number++,'Check that the crafted slot is free.'));
+    road.append(makeEssence(number++,'Check that the crafted slot is free.',start));
+    made=essenceAfter(start);
   }
   if(!o.random.length){
     if(o.via){
@@ -364,14 +452,15 @@ export function designSteps(r,replan,progress,update){
         lock.replaceChildren(icon(progress.opened?'rotate':'lock'),progress.opened?'Undo hit':'Lock Essence hit');
         update(progress.opened?{step:1,bill:{},finish:{lo:1,hi:1}}:null);
       }
-      via.append(lock);refresh();
+      stageFoot(via,lock);refresh();
     }
-    if(!o.via)road.append(step(number,title('Target reached'),null,keep('Check exact values. No additions needed.')));
+    if(!o.via)road.append(step(number,title('Target reached'),null,{state:[start],
+      result:keep('Check exact values. No additions needed.')}));
     return road;
   }
-  if(loop?.root==null){
-    road.append(step(number,lines(o.random.map(title)),odds(null),hint(o.order.join(' → ')),
-      miss('Stop and check the result.'),goAgain(replan)));
+  if(!root){
+    road.append(step(number,lines(o.random.map(title)),odds(null),{state:[{rarity:made.rarity}],
+      lead:hint(o.order.join(' → ')),result:miss('Stop and check the result.'),foot:goAgain(replan)}));
     return road;
   }
   const rolls=h('div',{class:'rolls'});
@@ -381,7 +470,7 @@ export function designSteps(r,replan,progress,update){
     if(o.via){
       via.querySelector('.lock-step')?.remove();
       via.classList.toggle('locked-step',progress.opened);
-      via.append(action(progress.opened?'Undo Essence and later hits':'Lock Essence hit',progress.opened?'rotate':'lock',()=>{
+      stageFoot(via,action(progress.opened?'Undo Essence and later hits':'Lock Essence hit',progress.opened?'rotate':'lock',()=>{
         path.length=0;progress.opened=!progress.opened;draw(loop.root);
         via.querySelector('.lock-step').focus({preventScroll:true});
       },'subtle lock-step'));
@@ -390,16 +479,19 @@ export function designSteps(r,replan,progress,update){
     const locked=path.length||progress.opened;
     update(locked?{...(node||{bill:{},finish:{lo:1,hi:1}}),step:path.length+(progress.opened?1:0),tierOnly:loop.tier_only}:null);
 
-    const history=path.map(({node,target},i)=>step(number+i,required(target,r),
-      action('Change hit','rotate',()=>{path.length=i;draw(node.id,true);},'subtle'),
-      currencyLine([...node.materials].reverse()),hit('Recorded. Check the next roll.')));
+    let now=made;
+    const history=path.map((entry,i)=>{
+      const card=hitCard(number+i,entry,now.rarity,()=>{path.length=i;draw(entry.node.id,true);},'Recorded. Check the next roll.');
+      now=rolled(entry.node,now.rarity,entry.target);
+      return card;
+    });
     rolls.replaceChildren(...history);
     if(id==null){
-      rolls.append(step(number+path.length,title('All target tiers reached'),null,
-        keep('Check exact values before you stop.'),goAgain(replan)));
+      rolls.append(step(number+path.length,title('All target tiers reached'),null,{state:[now],
+        result:keep('Check exact values before you stop.'),foot:goAgain(replan)}));
     }else{
       const choose=target=>{if(o.via)progress.opened=true;path.push({node,target});draw(target.next,true);};
-      rolls.append(rollCard(number+path.length,node,choose));
+      rolls.append(rollCard(number+path.length,node,choose,now.rarity));
     }
     if(move)focusRoll(rolls);
   }
@@ -408,67 +500,77 @@ export function designSteps(r,replan,progress,update){
   return road;
 }
 
+// The target line for the title and, when its tier can move, the control for the footer.
 function aimedTarget(r,mod,number,display,change){
   const target=display(mod);
   const row=r.flex?.rows.find(x=>x.index===mod.index);
   if(!row){
     if(mod.tags?.includes('crafted'))target.querySelector('.target-meta').append(
       h('span',{class:'fixed-aim'},icon('target'),'Fixed source'));
-    return target;
+    return [target,null];
   }
   const control=tierSetting(r.source_mods[row.index],row,change,number);
   if(!row.options.length){
     target.querySelector('.target-meta').append(control);
-    return target;
+    return [target,null];
   }
-  return h('div',{class:'aimed-target'},target,control);
+  return [target,control];
 }
 
-function sourceStart(r,change){
+function sourceStart(r,change,state){
   const info=r.start_info;
-  if(!info)return step(1,title(r.start),null);
+  if(!info)return step(1,title(r.start),null,{state});
   const {rarity,base,level,targets,disposable}=info;
   const label=rarity+' '+base+' · item level '+level;
   const checks=disposable?'Exactly one disposable '+sideWord(disposable)+' outside all target families. No prior craft.':
     targets.length>1?'Find these modifiers together.':null;
-  return step(1,targets.length?lines(targets.map(m=>aimedTarget(r,m,1,info.anchor?sourceTarget:ordinaryTarget,change))):title(label),r.opening?odds(chance(r.opening.chance),'From normal'):startOdds(),
-    r.opening?h('details',{class:'basis'},h('summary',null,'Roll this start from a normal base'),
-      currencyLine(['Orb of Transmutation']),
-      rule('Keep',targets.length+(disposable?1:0)===2?'Either required affix. Otherwise restart.':'Only this affix. Otherwise restart.','hit'),
-      ...Object.entries(r.opening.sides).map(([s,p])=>hint(sideWord(s)+' hit given that side · '+chance(p))),
-      Object.keys(r.opening.sides).length===2?h('div',null,currencyLine(['Orb of Augmentation']),
-        rule('Next','Roll the missing side. Restart on a miss.')):null,
-      hint('A fresh normal base is required after a miss. Include this opening in the retry budget.')):null,
-    r.title.startsWith('Possible base')?hint(r.title):null,
-    info.conversion?hint('At the Runeforging bench, convert '+info.conversion.base+' at item level '+level+'. Verify the result.'):null,
-    info.conversion?currencyLine({Verisium:info.conversion.verisium}):null,
-    targets.length?rule(info.anchor?'Already own': 'Find',label,'hit'):null,
-    info.anchor?before('All tags must be present. No extra affixes, corruption or pending marks. Acquisition is excluded.'):null,
-    before(checks));
+  const aims=targets.map(m=>aimedTarget(r,m,1,info.anchor?sourceTarget:ordinaryTarget,change));
+  const sides=Object.entries(r.opening?.sides||{});
+  const both=sides.length===2;
+  const magic={...(state?.[0]||{}),rarity:'magic'};
+  const half={rarity:'magic',mods:1};
+  return step(1,targets.length?lines(aims.map(aim=>aim[0])):title('Start from a '+rarity.toLowerCase()+' base'),
+    r.opening?odds(chance(r.opening.chance),'From normal'):startOdds(),{state,
+    act:[itemLine(info.anchor?'Already own':'Find',label),
+      info.anchor?before('All tags must be present. No extra affixes, corruption or pending marks. Acquisition is excluded.'):null,
+      before(checks),
+      info.conversion?[hint('At the Runeforging bench, convert '+info.conversion.base+' at item level '+level+'. Verify the result.'),
+        currencyLine({Verisium:info.conversion.verisium})]:null],
+    more:[r.opening?h('details',{class:'basis opening-roll'},
+        h('summary',null,h('span',null,'Roll this start from a normal base'),itemState(NORMAL,magic)),
+        h('div',{class:'sub-step'},itemState(NORMAL,both?half:magic),currencyLine(['Orb of Transmutation'])),
+        rule('Keep',targets.length+(disposable?1:0)===2?'Either required affix. Otherwise restart.':'Only this affix. Otherwise restart.','hit'),
+        sides.map(([s,p])=>hint(sideWord(s)+' hit given that side · '+chance(p))),
+        both?[h('div',{class:'sub-step'},itemState(half,magic),currencyLine(['Orb of Augmentation'])),
+          rule('Next','Roll the missing side. Restart on a miss.')]:null,
+        hint('A fresh normal base is required after a miss. Include this opening in the retry budget.')):null,
+      r.title.startsWith('Possible base')?hint(r.title):null],
+    foot:aims.map(aim=>aim[1])});
 }
 
-function sourceAction(r,s,index,firstHit,original,change){
+function sourceAction(r,s,index,firstHit,original,change,state){
   const number=index+2;
   const a=r.actions?.find(x=>x.step===index+1);
   const entry=r.ledger?.steps.find(x=>x.step===index+1);
-  if(!a||a.kind==='check')return step(number,title('Check before continuing'),null,hint(s));
-  if(a.kind==='separate'&&a.finish?.length)return step(number,title('Finish the item'),null,
-    h('ul',{class:'kept-stats'},a.finish.map(line=>h('li',null,line))),
-    hint('Sockets, socketed items and quality never change the modifiers. Their cost is not counted.'));
-  if(a.kind==='separate')return step(number,title('Check implicits and sockets'),null,
-    h('ul',{class:'kept-stats'},a.lines.map(line=>h('li',null,line))),
-    hint('Acquisition and activation are outside the affix cost.'));
-  if(a.kind==='retry')return step(number,title('Optional retry at the Well of Souls'),odds(null,'Reveal odds'),
-    lines(a.targets.map(sourceTarget)),
-    before('Extra costs only. If no option works, confirm a disposable choice.'),
-    rule('Remove','Target only the desecrated line.'),
-    currencyLine(['Omen of Light','Orb of Annulment']),
-    rule('Retry','Confirm the slot reopened, then repeat step '+(number-1)+'.','hit'),
-    stop('Never use a plain annulment here.'));
-  if(a.kind==='corrupt')return step(number,title('Corrupt a spare last'),odds(null,'Survival rate'),
-    before('Use only a separate uncorrupted item. The original cannot be modified.'),
-    currencyLine(entry.materials),hit('Retain every explicit target.'+(a.enchants.length?' Also gain '+a.enchants.join(' and ')+'.':'')),
-    stop('Irreversible. Check the result and stop. A miss requires another item.'),hint(entry.basis));
+  if(!a||a.kind==='check')return step(number,title('Check before continuing'),null,{state,lead:hint(s)});
+  if(a.kind==='separate'&&a.finish?.length)return step(number,title('Finish the item'),null,{state,
+    lead:[h('ul',{class:'kept-stats'},a.finish.map(line=>h('li',null,line))),
+      hint('Sockets, socketed items and quality never change the modifiers. Their cost is not counted.')]});
+  if(a.kind==='separate')return step(number,title('Check implicits and sockets'),null,{state,
+    lead:[h('ul',{class:'kept-stats'},a.lines.map(line=>h('li',null,line))),
+      hint('Acquisition and activation are outside the affix cost.')]});
+  if(a.kind==='retry')return step(number,title('Optional retry at the Well of Souls'),odds(null,'Reveal odds'),{state,
+    lead:lines(a.targets.map(sourceTarget)),
+    act:[before('Extra costs only. If no option works, confirm a disposable choice.'),
+      rule('Remove','Target only the desecrated line.'),
+      currencyLine(['Omen of Light','Orb of Annulment'])],
+    result:[rule('Retry','Confirm the slot reopened, then repeat step '+(number-1)+'.','hit'),
+      stop('Never use a plain annulment here.')]});
+  if(a.kind==='corrupt')return step(number,title('Corrupt a spare last'),odds(null,'Survival rate'),{state,
+    act:[before('Use only a separate uncorrupted item. The original cannot be modified.'),currencyLine(entry.materials)],
+    result:[hit('Retain every explicit target.'+(a.enchants.length?' Also gain '+a.enchants.join(' and ')+'.':'')),
+      stop('Irreversible. Check the result and stop. A miss requires another item.')],
+    more:hint(entry.basis)});
   const target=a.targets[0];
   const side=target&&sideWord(target.side);
   const fixed=entry?.chance?.lo===1;
@@ -481,7 +583,7 @@ function sourceAction(r,s,index,firstHit,original,change){
     h('summary',null,entry.given_side?(priorSide?chance(priorSide)+' → ':'')+chance(entry.given_side)+' if '+side+' · side chance unknown':'Chance details'),
     hint(entry.basis)):null;
   const after=a.after?' · '+a.after:'';
-  let first,success,failure,extra;
+  let first,success,failure,extra,note;
   switch(a.kind){
     case 'transmute':
       first=a.targets.length>1?'Either target can land first.':null;
@@ -517,11 +619,10 @@ function sourceAction(r,s,index,firstHit,original,change){
       break;
     case 'well':
       first='Leave the '+side+' slot open for the bone.';
-      extra=h('div',null,
-        h('div',{class:'optional-spend'},
+      extra=[h('div',{class:'optional-spend'},
           rule('Optional','For one reroll, activate before revealing. Excluded from route cost.'),
           currencyLine(['Omen of Abyssal Echoes'])),
-        rule('Reveal','At the Well of Souls, look for '+(target.minimum?'this tier or better.':'the named tier.')));
+        rule('Reveal','At the Well of Souls, look for '+(target.minimum?'this tier or better.':'the named tier.'))];
       success='Choose it'+after+'.';
       failure='Reroll once if Echoes was active. If still absent, stop or see step '+(number+1)+'.';
       break;
@@ -532,9 +633,9 @@ function sourceAction(r,s,index,firstHit,original,change){
       break;
     case 'mark_batch':
       first='Use one unfractured spare. Put every mark on its own disposable affix before reforging.';
-      extra=h('div',null,...(a.marks||[]).map(m=>rule(sideWord(m.side),m.count+' × '+m.name+
+      extra=(a.marks||[]).map(m=>rule(sideWord(m.side),m.count+' × '+m.name+
         (m.floor?' · modifier level '+m.floor+' or higher':' · check the item level cap')+
-        (m.alternatives.length?' · other eligible grades include '+m.alternatives.join(', '):''))));
+        (m.alternatives.length?' · other eligible grades include '+m.alternatives.join(', '):'')));
       success='Reforge once. All listed replacements must hit together and every other target must survive.';
       failure='A different fracture blocks another pass. Keep the partial result or restart on a spare.';
       break;
@@ -558,19 +659,25 @@ function sourceAction(r,s,index,firstHit,original,change){
       failure='Stop. Fracture prevents another pass.';
       break;
     default:
-      extra=hint(s);
+      note=hint(s);
   }
   const display=['regal','reserved_regal','exalt'].includes(a.kind)?ordinaryTarget:sourceTarget;
-  const goals=a.targets.filter(m=>a.kind!=='augment'||firstHit==null||m.index!==firstHit).map(m=>{
-    const line=aimedTarget(r,m,number,display,change);
+  const wanted=a.targets.filter(m=>a.kind!=='augment'||firstHit==null||m.index!==firstHit);
+  const aims=wanted.map(m=>aimedTarget(r,m,number,display,change));
+  const goals=wanted.map((m,k)=>{
+    const line=aims[k][0];
     if(!pair)return line;
     const row=r.flex?.rows.find(x=>x.index===m.index);
     const prior=row?.selected!=null?'Originally '+chance(row.before)+' → ':'';
     return h('div',null,line,hint(prior+chance(pair.parts?.[m.side])+' if rolling a '+sideWord(m.side)));
   });
-  return step(number,lines(goals),tag,
-    entry?.given_side?detail:null,before(first),currencyLine(price),extra,hit(success),miss(failure),
-    sourceRisk(a,entry),entry?.given_side?null:detail);
+  // A side-conditional chance qualifies the badge, so it sits right under the header.
+  return step(number,lines(goals),tag,{state,
+    lead:[entry?.given_side?detail:null,note],
+    act:[before(first),currencyLine(price),extra],
+    result:[hit(success),miss(failure),sourceRisk(a,entry)],
+    more:entry?.given_side?null:detail,
+    foot:aims.map(aim=>aim[1])});
 }
 
 const passes=(row,tier)=>row.selected==null?tier===row.original:tier<=row.selected;
@@ -590,7 +697,7 @@ function checkRoll(number,rows,roll,record,change,blocked){
       record(input.value?{index,tier}:null);
     }},h('option',{value:''},blocked?'Check the earlier roll first':multiple?'Choose the first hit…':number===1?rows[0].name+' · choose a tier…':'Choose a tier…'),
     rows.map(row=>multiple?h('optgroup',{label:row.name},options(row)):options(row)));
-  box.append(h('label',null,icon('dice'),label,input));
+  box.append(h('label',{class:'field'},h('span',null,icon('dice'),label),input));
   if(opt){
     const limit=choice.selected??choice.original;
     const requirement=choice.selected==null?'T'+limit+' only':allowed(limit);
@@ -610,6 +717,7 @@ export function sourceSteps(r,checks,change,original,progress,update){
   const road=h('div',{class:'road'});
   const rows=(r.flex?.rows||[]).filter(x=>x.options.length).map(row=>({...row,name:r.source_mods[row.index].name}));
   const pair=!!r.magic_pair;
+  const states=sourceStates(r);
   const announce=h('p',{class:'roll-status',role:'status'});
   function draw(focusKey){
     let firstHit=null,highlight=null,failed=false;
@@ -618,7 +726,7 @@ export function sourceSteps(r,checks,change,original,progress,update){
     const checkpoints=[...(r.checkpoints||[])];
     for(let i=0;i<=r.steps.length;i++){
       const stageAction=r.actions?.find(a=>a.step===i);
-      const stage=i?sourceAction(r,r.steps[i-1],i-1,firstHit,original,change):sourceStart(r,change);
+      const stage=i?sourceAction(r,r.steps[i-1],i-1,firstHit,original,change,states[i]):sourceStart(r,change,states[0]);
       const transmute=pair&&stageAction?.kind==='transmute';
       const augment=pair&&stageAction?.kind==='augment';
       const relevant=transmute?rows:augment?rows.filter(row=>row.index!==firstHit):rows.filter(row=>row.step===i);
@@ -628,7 +736,7 @@ export function sourceSteps(r,checks,change,original,progress,update){
         const entry=r.ledger?.steps.find(x=>x.step===i);
         const compare=entry&&!entry.given_side&&entry.chance.lo!==1&&chance(changed[0].before)!=='Odds unknown';
         const oldRate=compare?' · '+chance(changed[0].before)+' → '+chance(changed[0].after):'';
-        stage.querySelector('.stage-head').after(h('div',{class:'was-tier'},icon('compare'),'Originally '+was+oldRate));
+        stage.querySelector('.step-title').append(h('div',{class:'was-tier'},icon('compare'),'Originally '+was+oldRate));
       }
       const random=relevant.filter(row=>row.source!=='essence');
       let complete=!!random.length;
@@ -650,7 +758,7 @@ export function sourceSteps(r,checks,change,original,progress,update){
         };
         const check=checkRoll(i+1,group,blocked?null:roll,record,change,blocked);
         check.dataset.rollKey=key;
-        stage.append(check);
+        stageFoot(stage,check);
         if(!blocked&&row&&!passed)failed=true;
       }
       if(failed&&failedAt==null)failedAt=i;
@@ -673,7 +781,7 @@ export function sourceSteps(r,checks,change,original,progress,update){
         btn.dataset.lockStep=i;
         btn.disabled=failed;
         btn.title='Confirm this step and every earlier requirement are already on your item. This does not physically protect modifiers.';
-        stage.append(btn);
+        stageFoot(stage,btn);
       }
       if(complete&&!failed&&progress.step<0){
         stage.classList.add('checked-step');
@@ -696,9 +804,9 @@ export function sourceSteps(r,checks,change,original,progress,update){
     if(r.magic_pair&&!current)parts.push(magicPair(r.magic_pair));
     road.replaceChildren(...parts,announce);
     if(focusKey){
-      const el=road.querySelector('[data-roll-key="'+focusKey+'"]');
-      el.querySelector('select').focus({preventScroll:true});
-      el.scrollIntoView({block:'nearest'});
+      const field=road.querySelector('[data-roll-key="'+focusKey+'"]').querySelector('select');
+      field.focus({preventScroll:true});
+      field.scrollIntoView({block:'nearest'});
       announce.textContent=failed?'Stop. A tier did not pass.':highlight!=null?
         'Tier check passed. '+(parts[highlight]?.classList.contains('next-step')?'Next step '+(highlight+1)+'.':'Check the remaining item conditions.'):'';
     }
@@ -712,23 +820,31 @@ export function recoverySteps(r,replan){
   const road=h('div',{class:'road'});
   const x=r.replacement;
   const y=r.removal;
+  const key=SIDE[(x||y).side];
   const side=sideWord((x||y).side);
-  let remaining,actions;
+  let remaining,actions,now;
   if(y){
     remaining=y.missing;
     actions=y.actions.map(([orb,direction])=>({
       side:direction,materials:[direction?'Omen of '+(direction==='P'?'Sinistral':'Dextral')+' Exaltation':null,orb]
     }));
-    road.append(step(1,title('Remove the low '+side+' blocking this target'),null,
-      required(y.target,r),before('Only one removable '+side+'. Stop if you want to keep it.'),
-      currencyLine([y.omen,'Orb of Annulment']),
-      hit('Confirm '+y.after.P+' prefixes and '+y.after.S+' suffixes before rolling.'),
-      brickRisk({head:'Permanent removal',text:'You lose this roll even if the replacement fails. Stop if a keeper is eligible.'})));
+    // Offered for rare items only. The removal frees one slot on its side.
+    now={rarity:'rare',P:y.after.P,S:y.after.S};
+    road.append(step(1,title('Remove the low '+side+' blocking this target'),null,{
+      state:[{...now,[key]:now[key]+1},now],
+      lead:required(y.target,r),
+      act:[before('Only one removable '+side+'. Stop if you want to keep it.'),currencyLine([y.omen,'Orb of Annulment'])],
+      result:[hit('Confirm '+y.after.P+' prefixes and '+y.after.S+' suffixes before rolling.'),
+        brickRisk({head:'Permanent removal',text:'You lose this roll even if the replacement fails. Stop if a keeper is eligible.'})]}));
   }else{
     const label=(x.magic?'Magic ':'Rare ')+x.base+' · item level '+x.level;
-    road.append(step(1,x.kept.length?lines(x.kept.map(m=>required(m,r))):title(label),x.owned?null:startOdds(),
-      x.kept.length?rule(x.owned?'Keep':'Find',label,'hit'):null,
-      before('No crafts, marks or fractures. Only one extra line, a disposable '+side+(x.owned?': ':' such as ')+x.disposable+'.')));
+    // The kept lines plus the one disposable line on the reserved side.
+    now={rarity:x.magic?'magic':'rare',P:0,S:0};
+    for(const side of [...x.kept.map(m=>m.side),key])if(SIDE[side])now[SIDE[side]]++;
+    road.append(step(1,x.kept.length?lines(x.kept.map(m=>required(m,r))):title('Start from this '+now.rarity+' base'),x.owned?null:startOdds(),{
+      state:[now],
+      act:[itemLine(x.owned?'Keep':'Find',label),
+        before('No crafts, marks or fractures. Only one extra line, a disposable '+side+(x.owned?': ':' such as ')+x.disposable+'.')]}));
     remaining=x.remaining||[];
     actions=remaining.map((_,i)=>({materials:i===0&&x.magic?['Regal Orb']:[x.directed,'Exalted Orb']}));
   }
@@ -738,9 +854,15 @@ export function recoverySteps(r,replan){
   function draw(move=false){
     const i=history.length;
     const pending=remaining.filter(m=>!history.includes(m));
-    rolls.replaceChildren(...history.map((m,k)=>step(k+2,required(m,r),
-      action('Change hit','rotate',()=>{history.length=k;draw(true);},'subtle'),
-      currencyLine(actions[k].materials),hit('Recorded.'))));
+    let state=now;
+    const done=history.map((m,k)=>{
+      const was=state;
+      state=gain(was,m.side,rarityAfter(was.rarity,actions[k].materials));
+      return step(k+2,required(m,r),recordedHit(),{state:[was,state],
+        act:currencyLine(actions[k].materials),result:hit('Recorded.'),
+        foot:action('Change hit','rotate',()=>{history.length=k;draw(true);},'subtle')});
+    });
+    rolls.replaceChildren(...done);
     if(actions[i]){
       const choices=pending.filter(m=>!actions[i].side||m.side===actions[i].side);
       const single=choices.length===1;
@@ -750,17 +872,24 @@ export function recoverySteps(r,replan){
         pick.append(required(m,r),icon('next'));
         return pick;
       });
-      rolls.append(step(i+2,single?required(choices[0],r):title('Hit any one of these modifiers'),odds(null),
-        single?null:picks,currencyLine(actions[i].materials),
-        hit(single?'Check the tier and values.':'Select the modifier you rolled.'),
-        miss(x?'Stop. Keep the partial item and save the finishing pair.':'Stop and replan before spending more.'),
-        h('div',{class:'branch-actions'},single?action('I hit this tier','check',()=>choose(choices[0]),'roll-choice confirm-hit'):null,goAgain(replan))));
+      const sides=new Set(choices.map(m=>m.side));
+      rolls.append(step(i+2,single?required(choices[0],r):title('Hit any one of these modifiers'),odds(null),{
+        state:[state,gain(state,sides.size===1?choices[0].side:null,rarityAfter(state.rarity,actions[i].materials))],
+        lead:single?null:picks,
+        act:currencyLine(actions[i].materials),
+        result:[hit(single?'Check the tier and values.':'Select the modifier you rolled.'),
+          miss(x?'Stop. Keep the partial item and save the finishing pair.':'Stop and replan before spending more.')],
+        foot:[single?action('I hit this tier','check',()=>choose(choices[0]),'confirm-hit'):null,goAgain(replan)]}));
     }else if(x){
-      rolls.append(step(i+2,targetLine(x.target),odds(null,'Unverified'),
-        before('Rare item. Only one removable '+side+', no target family conflict and no crafted line.'),
-        currencyLine([x.omen,x.essence]),hit('Check the new roll and all retained lines. Stop here.'),
-        brickRisk({head:'Removal risk',text:'Stop if any kept line is on the removal side.'})));
-    }else rolls.append(step(i+2,title('All target tiers reached'),null,keep('Check exact values before you stop.')));
+      // The Essence trades the disposable line for the target, which can sit on the other side.
+      const swapped=SIDE[x.target.side]?{...state,[key]:state[key]-1}:state;
+      rolls.append(step(i+2,targetLine(x.target),odds(null,'Unverified'),{
+        state:[state,SIDE[x.target.side]?gain(swapped,x.target.side):state],
+        act:[before('Rare item. Only one removable '+side+', no target family conflict and no crafted line.'),
+          currencyLine([x.omen,x.essence])],
+        result:[hit('Check the new roll and all retained lines. Stop here.'),
+          brickRisk({head:'Removal risk',text:'Stop if any kept line is on the removal side.'})]}));
+    }else rolls.append(step(i+2,title('All target tiers reached'),null,{state:[state],result:keep('Check exact values before you stop.')}));
     if(move)focusRoll(rolls);
   }
   draw();

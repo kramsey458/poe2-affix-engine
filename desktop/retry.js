@@ -1,8 +1,8 @@
 // Trial counts and scenarios are scoped to one reading, one set of minimums
 // and one confirmed checkpoint. Nothing is stored across changes.
-import {action,h,icon,notice} from './dom.js';
+import {action,h,icon,notice,rarityPill} from './dom.js';
 import {chance,quantity} from './decisions.js';
-import {currencyLine,odds,step} from './step-view.js';
+import {corrupts,currencyLine,odds,rarityAfter,rarityNamed,stageFoot,step} from './step-view.js';
 import {emblem} from './art.js';
 
 const fine=text=>h('p',{class:'fine'},text);
@@ -22,19 +22,25 @@ export function utilitySteps(r,progress,update){
     }
     update(r.checkpoints?.find(pt=>pt.step===progress.step)??null);
   }
-  const road=h('div',{class:'road'},h('h3',null,r.title),h('p',null,r.start),
+  // Rarity comes from the start line and the orbs spent. These items have no slot walk.
+  let now={rarity:rarityNamed(r.start)};
+  const road=h('div',{class:'road'},h('h3',null,r.title),h('p',{class:'road-start start-line'},now.rarity?rarityPill(now.rarity):null,r.start),
     r.steps.map((text,i)=>{
       const e=r.ledger.steps.find(v=>v.step===i);
       if(!e)return h('p',null,text);
-      const card=step(i+1,h('strong',null,Object.keys(e.materials).join(' + ')),odds(chance(e.chance)),
-        currencyLine(e.materials),h('p',null,text),h('details',{class:'basis'},
-          h('summary',null,'Chance details'),fine(e.basis)));
+      const names=Object.keys(e.materials);
+      const was=now;
+      if(was.rarity)now={rarity:rarityAfter(was.rarity,names),corrupted:was.corrupted||corrupts(names)};
+      const card=step(i+1,h('h3',null,names.join(' + ')),odds(chance(e.chance)),{state:[was,now],
+        act:currencyLine(e.materials),
+        more:[h('p',{class:'step-hint'},text),h('details',{class:'basis'},
+          h('summary',null,'Chance details'),fine(e.basis))]});
       if(r.checkpoints?.some(pt=>pt.step===i)){
         const button=action(null,null,()=>{
           progress.step=progress.step===i?-1:i;
           refresh();
         },'subtle lock-step');
-        card.append(button);
+        stageFoot(card,button);
         locks.push([i,card,button]);
       }
       return card;

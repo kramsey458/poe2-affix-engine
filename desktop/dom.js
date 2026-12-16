@@ -40,6 +40,13 @@ export function chips(list, kind) {
   return list && list.length ? h('span', { class: 'chips' }, list.map((t) => chip(t, kind))) : null;
 }
 
+// Item rarity in the game's own colours. One pill, wherever an item state is shown.
+const RARITY = { normal: 'Normal', magic: 'Magic', rare: 'Rare', unique: 'Unique', corrupted: 'Corrupted' };
+export function rarityPill(value) {
+  const key = String(value || '').toLowerCase();
+  return h('span', { class: 'rarity rarity-' + (RARITY[key] ? key : 'other') }, RARITY[key] || String(value));
+}
+
 export function notice(text, kind) {
   return h('p', { class: 'notice notice-' + (kind || 'info'), role: kind === 'block' ? 'alert' : null }, text);
 }

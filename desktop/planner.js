@@ -1,9 +1,9 @@
 import { affixGroup, matchedItem, designSteps, sourceSteps, recoverySteps, tierSuggestion, readingNotes, checkList } from './steps.js';
-import { statText } from './step-view.js';
+import { currencyLine, itemLine, rarityAfter, rarityNamed, statText, step } from './step-view.js';
 import { pickBase } from './base-picker.js';
 // Planner panel: design or replan an item, reverse a finished item, or plan an SSF upgrade.
 // Everything shown comes from ctx.api. No odds are computed or estimated here.
-import { h, clear, link, notice, sideName, icon, popup, action } from './dom.js';
+import { h, clear, link, notice, rarityPill, sideName, icon, popup, action } from './dom.js';
 import { chance, quantity, adaptivePanel, policyPanel, sideComparison, importedTarget, replaySteps, loopSummary, craftingLoop, magicPair } from './decisions.js';
 import { retryPanel, utilitySteps } from './retry.js';
 import { illustration, emblem } from './art.js';
@@ -381,15 +381,24 @@ function renderResult(data,title,addMaterials,ctx,chooseReading,reverse) {
     else if(r.preview){
       const a=r.preview;
       const word=a.total_only?'Cold damage unknown':({UPGRADE:'Higher Ice Shot damage from the bow',WORSE:'Lower Ice Shot damage from the bow',DEPENDS:'Depends on the rolls'})[a.verdict];
-      body.append(h('div',{class:'brief flow'},h('h3',null,word),h('p',null,'Start with '+a.start+'.'),
-        h('p',{class:'fine'},'Item level '+a.ilvl+' or higher · '+a.tiers.join(' + ')),
-        h('p',null,'Finish with '+a.finisher+'. Comparison assumes '+a.quality+'% quality.'),
+      // Two clicks: the start to find, then the finisher. The start line names its rarity.
+      const from=rarityNamed(a.start);
+      const made=from&&rarityAfter(from,[a.finisher]);
+      body.append(h('div',{class:'brief flow'},h('h3',{class:'verdict verdict-'+(a.total_only?'depends':a.verdict.toLowerCase())},word),
+        h('div',{class:'road'},
+          step(1,h('h3',null,'Start with this bow'),null,{state:[{rarity:from}],
+            act:itemLine('Find',a.start[0].toUpperCase()+a.start.slice(1)),
+            more:h('p',{class:'step-hint'},'Item level '+a.ilvl+' or higher · '+a.tiers.join(' + '))}),
+          step(2,h('h3',null,'Finish with '+a.finisher),null,{state:[{rarity:from},{rarity:made}],
+            act:currencyLine([a.finisher]),
+            more:h('p',{class:'step-hint'},'Comparison assumes '+a.quality+'% quality.')})),
         a.lost?.length?notice('Not valued in this comparison. You may lose '+a.lost.join(' · '),'warn'):null,
         h('div',{class:'scroll'},h('table',{class:'grid metrics'},h('thead',null,h('tr',null,['Per second','Current','Candidate'].map(x=>h('th',null,x)))),
           h('tbody',null,a.rows.map(([name,cur,next])=>h('tr',null,h('td',null,name.replace('Ice Shot arrow cold input/s','Arrow cold').replace('Ice Shot one-shard cold input/s','One shard cold').replace('weapon pDPS','Physical DPS').replace('weapon total DPS','Total DPS')),h('td',null,cur),h('td',null,next)))))),
         h('p',{class:'fine'},'Weapon contribution only. Your character and other gear can change the result.')));
     }else{
-      body.append(h('div',{class:'brief flow'},h('h3',null,heading(r)),h('p',null,r.start),
+      const from=rarityNamed(r.start);
+      body.append(h('div',{class:'brief flow'},h('h3',null,heading(r)),h('p',{class:'start-line'},from?rarityPill(from):null,r.start),
         h('ol',{class:'guide'},r.steps.map(s=>h('li',null,s))),h('p',null,r.result),
         r.magic_pair?magicPair(r.magic_pair):null));
     }

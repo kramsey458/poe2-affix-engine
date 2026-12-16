@@ -1,7 +1,7 @@
 // Craft guide: the best next click for the item in hand, then the next one after whatever rolled.
 // Every figure comes from ctx.api.guide. Nothing is estimated here.
 import { h, clear, icon, action, popup, notice, sideName, link } from './dom.js';
-import { currencyLine, statText } from './step-view.js';
+import { currencyLine, itemState, rarityAfter, statText } from './step-view.js';
 import { emblem } from './art.js';
 
 const BASE = 'Fresh base';
@@ -27,6 +27,25 @@ function percent(x) {
   return p >= 10 ? p.toFixed(0) + '%' : p >= .01 ? Number(p.toPrecision(2)) + '%' : '<0.01%';
 }
 const plural = (n, word) => amount(n) + ' ' + word + (amount(n) === '1' ? '' : 's');
+
+// ----- item state: rarity and slot use, as the step cards show it -----
+function stateOf(item, targets) {
+  const used = (side) => item.other[side][0] + item.other[side][1]
+    + targets.filter((t) => t.side === side && item.targets[t.family] !== 'missing').length;
+  return { rarity: item.rarity, P: used('P'), S: used('S') };
+}
+// What one click leaves behind before its result is known. The side is given only where the rules fix it.
+const GROWS = { transmute: 1, augment: 1, regal: 1, exalt: 1, annul: -1 };
+function clicked(was, kind, names) {
+  const rarity = rarityAfter(was.rarity, names);
+  if (kind === 'fracture' || kind === 'restart') return { ...was, rarity };
+  const change = kind === 'essence' ? Number(rarity !== was.rarity) : GROWS[kind] || 0;
+  const side = names.some((n) => /Sinistral (Exaltation|Annulment)/.test(n)) ? 'P'
+    : names.some((n) => /Dextral (Exaltation|Annulment)/.test(n)) ? 'S'
+      : kind === 'augment' && was.P + was.S === 1 ? (was.P ? 'S' : 'P') : null;
+  if (change && side) return { ...was, rarity, [side]: was[side] + change };
+  return { rarity, mods: was.P + was.S + change };
+}
 
 // A solve cannot be interrupted, so while one runs only the newest request waits behind it.
 let busy = false;
@@ -173,9 +192,18 @@ export function craftGuide({ api, payload, alive, notes = [] }) {
     const spent = tally();
     const strip = spent.length ? h('p', { class: 'spent' }, h('b', null, 'Spent so far'),
       spent.map(([name, n]) => h('span', null, n + ' × ' + name))) : null;
+    const now = stateOf(data.item, data.target);
+    // Where every result of the click leaves the same rarity and slot counts, show them. Otherwise the total.
+    const settled = (was, best) => {
+      const ends = best.outcomes.map((o) => o.item && stateOf(o.item, data.target));
+      const same = ends.length && ends.every((s) => s && s.rarity === ends[0].rarity && s.P === ends[0].P && s.S === ends[0].S);
+      return same ? ends[0] : clicked(was, best.kind, best.names);
+    };
+    const holding = (after) => h('div', { class: 'click-state' },
+      h('span', { class: 'eyebrow' }, 'Your item'), itemState(now, after));
     if (data.finished) {
       return h('section', { class: 'shell route-panel next-click' }, head('Finished', 'check'),
-        h('div', { class: 'route-body' },
+        h('div', { class: 'route-body' }, holding(),
           h('p', { class: 'guide-done' }, 'Every required target is on the item. Stop spending here.'), strip));
     }
     const best = data.best;
@@ -186,6 +214,7 @@ export function craftGuide({ api, payload, alive, notes = [] }) {
     return h('section', { class: 'shell route-panel next-click' },
       head(aside ? 'Set this item aside' : 'Next click', 'target'),
       h('div', { class: 'route-body' },
+        holding(aside ? null : settled(now, best)),
         aside ? null : currencyLine(best.names),
         aside ? h('p', null, best.how) : null,
         facts.length ? h('ul', { class: 'facts-list' }, facts.map((f) => h('li', null, f))) : null,
@@ -204,6 +233,16 @@ export function craftGuide({ api, payload, alive, notes = [] }) {
   const rate = (s) => (s.chance > .9995 ? 'Guaranteed.' : percent(s.chance) + ' per click'
     + (s.useful > .9995 ? ', and every other result helps too.' : s.useful > s.chance * 1.02 ? ', or ' + percent(s.useful) + ' counting every useful result.' : '.'));
   const otherwise = (s) => (s.repair.length ? ' Otherwise ' + s.repair.map((r) => r.title).join(' or ') + '.' : '');
+  // The item before each click, and after it when the listed result lands.
+  function stepState(s, i) {
+    const was = stateOf(s.item, data.target);
+    const next = data.route[i + 1];
+    if (next) return itemState(was, stateOf(next.item, data.target));
+    // The last click has no state after it in the route. A landed target names its own side.
+    const landed = s.event === 'hit' && s.kind !== 'chaos' && s.kind !== 'swap' ? data.target.find((t) => t.label === s.gain) : null;
+    const after = clicked(was, s.kind, s.names);
+    return itemState(was, landed && after.mods === was.P + was.S + 1 ? { ...was, rarity: after.rarity, [landed.side]: was[landed.side] + 1 } : after);
+  }
   function route() {
     if (!data.route?.length || data.finished) return null;
     const whole = data.item.rarity === 'normal' || data.best.kind === 'restart';
@@ -215,7 +254,8 @@ export function craftGuide({ api, payload, alive, notes = [] }) {
         h('p', { class: 'fine' }, 'The most valuable result of each click, in order, and what to do after any other result.'),
         h('ol', { class: 'glance' },
           data.route.map((s, i) => h('li', null, h('span', { class: 'bullet' }, i + 1),
-            h('div', null, h('h3', null, h('span', { class: 'aim aim-' + s.event }, AIM[s.event]), statText(s.gain)),
+            h('div', null, stepState(s, i),
+              h('h3', null, h('span', { class: 'aim aim-' + s.event }, AIM[s.event]), statText(s.gain)),
               h('p', { class: 'glance-click' }, s.names.map((n) => h('span', null, emblem(n), n))),
               h('p', { class: 'fine' }, rate(s) + otherwise(s)
                 + (s.over > .0005 ? ' ' + percent(s.over) + ' start over.' : ''))))),
@@ -269,8 +309,9 @@ export function craftGuide({ api, payload, alive, notes = [] }) {
       return h('div', { class: 'other-lines' }, data.split
         ? [field(0, name + ' below level ' + data.split), field(1, name + ' from level ' + data.split)] : field(1, name));
     }
-    return h('section', { class: 'shell tracker' },
+    return h('section', { class: 'shell tracker', 'data-rarity': item.rarity },
       h('div', { class: 'row' }, h('h2', null, 'Your item'), rarity),
+      itemState(stateOf(item, data.target)),
       ['P', 'S'].map((side) => [
         data.target.filter((t) => t.side === side).map((t) => h('label', { class: 'track group-' + side },
           h('span', null, statText(t.effect)),

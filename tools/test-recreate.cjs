@@ -109,4 +109,18 @@ ok('a wrong implicit count is one box', () => {
   for (let i = 0; i < api.count.routes.length; i += 1) assert.ok(view(api.count, i).cls('notice-warn').length <= 1);
   assert.ok(api.count.warnings.length >= 1);
 });
+ok('every step shows the item rarity, and a change of rarity as a change', () => {
+  const route = api.now.routes[0], stages = view(api.now).cls('stage');
+  const pills = (stage) => stage.cls('stage-head')[0].cls('rarity').map((x) => flat(x).trim());
+  assert.equal(stages.length, route.steps.length + 1);
+  for (const stage of stages) assert.equal(stage.cls('stage-head')[0].cls('item-state').length, 1);
+  assert.deepEqual(route.actions.slice(0, 2).map((a) => a.kind), ['essence', 'exalt']);
+  assert.deepEqual(pills(stages[0]), ['Magic']);           // the start to find
+  assert.deepEqual(pills(stages[1]), ['Magic', 'Rare']);   // a Greater Essence makes the magic item rare
+  assert.deepEqual(pills(stages[2]), ['Rare']);
+  assert.equal(stages[0].attrs['data-rarity'], 'magic');
+  assert.equal(stages[1].attrs['data-rarity'], 'rare');
+  assert.equal(stages[1].cls('rarity-shift')[0].attrs['aria-label'], 'Magic item becomes Rare');
+  assert.equal(stages[2].cls('slots')[0].attrs['aria-label'], '1 prefix and 2 suffixes, then 2 prefixes and 2 suffixes');
+});
 console.log('PASS ' + n + ' Recreate view checks');
